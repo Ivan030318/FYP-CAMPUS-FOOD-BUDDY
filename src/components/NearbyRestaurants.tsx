@@ -16,7 +16,7 @@ function distanceInMeters(a: number, b: number, c: number, d: number): number {
   return 12742000 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-export function NearbyRestaurants({ onSelect }: { onSelect: (name: string) => void }) {
+export function NearbyRestaurants({ onSelect, buttonTitle = 'Find nearby restaurants' }: { onSelect: (name: string, place: Place) => void; buttonTitle?: string }) {
   const [visible, setVisible] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -61,11 +61,11 @@ export function NearbyRestaurants({ onSelect }: { onSelect: (name: string) => vo
   const open = () => { setVisible(true); setPlaces([]); setPosition(null); setError(''); };
   const selectPlace = (id: string) => {
     const place = places.find((item) => item.id === id);
-    if (place) { onSelect(place.name); close(); }
+    if (place) { onSelect(place.name, place); close(); }
   };
 
   return <>
-    <Button title="Find nearby restaurants" variant="outline" onPress={open} style={styles.openButton} />
+    <Button title={buttonTitle} variant="outline" onPress={open} style={styles.openButton} />
     <Modal visible={visible} animationType="slide" onRequestClose={close}>
       <View style={styles.container}>
         <View style={styles.header}><View style={styles.headerText}><Text style={styles.title}>Nearby restaurants</Text><Text style={styles.subtitle}>Choose a place within 2 km of your location.</Text></View><Pressable onPress={close} accessibilityRole="button" accessibilityLabel="Close nearby restaurants"><Text style={styles.close}>Close</Text></Pressable></View>
@@ -97,3 +97,4 @@ const styles = StyleSheet.create({
   placeText: { flex: 1, marginRight: 12 }, name: { color: colors.text, fontSize: 15, fontWeight: '600' }, distance: { color: colors.textMuted, fontSize: 12, marginTop: 4 },
   select: { color: colors.primary, fontWeight: '600' }, disclaimer: { color: colors.textMuted, fontSize: 11, lineHeight: 17, marginTop: 18 },
 });
+

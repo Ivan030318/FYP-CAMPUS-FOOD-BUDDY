@@ -19,6 +19,7 @@ import { LoadError } from '../../components/LoadError';
 import { colors } from '../../theme/colors';
 import type { Message } from '../../types';
 import type { ChatsStackParamList } from '../../navigation/MainTabs';
+import { LiveArrival } from '../../components/LiveArrival';
 
 type Props = NativeStackScreenProps<ChatsStackParamList, 'ChatRoom'>;
 
@@ -124,6 +125,7 @@ export default function ChatRoomScreen({ route, navigation }: Props) {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={90}
     >
+      {firebaseUser && !isBlocked ? <LiveArrival chatId={chatId} uid={firebaseUser.uid} otherUid={otherUserId} otherName={otherUserName} /> : null}
       <FlatList
         ref={listRef}
         data={messages}
@@ -246,3 +248,4 @@ const styles = StyleSheet.create({
   blockedNotice: { backgroundColor: '#FFF8E8', padding: 10, borderTopWidth: 1, borderTopColor: '#F3DDA5' },
   blockedText: { color: colors.text, fontSize: 12, textAlign: 'center' },
 });
+

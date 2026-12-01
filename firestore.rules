@@ -145,6 +145,34 @@ service cloud.firestore {
         ]);
       allow delete: if false;
 
+      match /meeting/{meetingId} {
+        allow read: if isActiveUser() && isChatMember(get(/databases/$(database)/documents/chats/$(chatId)))
+          && !isChatBlocked(get(/databases/$(database)/documents/chats/$(chatId)));
+        allow create, update: if meetingId == 'current' && isActiveUser()
+          && isChatMember(get(/databases/$(database)/documents/chats/$(chatId)))
+          && !isChatBlocked(get(/databases/$(database)/documents/chats/$(chatId)))
+          && request.resource.data.keys().hasOnly(['name', 'latitude', 'longitude', 'venueId'])
+          && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 100
+          && request.resource.data.latitude is number && request.resource.data.latitude >= -90 && request.resource.data.latitude <= 90
+          && request.resource.data.longitude is number && request.resource.data.longitude >= -180 && request.resource.data.longitude <= 180
+          && request.resource.data.venueId is string && request.resource.data.venueId.size() <= 100;
+        allow delete: if false;
+      }
+
+      match /arrival/{uid} {
+        allow read: if isActiveUser() && isChatMember(get(/databases/$(database)/documents/chats/$(chatId)))
+          && !isChatBlocked(get(/databases/$(database)/documents/chats/$(chatId)));
+        allow create, update: if isSelf(uid) && isActiveUser()
+          && isChatMember(get(/databases/$(database)/documents/chats/$(chatId)))
+          && !isChatBlocked(get(/databases/$(database)/documents/chats/$(chatId)))
+          && request.resource.data.keys().hasOnly(['venueId', 'status', 'updatedAt'])
+          && request.resource.data.venueId == get(/databases/$(database)/documents/chats/$(chatId)/meeting/current).data.venueId
+          && request.resource.data.status in ['nearby', 'on_the_way']
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if isSelf(uid) && isActiveUser()
+          && isChatMember(get(/databases/$(database)/documents/chats/$(chatId)));
+      }
+
       match /messages/{messageId} {
         allow read: if isActiveUser() && isChatMember(get(/databases/$(database)/documents/chats/$(chatId)));
         allow create: if isActiveUser()
@@ -208,3 +236,4 @@ service cloud.firestore {
     }
   }
 }
+
