@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Alert, KeyboardAvoidingView, Platform } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { View, Text, StyleSheet, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
 import { updateUserProfile } from '../../services/userService';
 import { TextField } from '../../components/TextField';
@@ -12,7 +11,6 @@ import { NearbyRestaurants } from '../../components/NearbyRestaurants';
 import { Ionicons } from '@expo/vector-icons';
 
 export default function EditProfileScreen() {
-  const navigation = useNavigation<any>();
   const { profile, firebaseUser, refreshProfile } = useAuth();
   const [foodPreferences, setFoodPreferences] = useState<string[]>(
     profile?.food_preferences ?? []
@@ -24,6 +22,8 @@ export default function EditProfileScreen() {
   const [course, setCourse] = useState(profile?.course ?? '');
   const [bio, setBio] = useState(profile?.bio ?? '');
   const [saving, setSaving] = useState(false);
+  const [saveMessage, setSaveMessage] = useState('');
+  const [saveFailed, setSaveFailed] = useState(false);
 
   const toggle = (list: string[], setList: (v: string[]) => void, value: string) => {
     setList(list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
@@ -36,17 +36,16 @@ export default function EditProfileScreen() {
   };
 
   const handleSave = async () => {
-    if (!firebaseUser) return;
+    setSaveMessage('');
+    setSaveFailed(false);
+    if (!firebaseUser) { setSaveFailed(true); setSaveMessage('Please sign in again before saving.'); return; }
     const normalizedAge = age.trim();
     if (normalizedAge && (!/^\d+$/.test(normalizedAge) || Number(normalizedAge) < 16 || Number(normalizedAge) > 100)) {
-      Alert.alert('Check your age', 'Enter an age between 16 and 100, or leave it blank.');
+      setSaveFailed(true); setSaveMessage('Enter an age between 16 and 100, or leave it blank.');
       return;
     }
     if (foodPreferences.length === 0 || mealTimes.length === 0 || !diningLocation.trim()) {
-      Alert.alert(
-        'Incomplete profile',
-        'Please choose at least one food preference, one meal time, and enter a dining location.'
-      );
+      setSaveFailed(true); setSaveMessage('Choose at least one food preference, one meal time, and a dining location.');
       return;
     }
     setSaving(true);
@@ -63,9 +62,10 @@ export default function EditProfileScreen() {
         } : {}),
       });
       await refreshProfile();
-      navigation.getParent()?.navigate('MatchesTab');
+      setSaveMessage('Profile saved successfully.');
     } catch (err: any) {
-      Alert.alert('Could not save profile', err?.message ?? 'Please try again.');
+      setSaveFailed(true);
+      setSaveMessage(err?.code === 'permission-denied' ? 'Could not save. The latest Firestore rules may need to be published.' : 'Could not save your profile. Check your connection and try again.');
     } finally {
       setSaving(false);
     }
@@ -128,8 +128,9 @@ export default function EditProfileScreen() {
           value={diningLocation}
           onChangeText={setDiningLocation}
           maxLength={100}
-        /><Text style={styles.characterCount}>{diningLocation.length}/100</Text><NearbyRestaurants onSelect={(name) => setDiningLocation(name.slice(0, 100))} /></View>
+        /><Text style={styles.characterCount}>{diningLocation.length}/100</Text><NearbyRestaurants onSelect={(name) => { setDiningLocation(name.slice(0, 100)); setSaveFailed(false); setSaveMessage('Restaurant selected. Tap Save Profile to save it.'); }} /></View>
 
+        {saveMessage ? <Text accessibilityRole="alert" style={[styles.saveMessage, saveFailed && styles.saveError]}>{saveMessage}</Text> : null}
         <Button title="Save Profile" onPress={handleSave} loading={saving} />
       </ScrollView>
     </KeyboardAvoidingView>
@@ -152,4 +153,7 @@ const styles = StyleSheet.create({
   sectionHint: { fontSize: 12, color: colors.textMuted, marginBottom: 12 },
   tagRow: { flexDirection: 'row', flexWrap: 'wrap' },
   characterCount: { color: colors.textMuted, fontSize: 10, textAlign: 'right', marginTop: -12 },
+  saveMessage: { color: colors.primary, marginBottom: 12, fontSize: 13, lineHeight: 19 },
+  saveError: { color: colors.danger },
 });
+

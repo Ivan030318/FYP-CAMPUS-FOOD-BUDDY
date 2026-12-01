@@ -8,6 +8,36 @@ import { NearbyMap } from './NearbyMap';
 type Place = { id: string; name: string; latitude: number; longitude: number; distance: number };
 type OsmElement = { id: number; type: string; lat?: number; lon?: number; center?: { lat: number; lon: number }; tags?: { name?: string } };
 
+const SEARCH_SERVERS = [
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
+];
+
+export async function fetchNearbyPlaces(latitude: number, longitude: number): Promise<Place[]> {
+  const query = `[out:json][timeout:8];nwr(around:2000,${latitude},${longitude})[amenity~"^(restaurant|cafe|fast_food|food_court)$"][name];out center 100;`;
+  for (const endpoint of SEARCH_SERVERS) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
+    try {
+      const response = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' }, body: `data=${encodeURIComponent(query)}`, signal: controller.signal });
+      if (!response.ok) continue;
+      const data = await response.json() as { elements?: OsmElement[]; remark?: string };
+      if (!Array.isArray(data.elements) || data.remark) continue;
+      return data.elements.flatMap((item): Place[] => {
+        const lat = item.lat ?? item.center?.lat;
+        const lon = item.lon ?? item.center?.lon;
+        const name = item.tags?.name?.trim();
+        if (!name || typeof lat !== 'number' || typeof lon !== 'number') return [];
+        return [{ id: `${item.type}/${item.id}`, name, latitude: lat, longitude: lon, distance: distanceInMeters(latitude, longitude, lat, lon) }];
+      }).sort((a, b) => a.distance - b.distance);
+    } catch {
+      // Try another public server when a server is unavailable or times out.
+    } finally { clearTimeout(timeout); }
+  }
+  throw new Error('Restaurant search is temporarily unavailable. Check your internet connection and try again, or enter the restaurant name manually.');
+}
+
 function distanceInMeters(a: number, b: number, c: number, d: number): number {
   const radians = Math.PI / 180;
   const lat = (c - a) * radians;
@@ -35,23 +65,8 @@ export function NearbyRestaurants({ onSelect, buttonTitle = 'Find nearby restaur
       const { latitude, longitude } = location.coords;
       if (id !== requestId.current) return;
       setPosition({ latitude, longitude });
-      const query = `[out:json][timeout:20];nwr(around:2000,${latitude},${longitude})[amenity~"^(restaurant|cafe|fast_food|food_court)$"][name];out center 100;`;
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 25000);
-      let response: Response;
-      try {
-        response = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' }, body: `data=${encodeURIComponent(query)}`, signal: controller.signal });
-        if (!response.ok) throw new Error('The restaurant service is temporarily unavailable. Please try again.');
-        const data = await response.json() as { elements: OsmElement[] };
-        const results = data.elements.flatMap((item): Place[] => {
-          const lat = item.lat ?? item.center?.lat;
-          const lon = item.lon ?? item.center?.lon;
-          const name = item.tags?.name?.trim();
-          if (!name || lat === undefined || lon === undefined) return [];
-          return [{ id: `${item.type}/${item.id}`, name, latitude: lat, longitude: lon, distance: distanceInMeters(latitude, longitude, lat, lon) }];
-        }).sort((a, b) => a.distance - b.distance);
-        if (id === requestId.current) setPlaces(results);
-      } finally { clearTimeout(timeout); }
+      const results = await fetchNearbyPlaces(latitude, longitude);
+      if (id === requestId.current) setPlaces(results);
     } catch (err: any) {
       if (id === requestId.current) setError(err?.name === 'AbortError' ? 'The search timed out. Please try again.' : err?.message ?? 'Could not find restaurants. Please try again.');
     } finally { if (id === requestId.current) setLoading(false); }
@@ -70,7 +85,7 @@ export function NearbyRestaurants({ onSelect, buttonTitle = 'Find nearby restaur
       <View style={styles.container}>
         <View style={styles.header}><View style={styles.headerText}><Text style={styles.title}>Nearby restaurants</Text><Text style={styles.subtitle}>Choose a place within 2 km of your location.</Text></View><Pressable onPress={close} accessibilityRole="button" accessibilityLabel="Close nearby restaurants"><Text style={styles.close}>Close</Text></Pressable></View>
         <ScrollView contentContainerStyle={styles.content}>
-          {!position && !loading && !error ? <View style={styles.notice}><Text style={styles.empty}>To find nearby restaurants, allow location access. Your approximate location will be sent to OpenStreetMap and the Overpass restaurant search service. You can also close this screen and enter a location manually.</Text><Button title="Use my location" onPress={() => { void search(); }} style={styles.retry} /></View> : null}
+          {!position && !loading && !error ? <View style={styles.notice}><Text style={styles.empty}>To find nearby restaurants, allow location access. Your approximate location will be sent to OpenStreetMap and, if needed, a public Overpass search server (overpass-api.de, kumi.systems or private.coffee). You can also close this screen and enter a location manually.</Text><Button title="Use my location" onPress={() => { void search(); }} style={styles.retry} /></View> : null}
           {loading ? <View style={styles.notice}><ActivityIndicator color={colors.primary} /><Text style={styles.subtitle}>Finding nearby places…</Text></View> : null}
           {error ? <View style={styles.notice}><Text style={styles.error}>{error}</Text><Button title="Try again" variant="outline" onPress={() => { void search(); }} style={styles.retry} /></View> : null}
           {position ? <><Text style={styles.mapHint}>Tap an orange marker, then choose Select restaurant. Or select from the list below.</Text><NearbyMap latitude={position.latitude} longitude={position.longitude} places={places} onSelect={selectPlace} /><Text style={styles.attribution} onPress={() => { void Linking.openURL('https://www.openstreetmap.org/copyright'); }}>© OpenStreetMap contributors</Text></> : null}
