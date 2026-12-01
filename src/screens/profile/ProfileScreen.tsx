@@ -6,6 +6,7 @@ import { Avatar } from '../../components/Avatar';
 import { Tag } from '../../components/Tag';
 import { Button } from '../../components/Button';
 import { colors } from '../../theme/colors';
+import { Ionicons } from '@expo/vector-icons';
 import type { ProfileStackParamList } from '../../navigation/MainTabs';
 
 type Props = NativeStackScreenProps<ProfileStackParamList, 'ProfileHome'>;
@@ -86,6 +87,13 @@ export default function ProfileScreen({ navigation }: Props) {
       </View>
 
       <View style={styles.section}>
+        <Text style={styles.sectionTitle}>ABOUT YOU</Text>
+        <Text style={styles.value}>{[profile.age ? `${profile.age} years old` : '', profile.gender, profile.course].filter(Boolean).join(' · ') || 'No details added yet'}</Text>
+        {profile.bio ? <Text style={styles.bio}>{profile.bio}</Text> : null}
+        <Text style={styles.publicNote}>Visible to signed-in users</Text>
+      </View>
+
+      <View style={styles.section}>
         <Text style={styles.sectionTitle}>YOUR DINING PROFILE</Text>
         <Text style={styles.sectionHeading}>Food preferences</Text>
         <View style={styles.tagRow}>
@@ -110,7 +118,7 @@ export default function ProfileScreen({ navigation }: Props) {
 
       <View style={styles.section}>
         <Text style={styles.sectionHeading}>Favourite dining spot</Text>
-        <View style={styles.locationCard}><Text style={styles.locationIcon}>📍</Text><Text style={styles.value}>{profile.dining_location || 'Not set yet'}</Text></View>
+        <View style={styles.locationCard}><Ionicons name="location-outline" size={18} color={colors.primary} style={styles.locationIcon} /><Text style={styles.value}>{profile.dining_location || 'Not set yet'}</Text></View>
       </View>
 
       <Button
@@ -143,11 +151,11 @@ export default function ProfileScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 20, paddingBottom: 112 },
-  header: { alignItems: 'center', backgroundColor: colors.card, borderRadius: 18, paddingVertical: 26, marginBottom: 20, borderWidth: 1, borderColor: colors.border },
+  container: { padding: 20, paddingBottom: 112, width: '100%', maxWidth: 680, alignSelf: 'center' },
+  header: { alignItems: 'center', backgroundColor: colors.card, borderRadius: 22, paddingVertical: 28, paddingHorizontal: 18, marginBottom: 16, borderWidth: 1, borderColor: colors.border },
   avatarRing: { backgroundColor: colors.primarySoft, padding: 4, borderRadius: 44 },
   name: { fontSize: 24, fontWeight: '700', color: colors.text, marginTop: 12 },
-  email: { fontSize: 13, color: colors.textMuted, marginTop: 4 },
+  email: { fontSize: 13, color: colors.textMuted, marginTop: 4, textAlign: 'center' },
   verificationCard: { backgroundColor: '#FFF8E8', borderWidth: 1, borderColor: '#F3DDA5', borderRadius: 16, padding: 16, marginBottom: 12 },
   verificationTitle: { color: colors.text, fontSize: 16, fontWeight: '700' },
   verificationText: { color: colors.textMuted, fontSize: 13, lineHeight: 19, marginTop: 5 },
@@ -170,6 +178,8 @@ const styles = StyleSheet.create({
   locationCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, borderRadius: 12, padding: 12 },
   locationIcon: { marginRight: 8 },
   value: { fontSize: 14, fontWeight: '600', color: colors.text },
+  bio: { fontSize: 14, lineHeight: 21, color: colors.text, marginTop: 10 },
+  publicNote: { fontSize: 12, color: colors.textMuted, marginTop: 10 },
   empty: { fontSize: 13, color: colors.textMuted, fontStyle: 'italic' },
   button: { marginTop: 8 },
 });

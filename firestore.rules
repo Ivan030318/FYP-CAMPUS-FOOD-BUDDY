@@ -36,6 +36,10 @@ service cloud.firestore {
         ])
         && data.dining_location is string
         && data.dining_location.size() <= 100
+        && (!('age' in data) || data.age == null || (data.age is int && data.age >= 16 && data.age <= 100))
+        && (!('gender' in data) || (data.gender is string && data.gender.size() <= 50))
+        && (!('course' in data) || (data.course is string && data.course.size() <= 80))
+        && (!('bio' in data) || (data.bio is string && data.bio.size() <= 300))
         && data.created_at is number;
     }
 
@@ -45,13 +49,13 @@ service cloud.firestore {
       allow create: if isSelf(uid) && isActiveUser()
         && request.resource.data.keys().hasOnly([
           'user_id', 'display_name', 'profile_photo_url', 'food_preferences',
-          'available_meal_times', 'dining_location', 'created_at'
+          'available_meal_times', 'dining_location', 'created_at', 'age', 'gender', 'course', 'bio'
         ])
         && isValidPublicProfile(request.resource.data, uid);
       allow update: if isSelf(uid) && isActiveUser()
         && request.resource.data.keys().hasOnly([
           'user_id', 'display_name', 'profile_photo_url', 'food_preferences',
-          'available_meal_times', 'dining_location', 'created_at'
+          'available_meal_times', 'dining_location', 'created_at', 'age', 'gender', 'course', 'bio'
         ])
         && request.resource.data.user_id == resource.data.user_id
         && request.resource.data.created_at == resource.data.created_at

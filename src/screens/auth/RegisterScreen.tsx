@@ -13,6 +13,7 @@ import { TextField } from '../../components/TextField';
 import { PasswordField } from '../../components/PasswordField';
 import { Button } from '../../components/Button';
 import { colors } from '../../theme/colors';
+import { Ionicons } from '@expo/vector-icons';
 import type { AuthStackParamList } from '../../navigation/AuthStack';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Register'>;
@@ -73,9 +74,9 @@ export default function RegisterScreen({ navigation }: Props) {
     >
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <View style={styles.hero}>
-          <View style={styles.logoCircle}><Text style={styles.emoji}>✨</Text></View>
-          <Text style={styles.title}>Start your food story</Text>
-          <Text style={styles.subtitle}>Create your profile and find people who enjoy the same meals.</Text>
+          <View style={styles.logoCircle}><Ionicons name="restaurant-outline" size={28} color={colors.primary} /></View>
+          <Text style={styles.title}>Find your food people.</Text>
+          <Text style={styles.subtitle}>Create an account to get started.</Text>
         </View>
 
         <View style={styles.form}>
@@ -141,10 +142,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 24,
     paddingVertical: 32,
+    width: '100%',
+    maxWidth: 480,
+    alignSelf: 'center',
   },
   hero: { alignItems: 'center', marginBottom: 28 },
   logoCircle: { width: 62, height: 62, borderRadius: 18, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
-  emoji: { fontSize: 28 },
   title: {
     fontSize: 28,
     fontWeight: '700',
@@ -162,8 +165,8 @@ const styles = StyleSheet.create({
   form: {
     width: '100%',
     backgroundColor: colors.card,
-    borderRadius: 18,
-    padding: 20,
+    borderRadius: 22,
+    padding: 24,
     borderWidth: 1,
     borderColor: colors.border,
   },

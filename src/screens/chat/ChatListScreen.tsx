@@ -6,6 +6,7 @@ import { hasUnreadMessage, subscribeToMyChats } from '../../services/chatService
 import { getUsersByIds } from '../../services/userService';
 import { Avatar } from '../../components/Avatar';
 import { colors } from '../../theme/colors';
+import { Ionicons } from '@expo/vector-icons';
 import { LoadError } from '../../components/LoadError';
 import type { Chat, PublicUserProfile } from '../../types';
 import type { ChatsStackParamList } from '../../navigation/MainTabs';
@@ -86,13 +87,12 @@ export default function ChatListScreen({ navigation }: Props) {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
       ListHeaderComponent={
         <View style={styles.intro}>
-          <Text style={styles.kicker}>KEEP IN TOUCH</Text>
           <Text style={styles.title}>Messages</Text>
         </View>
       }
       ListEmptyComponent={
         <View style={styles.centered}>
-          <Text style={styles.emptyEmoji}>💬</Text>
+          <View style={styles.emptyIcon}><Ionicons name="chatbubble-ellipses-outline" size={27} color={colors.primary} /></View>
           <Text style={styles.emptyTitle}>No conversations yet</Text>
           <Text style={styles.emptyText}>Once a food buddy request is accepted, you can start planning your next meal here.</Text>
         </View>
@@ -113,10 +113,10 @@ export default function ChatListScreen({ navigation }: Props) {
               })
             }
           >
-            <Avatar name={otherName} uri={other?.profile_photo_url} />
+            <Avatar name={otherName} uri={other?.profile_photo_url} size={54} />
             <View style={styles.cardBody}>
               <View style={styles.rowBetween}>
-                <Text style={[styles.name, unread && styles.nameUnread]}>{otherName}</Text>
+                <Text style={[styles.name, unread && styles.nameUnread]} numberOfLines={1}>{otherName}</Text>
                 <Text style={styles.time}>{formatTime(item.last_message_time)}</Text>
               </View>
               <Text style={[styles.preview, unread && styles.previewUnread]} numberOfLines={1}>
@@ -133,25 +133,22 @@ export default function ChatListScreen({ navigation }: Props) {
 
 const styles = StyleSheet.create({
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 },
-  emptyEmoji: { fontSize: 34, marginBottom: 10 },
+  emptyIcon: { width: 56, height: 56, borderRadius: 18, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
   emptyTitle: { color: colors.text, fontSize: 16, fontWeight: '700', marginBottom: 6 },
   emptyText: { color: colors.textMuted, textAlign: 'center', lineHeight: 20, maxWidth: 280 },
-  list: { padding: 20, paddingBottom: 112, flexGrow: 1 },
-  intro: { paddingBottom: 20 },
-  kicker: { fontSize: 11, letterSpacing: 0.5, fontWeight: '700', color: colors.textMuted, marginBottom: 5 },
-  title: { fontSize: 30, fontWeight: '700', color: colors.text },
+  list: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 112, flexGrow: 1, width: '100%', maxWidth: 680, alignSelf: 'center' },
+  intro: { paddingBottom: 14 },
+  title: { fontSize: 28, letterSpacing: -0.7, fontWeight: '700', color: colors.text },
   card: {
     flexDirection: 'row',
-    backgroundColor: colors.card,
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: colors.border,
+    alignItems: 'center',
+    paddingVertical: 15,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
   },
   cardBody: { marginLeft: 12, flex: 1 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between' },
-  name: { fontSize: 16, fontWeight: '800', color: colors.text },
+  name: { flex: 1, marginRight: 8, fontSize: 16, fontWeight: '600', color: colors.text },
   nameUnread: { color: colors.primary },
   time: { fontSize: 11, color: colors.textMuted },
   preview: { fontSize: 13, color: colors.textMuted, marginTop: 4 },

@@ -27,15 +27,14 @@ const styles = StyleSheet.create({
   tag: {
     paddingHorizontal: 12,
     paddingVertical: 8,
-    borderRadius: 10,
+    borderRadius: 20,
     borderWidth: 0,
     backgroundColor: colors.surface,
     marginRight: 8,
     marginBottom: 8,
   },
   tagSelected: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+    backgroundColor: colors.primarySoft,
   },
   text: {
     fontSize: 13,
@@ -43,6 +42,6 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   textSelected: {
-    color: '#fff',
+    color: colors.primaryDark,
   },
 });

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Text } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -64,7 +64,7 @@ function MatchesStack() {
       <MatchesStackNav.Screen
         name="MatchList"
         component={MatchListScreen}
-        options={{ title: 'Find a Food Buddy' }}
+        options={{ title: 'Discover' }}
       />
       <MatchesStackNav.Screen
         name="UserDetail"
@@ -111,12 +111,12 @@ function ProfileStack() {
   );
 }
 
-const TAB_ICONS: Record<keyof MainTabParamList, string> = {
-  MatchesTab: '🍽️',
-  RequestsTab: '🤝',
-  ChatsTab: '💬',
-  UpdatesTab: '🔔',
-  ProfileTab: '👤',
+const TAB_ICONS: Record<keyof MainTabParamList, React.ComponentProps<typeof Ionicons>['name']> = {
+  MatchesTab: 'compass-outline',
+  RequestsTab: 'people-outline',
+  ChatsTab: 'chatbubble-ellipses-outline',
+  UpdatesTab: 'notifications-outline',
+  ProfileTab: 'person-outline',
 };
 
 export default function MainTabs() {
@@ -153,9 +153,7 @@ export default function MainTabs() {
         headerShown: false,
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textMuted,
-        tabBarIcon: () => (
-          <Text style={{ fontSize: 20 }}>{TAB_ICONS[route.name as keyof MainTabParamList]}</Text>
-        ),
+        tabBarIcon: ({ color, size }) => <Ionicons name={TAB_ICONS[route.name as keyof MainTabParamList]} size={size} color={color} />,
         tabBarStyle: {
           height: 56 + Math.max(insets.bottom, 8),
           paddingTop: 6,

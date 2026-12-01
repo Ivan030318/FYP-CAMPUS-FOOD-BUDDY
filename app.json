@@ -22,7 +22,8 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-status-bar"
+      "expo-status-bar",
+      ["expo-location", { "locationWhenInUsePermission": "Allow Campus Food Buddy to find restaurants near you." }]
     ]
   }
 }

@@ -8,6 +8,8 @@ import { Tag } from '../../components/Tag';
 import { Button } from '../../components/Button';
 import { colors } from '../../theme/colors';
 import { FOOD_PREFERENCES, MEAL_TIMES } from '../../types';
+import { NearbyRestaurants } from '../../components/NearbyRestaurants';
+import { Ionicons } from '@expo/vector-icons';
 
 export default function EditProfileScreen() {
   const navigation = useNavigation<any>();
@@ -17,6 +19,10 @@ export default function EditProfileScreen() {
   );
   const [mealTimes, setMealTimes] = useState<string[]>(profile?.available_meal_times ?? []);
   const [diningLocation, setDiningLocation] = useState(profile?.dining_location ?? '');
+  const [age, setAge] = useState(profile?.age ? String(profile.age) : '');
+  const [gender, setGender] = useState(profile?.gender ?? '');
+  const [course, setCourse] = useState(profile?.course ?? '');
+  const [bio, setBio] = useState(profile?.bio ?? '');
   const [saving, setSaving] = useState(false);
 
   const toggle = (list: string[], setList: (v: string[]) => void, value: string) => {
@@ -31,6 +37,11 @@ export default function EditProfileScreen() {
 
   const handleSave = async () => {
     if (!firebaseUser) return;
+    const normalizedAge = age.trim();
+    if (normalizedAge && (!/^\d+$/.test(normalizedAge) || Number(normalizedAge) < 16 || Number(normalizedAge) > 100)) {
+      Alert.alert('Check your age', 'Enter an age between 16 and 100, or leave it blank.');
+      return;
+    }
     if (foodPreferences.length === 0 || mealTimes.length === 0 || !diningLocation.trim()) {
       Alert.alert(
         'Incomplete profile',
@@ -44,6 +55,12 @@ export default function EditProfileScreen() {
         food_preferences: foodPreferences,
         available_meal_times: mealTimes,
         dining_location: diningLocation.trim(),
+        ...((normalizedAge || gender.trim() || course.trim() || bio.trim() || profile?.age != null || profile?.gender || profile?.course || profile?.bio) ? {
+          age: normalizedAge ? Number(normalizedAge) : null,
+          gender: gender.trim(),
+          course: course.trim(),
+          bio: bio.trim(),
+        } : {}),
       });
       await refreshProfile();
       navigation.getParent()?.navigate('MatchesTab');
@@ -60,7 +77,7 @@ export default function EditProfileScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-        <View style={styles.heroIcon}><Text style={styles.heroEmoji}>🥢</Text></View>
+        <View style={styles.heroIcon}><Ionicons name="person-outline" size={25} color={colors.primary} /></View>
         <Text style={styles.heading}>Build your dining profile</Text>
         <Text style={styles.helper}>
           This helps Campus Food Buddy match you with students who share your meal times, food
@@ -69,6 +86,15 @@ export default function EditProfileScreen() {
         <View style={styles.demoCard}>
           <View style={styles.demoCopy}><Text style={styles.demoTitle}>Preparing a demo?</Text><Text style={styles.demoText}>Fill example preferences, times and location in one tap. Review them, then save when ready.</Text></View>
           <Button title="Fill Demo Details" variant="outline" onPress={fillDemoDetails} style={styles.demoButton} />
+        </View>
+
+        <View style={styles.selectionCard}>
+          <Text style={styles.sectionTitle}>About you · Optional</Text>
+          <Text style={styles.sectionHint}>These details are visible to other signed-in users. Leave any field blank if you prefer.</Text>
+          <TextField label="Age" placeholder="e.g. 21" value={age} onChangeText={setAge} keyboardType="number-pad" maxLength={3} />
+          <TextField label="Gender" placeholder="e.g. Male, Female, Non-binary" value={gender} onChangeText={setGender} maxLength={50} />
+          <TextField label="Course / Faculty" placeholder="e.g. Bachelor of Computer Science" value={course} onChangeText={setCourse} maxLength={80} />
+          <TextField label="About me" placeholder="Tell others a little about yourself" value={bio} onChangeText={setBio} multiline maxLength={300} />
         </View>
 
         <View style={styles.selectionCard}><Text style={styles.sectionTitle}>Food preferences</Text>
@@ -102,7 +128,7 @@ export default function EditProfileScreen() {
           value={diningLocation}
           onChangeText={setDiningLocation}
           maxLength={100}
-        /><Text style={styles.characterCount}>{diningLocation.length}/100</Text></View>
+        /><Text style={styles.characterCount}>{diningLocation.length}/100</Text><NearbyRestaurants onSelect={(name) => setDiningLocation(name.slice(0, 100))} /></View>
 
         <Button title="Save Profile" onPress={handleSave} loading={saving} />
       </ScrollView>
@@ -114,7 +140,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: colors.background },
   container: { padding: 20, paddingBottom: 112 },
   heroIcon: { width: 54, height: 54, borderRadius: 27, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
-  heroEmoji: { fontSize: 27 },
   heading: { fontSize: 30, fontWeight: '700', color: colors.text },
   helper: { fontSize: 13, lineHeight: 19, color: colors.textMuted, marginTop: 7, marginBottom: 20 },
   demoCard: { backgroundColor: colors.primarySoft, borderRadius: 16, borderWidth: 1, borderColor: '#C8E1FF', padding: 14, marginBottom: 12 },

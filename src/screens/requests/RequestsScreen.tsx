@@ -7,6 +7,7 @@ import { getUsersByIds } from '../../services/userService';
 import { Avatar } from '../../components/Avatar';
 import { Button } from '../../components/Button';
 import { colors } from '../../theme/colors';
+import { Ionicons } from '@expo/vector-icons';
 import { LoadError } from '../../components/LoadError';
 import type { FoodBuddyRequest, PublicUserProfile } from '../../types';
 
@@ -144,7 +145,7 @@ export default function RequestsScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
         ListEmptyComponent={
           <View style={styles.centered}>
-            <Text style={styles.emptyEmoji}>{tab === 'incoming' ? '🤝' : '📨'}</Text>
+            <View style={styles.emptyIcon}><Ionicons name={tab === 'incoming' ? 'people-outline' : 'paper-plane-outline'} size={27} color={colors.primary} /></View>
             <Text style={styles.emptyTitle}>{tab === 'incoming' ? 'No incoming requests' : 'No sent requests'}</Text>
             <Text style={styles.emptyText}>{tab === 'incoming' ? 'When another student wants to dine with you, their request will appear here.' : 'Explore Matches and send a request to start a new food connection.'}</Text>
           </View>
@@ -193,7 +194,7 @@ export default function RequestsScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: colors.background },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 },
-  emptyEmoji: { fontSize: 34, marginBottom: 10 },
+  emptyIcon: { width: 56, height: 56, borderRadius: 18, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
   emptyTitle: { color: colors.text, fontSize: 16, fontWeight: '700', marginBottom: 6 },
   emptyText: { color: colors.textMuted, textAlign: 'center', lineHeight: 20, maxWidth: 280 },
   hero: { backgroundColor: colors.background, paddingHorizontal: 20, paddingBottom: 14 },
@@ -205,7 +206,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
     padding: 3,
     borderRadius: 10,
-    backgroundColor: '#E9E9EF',
+    backgroundColor: colors.surface,
   },
   tab: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
   tabActive: { backgroundColor: colors.card },

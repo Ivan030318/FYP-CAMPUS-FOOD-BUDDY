@@ -171,7 +171,7 @@ export default function ChatRoomScreen({ route, navigation }: Props) {
           <Text style={styles.sendText}>{sending ? 'Sending' : 'Send'}</Text>
         </Pressable>
       </View>
-      <Text style={styles.counter}>{draft.length}/1000</Text>
+      {draft.length >= 800 ? <Text style={styles.counter}>{draft.length}/1000</Text> : null}
     </KeyboardAvoidingView>
   );
 }

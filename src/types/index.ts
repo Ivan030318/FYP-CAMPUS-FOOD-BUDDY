@@ -26,6 +26,10 @@ export interface PublicUserProfile {
   food_preferences: string[];
   available_meal_times: string[];
   dining_location: string;
+  age?: number | null;
+  gender?: string;
+  course?: string;
+  bio?: string;
   created_at: number;
 }
 

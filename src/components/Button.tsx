@@ -45,7 +45,7 @@ export function Button({ title, onPress, loading, disabled, variant = 'primary',
 
 const styles = StyleSheet.create({
   base: {
-    borderRadius: 12,
+    borderRadius: 14,
     paddingVertical: 13,
     alignItems: 'center',
     justifyContent: 'center',
@@ -54,10 +54,8 @@ const styles = StyleSheet.create({
   primary: {
     backgroundColor: colors.primary,
     shadowColor: colors.primaryDark,
-    shadowOpacity: 0.12,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
+    shadowOpacity: 0,
+    elevation: 0,
   },
   danger: {
     backgroundColor: colors.danger,

@@ -119,9 +119,16 @@ export default function UserDetailScreen({ route, navigation }: Props) {
     <ScrollView contentContainerStyle={styles.container}>
       <View style={styles.header}>
         <View style={styles.avatarRing}><Avatar name={candidateProfile.display_name} uri={candidateProfile.profile_photo_url} size={80} /></View>
-        <Text style={styles.name}>{candidateProfile.display_name}</Text>
+        <Text style={styles.name}>{candidateProfile.display_name}{candidateProfile.age ? `, ${candidateProfile.age}` : ''}</Text>
+        {candidateProfile.course ? <Text style={styles.headerMeta}>{candidateProfile.course}</Text> : null}
         <View style={styles.scorePill}><Text style={styles.score}>{candidate.score}% compatibility</Text></View>
       </View>
+
+      {(candidateProfile.gender || candidateProfile.bio) ? <View style={styles.section}>
+        <Text style={styles.sectionTitle}>About</Text>
+        {candidateProfile.gender ? <Text style={styles.value}>{candidateProfile.gender}</Text> : null}
+        {candidateProfile.bio ? <Text style={styles.bio}>{candidateProfile.bio}</Text> : null}
+      </View> : null}
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Food preferences</Text>
@@ -144,15 +151,8 @@ export default function UserDetailScreen({ route, navigation }: Props) {
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Dining location</Text>
         <Text style={styles.value}>
-          📍 {candidateProfile.dining_location} {sameDiningLocation ? '(same as you!)' : ''}
+          {candidateProfile.dining_location || 'Not set'}{sameDiningLocation ? ' · Same dining spot' : ''}
         </Text>
-      </View>
-
-      <View style={styles.explanationBox}>
-        <Text style={styles.explanationTitle}>Why you match</Text>
-        {sharedMealTimes.length ? <Text style={styles.explanationText}>✓ Shared meal time: {sharedMealTimes.join(', ')}</Text> : null}
-        {sharedFoodPreferences.length ? <Text style={styles.explanationText}>✓ Shared food: {sharedFoodPreferences.join(', ')}</Text> : null}
-        {sameDiningLocation ? <Text style={styles.explanationText}>✓ Same dining location</Text> : null}
       </View>
 
       <Button
@@ -211,10 +211,11 @@ export default function UserDetailScreen({ route, navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 20, paddingBottom: 112 },
-  header: { alignItems: 'center', backgroundColor: colors.card, padding: 24, borderRadius: 18, marginBottom: 16, borderWidth: 1, borderColor: colors.border },
+  container: { padding: 20, paddingBottom: 112, width: '100%', maxWidth: 680, alignSelf: 'center' },
+  header: { alignItems: 'center', paddingHorizontal: 16, paddingTop: 18, paddingBottom: 24, marginBottom: 8 },
   avatarRing: { backgroundColor: '#fff', padding: 4, borderRadius: 44 },
   name: { fontSize: 22, fontWeight: '700', color: colors.text, marginTop: 12 },
+  headerMeta: { fontSize: 13, color: colors.textMuted, marginTop: 5, textAlign: 'center' },
   scorePill: { backgroundColor: colors.primarySoft, borderRadius: 9, paddingHorizontal: 11, paddingVertical: 7, marginTop: 10 },
   score: { fontSize: 12, color: colors.primary, fontWeight: '700' },
   requestError: { color: colors.danger, backgroundColor: '#FFF1F0', borderRadius: 10, padding: 10, fontSize: 13, marginTop: 10 },
@@ -227,6 +228,7 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: 12, fontWeight: '600', color: colors.textMuted, marginBottom: 10 },
   tagRow: { flexDirection: 'row', flexWrap: 'wrap' },
   value: { fontSize: 15, color: colors.text },
+  bio: { fontSize: 14, lineHeight: 21, color: colors.text, marginTop: 8 },
   button: { marginTop: 12 },
   reportBox: { marginTop: 12 },
   counter: { color: colors.textMuted, fontSize: 10, textAlign: 'right', marginTop: 4 },

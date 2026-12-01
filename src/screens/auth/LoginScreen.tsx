@@ -13,6 +13,7 @@ import { TextField } from '../../components/TextField';
 import { PasswordField } from '../../components/PasswordField';
 import { Button } from '../../components/Button';
 import { colors } from '../../theme/colors';
+import { Ionicons } from '@expo/vector-icons';
 import type { AuthStackParamList } from '../../navigation/AuthStack';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Login'>;
@@ -81,10 +82,10 @@ export default function LoginScreen({ navigation }: Props) {
     >
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <View style={styles.hero}>
-          <View style={styles.logoCircle}><Text style={styles.emoji}>🍜</Text></View>
-          <Text style={styles.eyebrow}>MMU STUDENT COMMUNITY</Text>
-          <Text style={styles.title}>Campus Food{`\n`}Buddy</Text>
-          <Text style={styles.subtitle}>Meet, eat and make campus feel more connected.</Text>
+          <View style={styles.logoCircle}><Ionicons name="restaurant-outline" size={30} color={colors.primary} /></View>
+          <Text style={styles.eyebrow}>CAMPUS FOOD BUDDY</Text>
+          <Text style={styles.title}>Good food is{`\n`}better together.</Text>
+          <Text style={styles.subtitle}>Find your next meal companion on campus.</Text>
         </View>
 
         <View style={styles.form}>
@@ -142,13 +143,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 24,
     paddingVertical: 32,
+    width: '100%',
+    maxWidth: 480,
+    alignSelf: 'center',
   },
   hero: { alignItems: 'center', marginBottom: 30 },
   logoCircle: {
     width: 72, height: 72, borderRadius: 20, backgroundColor: colors.primarySoft,
     alignItems: 'center', justifyContent: 'center', marginBottom: 18,
   },
-  emoji: { fontSize: 36 },
   eyebrow: { fontSize: 11, color: colors.textMuted, fontWeight: '700', letterSpacing: 0.5, marginBottom: 8 },
   title: {
     fontSize: 32,
@@ -168,8 +171,8 @@ const styles = StyleSheet.create({
   form: {
     width: '100%',
     backgroundColor: colors.card,
-    borderRadius: 18,
-    padding: 20,
+    borderRadius: 22,
+    padding: 24,
     borderWidth: 1,
     borderColor: colors.border,
     shadowColor: colors.shadow,

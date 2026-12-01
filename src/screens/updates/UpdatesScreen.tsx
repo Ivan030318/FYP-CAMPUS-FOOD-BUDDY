@@ -8,6 +8,7 @@ import { subscribeToMyChats } from '../../services/chatService';
 import { getUsersByIds } from '../../services/userService';
 import { Avatar } from '../../components/Avatar';
 import { colors } from '../../theme/colors';
+import { Ionicons } from '@expo/vector-icons';
 import { LoadError } from '../../components/LoadError';
 import type { Chat, FoodBuddyRequest, PublicUserProfile } from '../../types';
 
@@ -136,11 +137,10 @@ export default function UpdatesScreen() {
       contentContainerStyle={styles.list}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
       ListHeaderComponent={<View style={[styles.intro, { paddingTop: insets.top + 12 }]}><Text style={styles.kicker}>STAY UPDATED</Text><Text style={styles.title}>Updates</Text><Text style={styles.helper}>Requests and chat activity in one place.</Text></View>}
-      ListEmptyComponent={<View style={styles.centered}><Text style={styles.emptyEmoji}>🔔</Text><Text style={styles.emptyTitle}>Nothing new yet</Text><Text style={styles.emptyText}>Request and chat activity will appear here, so you never miss a food buddy update.</Text></View>}
+      ListEmptyComponent={<View style={styles.centered}><View style={styles.emptyIcon}><Ionicons name="notifications-outline" size={27} color={colors.primary} /></View><Text style={styles.emptyTitle}>Nothing new yet</Text><Text style={styles.emptyText}>Request and chat activity will appear here, so you never miss a food buddy update.</Text></View>}
       renderItem={({ item }) => {
         const other = usersById[item.otherUserId];
         const otherName = other?.display_name ?? 'Student';
-        const icon = item.kind === 'request' ? '🤝' : item.kind === 'accepted' ? '🎉' : item.kind === 'rejected' ? '↩️' : '💬';
         return (
           <Pressable
             style={styles.card}
@@ -150,7 +150,7 @@ export default function UpdatesScreen() {
           >
             <Avatar name={otherName} uri={other?.profile_photo_url} />
             <View style={styles.body}>
-              <View style={styles.row}><Text style={styles.name}>{icon} {otherName}</Text><Text style={styles.time}>{formatTime(item.timestamp)}</Text></View>
+              <View style={styles.row}><Text style={styles.name}>{otherName}</Text><Text style={styles.time}>{formatTime(item.timestamp)}</Text></View>
               <Text style={styles.detail} numberOfLines={2}>{item.detail}</Text>
             </View>
           </Pressable>
@@ -167,7 +167,7 @@ const styles = StyleSheet.create({
   kicker: { fontSize: 11, letterSpacing: 0.5, fontWeight: '700', color: colors.textMuted, marginBottom: 5 },
   title: { fontSize: 30, fontWeight: '700', color: colors.text },
   helper: { fontSize: 13, color: colors.textMuted, marginTop: 5 },
-  emptyEmoji: { fontSize: 34, marginBottom: 10 },
+  emptyIcon: { width: 56, height: 56, borderRadius: 18, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
   emptyTitle: { color: colors.text, fontSize: 16, fontWeight: '700', marginBottom: 6 },
   emptyText: { color: colors.textMuted, textAlign: 'center', lineHeight: 20, maxWidth: 280 },
   card: { flexDirection: 'row', backgroundColor: colors.card, borderRadius: 16, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: colors.border },
