@@ -117,6 +117,17 @@ After publishing the updated [`firestore.rules`](firestore.rules), assign the ad
 Only a Firebase Console administrator can create this document; the app's own Firestore Rules do
 not permit any user to assign themselves a role.
 
+To sign in as **admin** instead of typing the email, set `EXPO_PUBLIC_ADMIN_LOGIN_EMAIL`
+in your local `.env` to that account's existing Firebase Authentication email. Reload the app
+after changing it (for web, restart with `npm run web`). Type `admin` and the account's usual
+password on the login page. The app verifies that the account's UID has an admin role before
+opening the dashboard; student sign-in still uses email. To reset a password, enter the actual
+email in the login form or use Firebase Console.
+
+That email is bundled into the app, so use a dedicated address you are comfortable exposing.
+Never put the admin password in `.env` or GitHub. This setting does not create an account or
+grant any privileges.
+
 ### Admin account safety
 
 The Admin Console's **Reports** screen includes **Suspend Account** for a reported student. A

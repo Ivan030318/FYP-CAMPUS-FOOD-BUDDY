@@ -1,4 +1,4 @@
-import { collection, doc, getDoc, onSnapshot, query, setDoc, updateDoc, type Unsubscribe } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocFromServer, onSnapshot, query, setDoc, updateDoc, type Unsubscribe } from 'firebase/firestore';
 import { firestore } from '../config/firebase';
 import type { Report, ReportStatus } from '../types';
 
@@ -33,8 +33,9 @@ export async function submitReport(
 }
 
 /** Checks the signed-in user's own admin marker. Other users' role records are never readable. */
-export async function isAdmin(uid: string): Promise<boolean> {
-  const snapshot = await getDoc(doc(adminUsersCol, uid));
+export async function isAdmin(uid: string, source: 'default' | 'server' = 'default'): Promise<boolean> {
+  const role = doc(adminUsersCol, uid);
+  const snapshot = await (source === 'server' ? getDocFromServer(role) : getDoc(role));
   return snapshot.exists();
 }
 

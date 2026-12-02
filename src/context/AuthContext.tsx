@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
 import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
@@ -26,7 +26,7 @@ interface AuthContextValue {
   refreshProfile: () => Promise<void>;
   retryProfile: () => Promise<void>;
   register: (email: string, password: string, displayName: string) => Promise<void>;
-  login: (email: string, password: string) => Promise<void>;
+  login: (identifier: string, password: string) => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
   sendVerificationEmail: () => Promise<void>;
   refreshEmailVerification: () => Promise<void>;
@@ -34,6 +34,13 @@ interface AuthContextValue {
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+
+export const ADMIN_USERNAME = 'admin';
+const adminLoginEmail = process.env.EXPO_PUBLIC_ADMIN_LOGIN_EMAIL?.trim().toLowerCase();
+
+function adminLoginError(code: 'admin-login/not-configured' | 'admin-login/not-authorized') {
+  return Object.assign(new Error(code), { code });
+}
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
@@ -43,15 +50,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [accountSuspended, setAccountSuspended] = useState(false);
   const [emailVerified, setEmailVerified] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
+  const pendingAdminLogin = useRef<Promise<string> | null>(null);
 
-  const loadProfile = useCallback(async (uid: string) => {
+  const loadProfile = useCallback(async (uid: string, roleVerified = false) => {
     try {
       setProfileError(null);
       const p = await getUserProfile(uid);
       if (!p) throw new Error('Your account profile could not be found.');
       setProfile(p);
       try {
-        setIsAdmin(await checkIsAdmin(uid));
+        setIsAdmin(roleVerified || await checkIsAdmin(uid));
       } catch {
         // If the role document is not available yet, keep the student app usable.
         setIsAdmin(false);
@@ -65,6 +73,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      const adminCheck = pendingAdminLogin.current;
+      let roleVerified = false;
+      // Firebase emits the auth event before the admin role lookup finishes.
+      if (user && adminCheck) {
+        try {
+          roleVerified = (await adminCheck) === user.uid && auth.currentUser?.uid === user.uid;
+        } catch {
+          return;
+        }
+        if (!roleVerified) return;
+        setInitializing(true);
+      }
       setFirebaseUser(user);
       try {
         if (user) {
@@ -76,7 +96,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             setProfileError(null);
             setIsAdmin(false);
           } else {
-            await loadProfile(user.uid);
+            await loadProfile(user.uid, roleVerified);
           }
         } else {
           setProfile(null);
@@ -118,8 +138,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  const login = useCallback(async (email: string, password: string) => {
-    await signInWithEmailAndPassword(auth, email.trim().toLowerCase(), password);
+  const login = useCallback(async (identifier: string, password: string) => {
+    const normalized = identifier.trim().toLowerCase();
+    if (normalized !== ADMIN_USERNAME) {
+      await signInWithEmailAndPassword(auth, normalized, password);
+      return;
+    }
+    if (!adminLoginEmail) throw adminLoginError('admin-login/not-configured');
+
+    const approval = signInWithEmailAndPassword(auth, adminLoginEmail, password).then(async ({ user }) => {
+      try {
+        if (!await checkIsAdmin(user.uid, 'server')) {
+          throw adminLoginError('admin-login/not-authorized');
+        }
+        return user.uid;
+      } catch (error) {
+        await firebaseSignOut(auth);
+        throw error;
+      }
+    });
+    pendingAdminLogin.current = approval;
+    try {
+      await approval;
+    } finally {
+      if (pendingAdminLogin.current === approval) pendingAdminLogin.current = null;
+    }
   }, []);
 
   const resetPassword = useCallback(async (email: string) => {

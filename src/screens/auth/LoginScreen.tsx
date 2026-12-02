@@ -8,7 +8,7 @@ import {
   ScrollView,
 } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useAuth } from '../../context/AuthContext';
+import { ADMIN_USERNAME, useAuth } from '../../context/AuthContext';
 import { TextField } from '../../components/TextField';
 import { PasswordField } from '../../components/PasswordField';
 import { Button } from '../../components/Button';
@@ -20,49 +20,55 @@ type Props = NativeStackScreenProps<AuthStackParamList, 'Login'>;
 
 export default function LoginScreen({ navigation }: Props) {
   const { login, resetPassword } = useAuth();
-  const [email, setEmail] = useState('');
+  const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const isAdminLogin = identifier.trim().toLowerCase() === ADMIN_USERNAME;
 
   const handleLogin = async () => {
-    if (!email.trim() || !password) {
-      setError('Please enter your email and password.');
+    if (loading || resetting) return;
+    if (!identifier.trim() || !password) {
+      setError('Enter your email or admin username and your password.');
       return;
     }
     setError('');
     setNotice('');
     setLoading(true);
     try {
-      await login(email.trim(), password);
+      await login(identifier, password);
     } catch (err: any) {
       const code = err?.code;
-      setError(
-        code === 'auth/invalid-credential' ||
-          code === 'auth/user-not-found' ||
-          code === 'auth/wrong-password'
-          ? 'Incorrect email or password. Please try again.'
-          : code === 'auth/invalid-email'
-            ? 'Please enter a valid email address.'
-            : 'Could not log in. Please try again.'
-      );
+      if (code === 'admin-login/not-configured') {
+        setError('Admin username login isn’t set up. Use the admin account email to log in.');
+      } else if (code === 'admin-login/not-authorized') {
+        setError('This account does not have admin access.');
+      } else if (['auth/invalid-credential', 'auth/user-not-found', 'auth/wrong-password'].includes(code)) {
+        setError(isAdminLogin ? 'Incorrect admin password.' : 'Incorrect email or password. Please try again.');
+      } else if (code === 'auth/invalid-email') {
+        setError('Enter a valid email address, or type admin for admin sign-in.');
+      } else {
+        setError('Could not log in. Please try again.');
+      }
     } finally {
       setLoading(false);
     }
   };
 
   const handlePasswordReset = async () => {
-    if (!email.trim()) {
-      setNotice('Enter your email address first, then tap Forgot password.');
+    if (loading || resetting) return;
+    if (!identifier.trim() || isAdminLogin) {
+      setError('');
+      setNotice(isAdminLogin ? 'Enter the admin account’s email to reset its password.' : 'Enter your email address first, then tap Forgot password.');
       return;
     }
     setError('');
     setNotice('');
     setResetting(true);
     try {
-      await resetPassword(email.trim());
+      await resetPassword(identifier.trim());
       setNotice('Password reset email sent. Check your inbox and spam folder.');
     } catch (err: any) {
       setNotice(
@@ -92,13 +98,17 @@ export default function LoginScreen({ navigation }: Props) {
           <Text style={styles.formTitle}>Welcome back</Text>
           <Text style={styles.formHint}>Log in to your account.</Text>
           <TextField
-            label="University Email"
-            placeholder="you@student.mmu.edu.my"
+            label="Email or admin username"
+            accessibilityLabel="Email or admin username"
+            placeholder="you@student.mmu.edu.my or admin"
             autoCapitalize="none"
+            autoComplete="username"
+            autoCorrect={false}
             keyboardType="email-address"
-            value={email}
+            editable={!loading && !resetting}
+            value={identifier}
             onChangeText={(value) => {
-              setEmail(value);
+              setIdentifier(value);
               setError('');
               setNotice('');
             }}
@@ -106,6 +116,7 @@ export default function LoginScreen({ navigation }: Props) {
           <PasswordField
             label="Password"
             placeholder="••••••••"
+            editable={!loading && !resetting}
             value={password}
             onChangeText={(value) => {
               setPassword(value);
@@ -113,9 +124,9 @@ export default function LoginScreen({ navigation }: Props) {
               setNotice('');
             }}
           />
-          {error ? <Text style={styles.errorText}>{error}</Text> : null}
-          {notice ? <Text style={styles.noticeText}>{notice}</Text> : null}
-          <Button title="Log In" onPress={handleLogin} loading={loading} />
+          {error ? <Text accessibilityRole="alert" style={styles.errorText}>{error}</Text> : null}
+          {notice ? <Text accessibilityRole="alert" style={styles.noticeText}>{notice}</Text> : null}
+          <Button title="Log In" onPress={handleLogin} loading={loading} disabled={resetting} />
           <Button
             title="Forgot password?"
             variant="outline"
@@ -128,6 +139,7 @@ export default function LoginScreen({ navigation }: Props) {
             title="New here? Create an account"
             variant="outline"
             onPress={() => navigation.navigate('Register')}
+            disabled={loading || resetting}
             style={styles.secondaryButton}
           />
         </View>
