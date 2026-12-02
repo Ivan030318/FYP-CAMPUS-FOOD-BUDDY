@@ -147,16 +147,15 @@ export default function MatchListScreen({ navigation }: Props) {
           style={styles.card}
           onPress={() => navigation.navigate('UserDetail', { candidate: item })}
         >
-          <View style={styles.personRow}>
-            <Avatar name={item.profile.display_name} uri={item.profile.profile_photo_url} size={64} />
-            <View style={styles.cardBody}>
-              <View style={styles.nameRow}><Text style={styles.name} numberOfLines={1}>{item.profile.display_name}{item.profile.age ? `, ${item.profile.age}` : ''}</Text><Ionicons name="chevron-forward" size={18} color={colors.textMuted} /></View>
-              {item.profile.course ? <Text style={styles.course} numberOfLines={1}>{item.profile.course}</Text> : null}
-              <View style={styles.locationRow}><Ionicons name="location-outline" size={14} color={colors.primary} /><Text style={styles.location} numberOfLines={1}>{item.profile.dining_location || 'Location not set'}</Text></View>
-            </View>
+          <View style={styles.profileTop}>
+            <Avatar name={item.profile.display_name} uri={item.profile.profile_photo_url} size={78} />
+            <View style={styles.matchBadge}><Text style={styles.matchBadgeText}>{item.score}% match</Text></View>
           </View>
+          <View style={styles.nameRow}><Text style={styles.name} numberOfLines={1}>{item.profile.display_name}{item.profile.age ? `, ${item.profile.age}` : ''}</Text><Ionicons name="arrow-forward" size={19} color={colors.primary} /></View>
+          {item.profile.course ? <Text style={styles.course} numberOfLines={1}>{item.profile.course}</Text> : null}
           {item.profile.bio ? <Text style={styles.bio} numberOfLines={2}>{item.profile.bio}</Text> : null}
-          <View style={styles.cardFooter}><View style={styles.tagRow}>{item.sharedMealTimes.slice(0, 1).map((t) => <Tag key={t} label={t} selected />)}{item.sharedFoodPreferences.slice(0, 1).map((p) => <Tag key={p} label={p} />)}</View><Text style={styles.scoreText}>View profile  ↗</Text></View>
+          <View style={styles.locationRow}><Ionicons name="location-outline" size={15} color={colors.primary} /><Text style={styles.location} numberOfLines={1}>{item.profile.dining_location || 'Location not set'}</Text></View>
+          <View style={styles.cardFooter}><View style={styles.tagRow}>{item.sharedMealTimes.slice(0, 2).map((t) => <Tag key={t} label={t} selected />)}{item.sharedFoodPreferences.slice(0, 2).map((p) => <Tag key={p} label={p} />)}</View></View>
         </Pressable>
       )}
     />
@@ -203,22 +202,26 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.card,
     borderRadius: 20,
-    padding: 18,
+    padding: 20,
     marginBottom: 14,
     borderWidth: 1,
     borderColor: colors.border,
   },
+  profileTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 },
+  matchBadge: { backgroundColor: colors.primarySoft, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 7 },
+  matchBadgeText: { color: colors.primaryDark, fontSize: 12, fontWeight: '700' },
   personRow: { flexDirection: 'row', alignItems: 'center' },
   cardBody: { marginLeft: 14, flex: 1 },
   nameRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  name: { fontSize: 18, fontWeight: '700', color: colors.text, flex: 1, marginRight: 8 },
+  name: { fontSize: 22, fontWeight: '700', color: colors.text, flex: 1, marginRight: 8 },
   course: { fontSize: 13, color: colors.textMuted, marginTop: 3 },
-  locationRow: { flexDirection: 'row', alignItems: 'center', marginTop: 4, gap: 4 },
-  location: { flex: 1, fontSize: 12, color: colors.textMuted },
+  locationRow: { flexDirection: 'row', alignItems: 'center', marginTop: 14, gap: 6 },
+  location: { flex: 1, fontSize: 13, color: colors.textMuted },
   bio: { fontSize: 14, lineHeight: 20, color: colors.text, marginTop: 14 },
   cardFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: colors.border, marginTop: 16, paddingTop: 14 },
   tagRow: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', marginBottom: -8 },
   scoreText: { fontSize: 12, fontWeight: '600', color: colors.primary, marginLeft: 8 },
 });
+
 
 

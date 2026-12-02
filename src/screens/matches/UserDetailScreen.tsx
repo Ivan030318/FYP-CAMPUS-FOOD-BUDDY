@@ -118,10 +118,9 @@ export default function UserDetailScreen({ route, navigation }: Props) {
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <View style={styles.header}>
-        <View style={styles.avatarRing}><Avatar name={candidateProfile.display_name} uri={candidateProfile.profile_photo_url} size={80} /></View>
+        <View style={styles.headerRow}><Avatar name={candidateProfile.display_name} uri={candidateProfile.profile_photo_url} size={82} /><View style={styles.scorePill}><Text style={styles.score}>{candidate.score}% match</Text></View></View>
         <Text style={styles.name}>{candidateProfile.display_name}{candidateProfile.age ? `, ${candidateProfile.age}` : ''}</Text>
         {candidateProfile.course ? <Text style={styles.headerMeta}>{candidateProfile.course}</Text> : null}
-        <View style={styles.scorePill}><Text style={styles.score}>{candidate.score}% compatibility</Text></View>
       </View>
 
       {(candidateProfile.gender || candidateProfile.bio) ? <View style={styles.section}>
@@ -212,10 +211,11 @@ export default function UserDetailScreen({ route, navigation }: Props) {
 
 const styles = StyleSheet.create({
   container: { padding: 20, paddingBottom: 112, width: '100%', maxWidth: 680, alignSelf: 'center' },
-  header: { alignItems: 'center', paddingHorizontal: 16, paddingTop: 18, paddingBottom: 24, marginBottom: 8 },
+  header: { backgroundColor: colors.card, borderRadius: 20, padding: 20, marginBottom: 18, borderWidth: 1, borderColor: colors.border },
+  headerRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
   avatarRing: { backgroundColor: '#fff', padding: 4, borderRadius: 44 },
-  name: { fontSize: 22, fontWeight: '700', color: colors.text, marginTop: 12 },
-  headerMeta: { fontSize: 13, color: colors.textMuted, marginTop: 5, textAlign: 'center' },
+  name: { fontSize: 25, fontWeight: '700', color: colors.text, marginTop: 16 },
+  headerMeta: { fontSize: 13, color: colors.textMuted, marginTop: 5 },
   scorePill: { backgroundColor: colors.primarySoft, borderRadius: 9, paddingHorizontal: 11, paddingVertical: 7, marginTop: 10 },
   score: { fontSize: 12, color: colors.primary, fontWeight: '700' },
   requestError: { color: colors.danger, backgroundColor: '#FFF1F0', borderRadius: 10, padding: 10, fontSize: 13, marginTop: 10 },
@@ -224,8 +224,8 @@ const styles = StyleSheet.create({
   explanationBox: { backgroundColor: colors.primarySoft, borderRadius: 14, padding: 14, marginBottom: 14 },
   explanationTitle: { color: colors.primary, fontSize: 13, fontWeight: '700', marginBottom: 7 },
   explanationText: { color: colors.text, fontSize: 13, lineHeight: 20 },
-  section: { backgroundColor: colors.card, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: colors.border, marginBottom: 12 },
-  sectionTitle: { fontSize: 12, fontWeight: '600', color: colors.textMuted, marginBottom: 10 },
+  section: { paddingHorizontal: 4, paddingVertical: 15, borderBottomWidth: 1, borderBottomColor: colors.border, marginBottom: 4 },
+  sectionTitle: { fontSize: 14, fontWeight: '700', color: colors.text, marginBottom: 10 },
   tagRow: { flexDirection: 'row', flexWrap: 'wrap' },
   value: { fontSize: 15, color: colors.text },
   bio: { fontSize: 14, lineHeight: 21, color: colors.text, marginTop: 8 },
@@ -243,3 +243,4 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
   },
 });
+
