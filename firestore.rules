@@ -145,30 +145,51 @@ service cloud.firestore {
         ]);
       allow delete: if false;
 
+      function chatCanShareArrival() {
+        let chat = get(/databases/$(database)/documents/chats/$(chatId));
+        return isActiveUser() && isChatMember(chat) && !isChatBlocked(chat);
+      }
+
+      function isRestaurantProposal(data) {
+        return data.keys().hasOnly(['name', 'latitude', 'longitude', 'venueId', 'status', 'proposedBy', 'proposedAt'])
+          && data.name is string && data.name.size() > 0 && data.name.size() <= 100
+          && data.latitude is number && data.latitude >= -90 && data.latitude <= 90
+          && data.longitude is number && data.longitude >= -180 && data.longitude <= 180
+          && data.venueId is string && data.venueId.size() > 0 && data.venueId.size() <= 100
+          && data.status == 'pending' && data.proposedBy == request.auth.uid
+          && data.proposedAt == request.time;
+      }
+
       match /meeting/{meetingId} {
-        allow read: if isActiveUser() && isChatMember(get(/databases/$(database)/documents/chats/$(chatId)))
-          && !isChatBlocked(get(/databases/$(database)/documents/chats/$(chatId)));
-        allow create, update: if meetingId == 'current' && isActiveUser()
-          && isChatMember(get(/databases/$(database)/documents/chats/$(chatId)))
-          && !isChatBlocked(get(/databases/$(database)/documents/chats/$(chatId)))
-          && request.resource.data.keys().hasOnly(['name', 'latitude', 'longitude', 'venueId'])
-          && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 100
-          && request.resource.data.latitude is number && request.resource.data.latitude >= -90 && request.resource.data.latitude <= 90
-          && request.resource.data.longitude is number && request.resource.data.longitude >= -180 && request.resource.data.longitude <= 180
-          && request.resource.data.venueId is string && request.resource.data.venueId.size() <= 100;
+        allow get: if meetingId == 'current' && chatCanShareArrival();
+        allow create: if meetingId == 'current' && chatCanShareArrival()
+          && isRestaurantProposal(request.resource.data);
+        allow update: if meetingId == 'current' && chatCanShareArrival() && (
+          (isRestaurantProposal(request.resource.data) && request.resource.data.venueId != resource.data.venueId)
+          || (resource.data.status == 'pending'
+            && resource.data.proposedBy != request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'decidedAt'])
+            && request.resource.data.status in ['confirmed', 'declined']
+            && request.resource.data.decidedAt == request.time)
+        );
         allow delete: if false;
       }
 
-      match /arrival/{uid} {
-        allow read: if isActiveUser() && isChatMember(get(/databases/$(database)/documents/chats/$(chatId)))
-          && !isChatBlocked(get(/databases/$(database)/documents/chats/$(chatId)));
-        allow create, update: if isSelf(uid) && isActiveUser()
-          && isChatMember(get(/databases/$(database)/documents/chats/$(chatId)))
-          && !isChatBlocked(get(/databases/$(database)/documents/chats/$(chatId)))
-          && request.resource.data.keys().hasOnly(['venueId', 'status', 'updatedAt'])
-          && request.resource.data.venueId == get(/databases/$(database)/documents/chats/$(chatId)/meeting/current).data.venueId
-          && request.resource.data.status in ['nearby', 'on_the_way']
-          && request.resource.data.updatedAt == request.time;
+      match /meetingArrivals/{venueId}/participants/{uid} {
+        function hasConfirmedRestaurant() {
+          let plan = get(/databases/$(database)/documents/chats/$(chatId)/meeting/current).data;
+          return plan.status == 'confirmed' && plan.venueId == venueId;
+        }
+        allow get: if chatCanShareArrival() && hasConfirmedRestaurant();
+        allow create, update: if isSelf(uid) && chatCanShareArrival()
+          && hasConfirmedRestaurant()
+          && request.resource.data.keys().hasOnly(['venueId', 'status', 'observedAt', 'updatedAt'])
+          && request.resource.data.venueId == venueId
+          && request.resource.data.status in ['nearby', 'away', 'uncertain']
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.observedAt is timestamp
+          && request.resource.data.observedAt > request.time - duration.value(45, 's')
+          && request.resource.data.observedAt <= request.time + duration.value(10, 's');
         allow delete: if isSelf(uid) && isActiveUser()
           && isChatMember(get(/databases/$(database)/documents/chats/$(chatId)));
       }

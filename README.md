@@ -20,6 +20,11 @@ Built with **React Native (Expo)** and **Firebase** per the FYP1 system design
 - **Real-time chat** — one chat per accepted match. A message and its chat-list preview are saved
   atomically, so they cannot become inconsistent. Unread messages show a live Chats badge and are
   marked read when the conversation is opened.
+- **Meal plan and live arrival** — in a chat, one student suggests a restaurant and the other
+  confirms it. Either student can then share their arrival status while the chat is open. The
+  phone checks whether it is within 150 m of the confirmed restaurant; only a status and
+  timestamps are shared, never the student's GPS coordinates. Expired or inaccurate readings
+  do not count as arrivals.
 - **Updates** — a free in-app activity feed for buddy-request outcomes and chat activity, with a
   live badge for pending incoming requests.
 - **Buddy history** — list of all accepted food buddy connections (not a claim that students
@@ -158,6 +163,8 @@ Matches the ERD/Data Dictionary in FYP1 Chapter 4, implemented as Firestore coll
 | `foodBuddyRequests/{id}` | requester_id, recipient_id, status (pending/accepted/rejected) |
 | `chats/{id}` | request_id, user_ids[], last_message_preview, last_message_time |
 | `chats/{id}/messages/{id}` | sender_id, text_content, sent_at (subcollection, not a top-level collection, so security rules can scope access to just the two chat members) |
+| `chats/{id}/meeting/current` | current restaurant proposal, venue coordinates, proposer and confirmation state |
+| `chats/{id}/meetingArrivals/{venueId}/participants/{uid}` | latest proximity status and timestamps for a confirmed proposal; no student coordinates |
 | `reports/{id}` | reporter_id, reported_user_id, reason, status |
 | `accountSuspensions/{uid}` | admin-managed moderation record: user_id, reason, suspended_at, suspended_by |
 
