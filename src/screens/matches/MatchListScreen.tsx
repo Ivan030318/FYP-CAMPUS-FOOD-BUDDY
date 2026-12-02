@@ -121,8 +121,8 @@ export default function MatchListScreen({ navigation }: Props) {
       ListHeaderComponent={
         <View style={[styles.intro, { paddingTop: insets.top + 14 }]}>
           <View style={styles.refineRow}>
-            <View style={styles.titleBlock}><Text style={styles.pageTitle}>Discover</Text><Text style={styles.resultCount} numberOfLines={1}>Your spot · {profile?.dining_location || 'Not set'}</Text></View>
-            <Pressable onPress={() => setShowFilters((visible) => !visible)} style={[styles.refineButton, hasFilters && styles.refineButtonActive]} accessibilityRole="button" accessibilityLabel="Filter matches" accessibilityState={{ expanded: showFilters }}><Ionicons name="options-outline" size={18} color={hasFilters ? '#fff' : colors.text} /><Text style={[styles.refineText, hasFilters && styles.refineTextActive]}>Filters{hasFilters ? ' •' : ''}</Text></Pressable>
+            <View style={styles.titleBlock}><Text style={styles.pageTitle}>Discover</Text><View style={styles.locationHeader}><Ionicons name="location" size={14} color={colors.primary} /><Text style={styles.resultCount} numberOfLines={1}>{profile?.dining_location || 'Choose your dining spot'}</Text></View></View>
+            <Pressable onPress={() => setShowFilters((visible) => !visible)} style={[styles.refineButton, hasFilters && styles.refineButtonActive]} accessibilityRole="button" accessibilityLabel="Filter matches" accessibilityState={{ expanded: showFilters }}><Ionicons name="options-outline" size={20} color={hasFilters ? '#fff' : colors.text} /></Pressable>
           </View>
           {showFilters ? <View style={styles.filterPanel}>
             <View style={styles.filterPanelHeader}><Text style={styles.filterTitle}>Show students with</Text>{hasFilters ? <Pressable onPress={() => { setMealTimeOnly(false); setFoodOnly(false); setSameLocationOnly(false); }}><Text style={styles.clearText}>Clear</Text></Pressable> : null}</View>
@@ -132,14 +132,15 @@ export default function MatchListScreen({ navigation }: Props) {
               <Tag label="Same spot" selected={sameLocationOnly} onPress={() => setSameLocationOnly((value) => !value)} />
             </View>
           </View> : null}
-          <View style={styles.sectionRow}><Text style={styles.sectionLabel}>People</Text><Text style={styles.sectionMeta}>{filteredMatches.length}</Text></View>
+          <View style={styles.sectionRow}><Text style={styles.sectionLabel}>Suggested for you</Text><Text style={styles.sectionMeta}>{filteredMatches.length} {filteredMatches.length === 1 ? 'person' : 'people'}</Text></View>
         </View>
       }
       ListEmptyComponent={
         filteredMatches.length === 0 ? <View style={styles.emptyCard}>
-          <Text style={styles.emptyHeading}>{hasFilters ? 'No matches with these filters' : 'No matches just yet'}</Text>
-          <Text style={styles.emptyDescription}>{hasFilters ? 'Try clearing your filters to see more people.' : 'Adjust your meal times or preferences to help us find a good fit.'}</Text>
-          {hasFilters ? <Button title="Clear filters" variant="outline" onPress={() => { setMealTimeOnly(false); setFoodOnly(false); setSameLocationOnly(false); }} style={styles.emptyAction} /> : <Button title="Edit dining profile" variant="outline" onPress={() => navigation.getParent()?.navigate('ProfileTab', { screen: 'EditProfile' })} style={styles.emptyAction} />}
+          <View style={styles.emptyGraphic}><Ionicons name="people-outline" size={27} color={colors.primaryDark} /></View>
+          <Text style={styles.emptyHeading}>No matches yet</Text>
+          <Text style={styles.emptyDescription}>{hasFilters ? 'Try another combination of filters.' : 'Try updating your meal times or food preferences.'}</Text>
+          {hasFilters ? <Button title="Clear filters" onPress={() => { setMealTimeOnly(false); setFoodOnly(false); setSameLocationOnly(false); }} style={styles.emptyAction} /> : <Button title="Update preferences" onPress={() => navigation.getParent()?.navigate('ProfileTab', { screen: 'EditProfile' })} style={styles.emptyAction} />}
         </View> : undefined
       }
       renderItem={({ item }) => (
@@ -147,15 +148,12 @@ export default function MatchListScreen({ navigation }: Props) {
           style={styles.card}
           onPress={() => navigation.navigate('UserDetail', { candidate: item })}
         >
-          <View style={styles.profileTop}>
-            <Avatar name={item.profile.display_name} uri={item.profile.profile_photo_url} size={78} />
-            <View style={styles.matchBadge}><Text style={styles.matchBadgeText}>{item.score}% match</Text></View>
-          </View>
-          <View style={styles.nameRow}><Text style={styles.name} numberOfLines={1}>{item.profile.display_name}{item.profile.age ? `, ${item.profile.age}` : ''}</Text><Ionicons name="arrow-forward" size={19} color={colors.primary} /></View>
+          <View style={styles.profileTop}><View style={styles.portrait}><Avatar name={item.profile.display_name} uri={item.profile.profile_photo_url} size={110} /></View><View style={styles.matchBadge}><Ionicons name="sparkles" size={12} color={colors.primaryDark} /><Text style={styles.matchBadgeText}>{item.score}% match</Text></View></View>
+          <View style={styles.profileContent}><View style={styles.nameRow}><Text style={styles.name} numberOfLines={1}>{item.profile.display_name}{item.profile.age ? `, ${item.profile.age}` : ''}</Text><View style={styles.arrow}><Ionicons name="arrow-forward" size={18} color="#fff" /></View></View>
           {item.profile.course ? <Text style={styles.course} numberOfLines={1}>{item.profile.course}</Text> : null}
           {item.profile.bio ? <Text style={styles.bio} numberOfLines={2}>{item.profile.bio}</Text> : null}
           <View style={styles.locationRow}><Ionicons name="location-outline" size={15} color={colors.primary} /><Text style={styles.location} numberOfLines={1}>{item.profile.dining_location || 'Location not set'}</Text></View>
-          <View style={styles.cardFooter}><View style={styles.tagRow}>{item.sharedMealTimes.slice(0, 2).map((t) => <Tag key={t} label={t} selected />)}{item.sharedFoodPreferences.slice(0, 2).map((p) => <Tag key={p} label={p} />)}</View></View>
+          <View style={styles.cardFooter}><View style={styles.tagRow}>{item.sharedMealTimes.slice(0, 2).map((t) => <Tag key={t} label={t} selected />)}{item.sharedFoodPreferences.slice(0, 2).map((p) => <Tag key={p} label={p} />)}</View></View></View>
         </Pressable>
       )}
     />
@@ -182,10 +180,11 @@ const styles = StyleSheet.create({
   sectionLabel: { fontSize: 18, fontWeight: '700', color: colors.text },
   sectionMeta: { fontSize: 12, color: colors.textMuted, marginTop: 3 },
   titleBlock: { flex: 1, marginRight: 12 },
-  pageTitle: { fontSize: 28, lineHeight: 34, letterSpacing: -0.6, fontWeight: '700', color: colors.text },
+  pageTitle: { fontSize: 32, lineHeight: 38, letterSpacing: -1, fontWeight: '700', color: colors.text },
+  locationHeader: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 8 },
   refineRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
-  resultCount: { color: colors.textMuted, fontSize: 13, marginTop: 4 },
-  refineButton: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, borderRadius: 20, paddingHorizontal: 14, minHeight: 40 },
+  resultCount: { flexShrink: 1, color: colors.textMuted, fontSize: 13 },
+  refineButton: { alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, borderRadius: 24, width: 48, height: 48 },
   refineButtonActive: { backgroundColor: colors.primary, borderColor: colors.primary },
   refineText: { color: colors.text, fontSize: 12, fontWeight: '700' },
   refineTextActive: { color: '#fff' },
@@ -194,26 +193,32 @@ const styles = StyleSheet.create({
   filterTitle: { fontSize: 12, fontWeight: '700', color: colors.textMuted },
   clearText: { color: colors.primary, fontSize: 13, fontWeight: '600' },
   filterRow: { flexDirection: 'row', flexWrap: 'wrap' },
-  emptyCard: { alignItems: 'center', paddingHorizontal: 24, paddingVertical: 64, marginTop: 4 },
+  emptyCard: { alignItems: 'center', backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1, borderRadius: 22, paddingHorizontal: 28, paddingVertical: 48, marginTop: 6 },
+  emptyGraphic: { width: 54, height: 54, borderRadius: 27, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center', marginBottom: 20 },
+  emptyPlate: { width: 98, height: 98, borderRadius: 49, backgroundColor: '#FFFDF7', borderWidth: 9, borderColor: '#E5DBCB', alignItems: 'center', justifyContent: 'center' },
+  emptyPeople: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', position: 'absolute', right: 0, bottom: 1 },
   emptyIllustration: { width: 76, height: 76, borderRadius: 28, backgroundColor: colors.primarySoft, justifyContent: 'center', alignItems: 'center', marginBottom: 20 },
   emptyHeading: { fontSize: 18, fontWeight: '700', color: colors.text, textAlign: 'center' },
   emptyDescription: { color: colors.textMuted, fontSize: 13, lineHeight: 20, textAlign: 'center', marginTop: 7, maxWidth: 280 },
   emptyAction: { marginTop: 18, paddingHorizontal: 22, minWidth: 180 },
   card: {
     backgroundColor: colors.card,
-    borderRadius: 20,
-    padding: 20,
+    borderRadius: 25,
+    overflow: 'hidden',
     marginBottom: 14,
     borderWidth: 1,
     borderColor: colors.border,
   },
-  profileTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 },
-  matchBadge: { backgroundColor: colors.primarySoft, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 7 },
+  profileTop: { minHeight: 178, backgroundColor: '#E5D7C8', justifyContent: 'center', alignItems: 'center' },
+  portrait: { borderWidth: 5, borderColor: 'rgba(255,255,255,0.55)', borderRadius: 70, overflow: 'hidden' },
+  profileContent: { padding: 20 },
+  matchBadge: { position: 'absolute', top: 14, right: 14, backgroundColor: '#FFFEFB', borderRadius: 20, paddingHorizontal: 10, paddingVertical: 7, flexDirection: 'row', alignItems: 'center', gap: 4 },
   matchBadgeText: { color: colors.primaryDark, fontSize: 12, fontWeight: '700' },
   personRow: { flexDirection: 'row', alignItems: 'center' },
   cardBody: { marginLeft: 14, flex: 1 },
   nameRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   name: { fontSize: 22, fontWeight: '700', color: colors.text, flex: 1, marginRight: 8 },
+  arrow: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary },
   course: { fontSize: 13, color: colors.textMuted, marginTop: 3 },
   locationRow: { flexDirection: 'row', alignItems: 'center', marginTop: 14, gap: 6 },
   location: { flex: 1, fontSize: 13, color: colors.textMuted },
@@ -222,6 +227,7 @@ const styles = StyleSheet.create({
   tagRow: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', marginBottom: -8 },
   scoreText: { fontSize: 12, fontWeight: '600', color: colors.primary, marginLeft: 8 },
 });
+
 
 
 
