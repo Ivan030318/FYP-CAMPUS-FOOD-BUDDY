@@ -64,7 +64,7 @@ function MatchesStack() {
       <MatchesStackNav.Screen
         name="MatchList"
         component={MatchListScreen}
-        options={{ title: 'Discover' }}
+        options={{ title: 'Discover', headerShown: false }}
       />
       <MatchesStackNav.Screen
         name="UserDetail"
@@ -78,7 +78,7 @@ function MatchesStack() {
 function ChatsStack() {
   return (
     <ChatsStackNav.Navigator screenOptions={stackScreenOptions}>
-      <ChatsStackNav.Screen name="ChatList" component={ChatListScreen} options={{ title: 'Chats' }} />
+      <ChatsStackNav.Screen name="ChatList" component={ChatListScreen} options={{ title: 'Chats', headerShown: false }} />
       <ChatsStackNav.Screen
         name="ChatRoom"
         component={ChatRoomScreen}
@@ -94,7 +94,7 @@ function ProfileStack() {
       <ProfileStackNav.Screen
         name="ProfileHome"
         component={ProfileScreen}
-        options={{ title: 'My Profile' }}
+        options={{ title: 'My Profile', headerShown: false }}
       />
       <ProfileStackNav.Screen
         name="EditProfile"
@@ -155,8 +155,8 @@ export default function MainTabs() {
         tabBarInactiveTintColor: colors.textMuted,
         tabBarIcon: ({ color, size }) => <Ionicons name={TAB_ICONS[route.name as keyof MainTabParamList]} size={size} color={color} />,
         tabBarStyle: {
-          height: 56 + Math.max(insets.bottom, 8),
-          paddingTop: 6,
+          height: 60 + Math.max(insets.bottom, 8),
+          paddingTop: 8,
           paddingBottom: Math.max(insets.bottom, 8),
           borderTopColor: colors.border,
           backgroundColor: colors.card,
@@ -190,3 +190,4 @@ export default function MainTabs() {
     </Tab.Navigator>
   );
 }
+

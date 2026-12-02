@@ -8,10 +8,12 @@ import { Button } from '../../components/Button';
 import { colors } from '../../theme/colors';
 import { Ionicons } from '@expo/vector-icons';
 import type { ProfileStackParamList } from '../../navigation/MainTabs';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 type Props = NativeStackScreenProps<ProfileStackParamList, 'ProfileHome'>;
 
 export default function ProfileScreen({ navigation }: Props) {
+  const insets = useSafeAreaInsets();
   const { profile, logout, emailVerified, sendVerificationEmail, refreshEmailVerification } = useAuth();
   const [loggingOut, setLoggingOut] = useState(false);
   const [verificationLoading, setVerificationLoading] = useState(false);
@@ -59,7 +61,8 @@ export default function ProfileScreen({ navigation }: Props) {
   const completion = Math.round((completedFields / 3) * 100);
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
+    <ScrollView contentContainerStyle={[styles.container, { paddingTop: insets.top + 16 }]}>
+      <View style={styles.topRow}><View><Text style={styles.kicker}>YOUR ACCOUNT</Text><Text style={styles.pageTitle}>Profile</Text></View><Button title="Edit" variant="outline" onPress={() => navigation.navigate('EditProfile')} style={styles.editButton} /></View>
       <View style={styles.header}>
         <View style={styles.avatarRing}><Avatar name={profile.display_name} uri={profile.profile_photo_url} size={78} /></View>
         <Text style={styles.name}>{profile.display_name}</Text>
@@ -77,14 +80,14 @@ export default function ProfileScreen({ navigation }: Props) {
         <View style={styles.verifiedCard}><Text style={styles.verifiedText}>✓ University email verified</Text></View>
       )}
 
-      <View style={styles.completionCard}>
+      {completion < 100 ? <View style={styles.completionCard}>
         <View style={styles.completionRow}>
           <View><Text style={styles.completionTitle}>Dining profile</Text><Text style={styles.completionText}>{completedFields}/3 details completed</Text></View>
           <Text style={styles.completionPercent}>{completion}%</Text>
         </View>
         <View style={styles.progressTrack}><View style={[styles.progressFill, { width: `${completion}%` }]} /></View>
-        {completion < 100 ? <Button title="Complete My Profile" variant="outline" onPress={() => navigation.navigate('EditProfile')} style={styles.completionButton} /> : <Text style={styles.completionReady}>✓ Your profile is ready for better matches.</Text>}
-      </View>
+        <Button title="Complete My Profile" variant="outline" onPress={() => navigation.navigate('EditProfile')} style={styles.completionButton} />
+      </View> : null}
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>ABOUT YOU</Text>
@@ -122,12 +125,6 @@ export default function ProfileScreen({ navigation }: Props) {
       </View>
 
       <Button
-        title="Edit Profile"
-        variant="outline"
-        onPress={() => navigation.navigate('EditProfile')}
-        style={styles.button}
-      />
-      <Button
         title="Buddy History"
         variant="outline"
         onPress={() => navigation.navigate('DiningHistory')}
@@ -152,7 +149,11 @@ export default function ProfileScreen({ navigation }: Props) {
 
 const styles = StyleSheet.create({
   container: { padding: 20, paddingBottom: 112, width: '100%', maxWidth: 680, alignSelf: 'center' },
-  header: { alignItems: 'center', backgroundColor: colors.card, borderRadius: 22, paddingVertical: 28, paddingHorizontal: 18, marginBottom: 16, borderWidth: 1, borderColor: colors.border },
+  topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 22 },
+  kicker: { fontSize: 11, fontWeight: '800', letterSpacing: 1.6, color: colors.primary, marginBottom: 8 },
+  pageTitle: { fontSize: 34, fontWeight: '700', letterSpacing: -1, color: colors.text },
+  editButton: { minHeight: 40, paddingVertical: 7, paddingHorizontal: 22 },
+  header: { alignItems: 'center', backgroundColor: colors.card, borderRadius: 24, paddingVertical: 28, paddingHorizontal: 18, marginBottom: 16, borderWidth: 1, borderColor: colors.border },
   avatarRing: { backgroundColor: colors.primarySoft, padding: 4, borderRadius: 44 },
   name: { fontSize: 24, fontWeight: '700', color: colors.text, marginTop: 12 },
   email: { fontSize: 13, color: colors.textMuted, marginTop: 4, textAlign: 'center' },
@@ -160,7 +161,7 @@ const styles = StyleSheet.create({
   verificationTitle: { color: colors.text, fontSize: 16, fontWeight: '700' },
   verificationText: { color: colors.textMuted, fontSize: 13, lineHeight: 19, marginTop: 5 },
   verificationButton: { marginTop: 10, paddingVertical: 10 },
-  verifiedCard: { backgroundColor: '#EEF9F0', borderWidth: 1, borderColor: '#BFE5C7', borderRadius: 14, padding: 13, marginBottom: 12 },
+  verifiedCard: { backgroundColor: colors.secondarySoft, borderRadius: 14, padding: 13, marginBottom: 12 },
   verifiedText: { color: colors.success, fontSize: 13, fontWeight: '700' },
   completionCard: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 16, padding: 16, marginBottom: 12 },
   completionRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
@@ -183,3 +184,4 @@ const styles = StyleSheet.create({
   empty: { fontSize: 13, color: colors.textMuted, fontStyle: 'italic' },
   button: { marginTop: 8 },
 });
+

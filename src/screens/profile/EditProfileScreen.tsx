@@ -29,12 +29,6 @@ export default function EditProfileScreen() {
     setList(list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
   };
 
-  const fillDemoDetails = () => {
-    setFoodPreferences(['Halal Food', 'Asian Food']);
-    setMealTimes(['Lunch', 'Dinner']);
-    setDiningLocation('MMU Food Court');
-  };
-
   const handleSave = async () => {
     setSaveMessage('');
     setSaveFailed(false);
@@ -78,15 +72,8 @@ export default function EditProfileScreen() {
     >
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <View style={styles.heroIcon}><Ionicons name="person-outline" size={25} color={colors.primary} /></View>
-        <Text style={styles.heading}>Build your dining profile</Text>
-        <Text style={styles.helper}>
-          This helps Campus Food Buddy match you with students who share your meal times, food
-          preferences and dining location.
-        </Text>
-        <View style={styles.demoCard}>
-          <View style={styles.demoCopy}><Text style={styles.demoTitle}>Preparing a demo?</Text><Text style={styles.demoText}>Fill example preferences, times and location in one tap. Review them, then save when ready.</Text></View>
-          <Button title="Fill Demo Details" variant="outline" onPress={fillDemoDetails} style={styles.demoButton} />
-        </View>
+        <Text style={styles.heading}>Your dining profile</Text>
+        <Text style={styles.helper}>Share what you enjoy and when you're free.</Text>
 
         <View style={styles.selectionCard}>
           <Text style={styles.sectionTitle}>About you · Optional</Text>
@@ -139,15 +126,10 @@ export default function EditProfileScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: colors.background },
-  container: { padding: 20, paddingBottom: 112 },
+  container: { padding: 20, paddingBottom: 112, width: '100%', maxWidth: 680, alignSelf: 'center' },
   heroIcon: { width: 54, height: 54, borderRadius: 27, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
   heading: { fontSize: 30, fontWeight: '700', color: colors.text },
   helper: { fontSize: 13, lineHeight: 19, color: colors.textMuted, marginTop: 7, marginBottom: 20 },
-  demoCard: { backgroundColor: colors.primarySoft, borderRadius: 16, borderWidth: 1, borderColor: '#C8E1FF', padding: 14, marginBottom: 12 },
-  demoCopy: { marginBottom: 10 },
-  demoTitle: { color: colors.text, fontSize: 14, fontWeight: '700' },
-  demoText: { color: colors.textMuted, fontSize: 12, lineHeight: 18, marginTop: 3 },
-  demoButton: { paddingVertical: 10 },
   selectionCard: { backgroundColor: colors.card, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: colors.border, marginBottom: 12 },
   sectionTitle: { fontSize: 14, fontWeight: '600', color: colors.text, marginBottom: 4 },
   sectionHint: { fontSize: 12, color: colors.textMuted, marginBottom: 12 },
@@ -156,4 +138,5 @@ const styles = StyleSheet.create({
   saveMessage: { color: colors.primary, marginBottom: 12, fontSize: 13, lineHeight: 19 },
   saveError: { color: colors.danger },
 });
+
 

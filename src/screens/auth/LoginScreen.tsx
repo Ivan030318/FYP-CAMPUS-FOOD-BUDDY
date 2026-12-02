@@ -84,13 +84,13 @@ export default function LoginScreen({ navigation }: Props) {
         <View style={styles.hero}>
           <View style={styles.logoCircle}><Ionicons name="restaurant-outline" size={30} color={colors.primary} /></View>
           <Text style={styles.eyebrow}>CAMPUS FOOD BUDDY</Text>
-          <Text style={styles.title}>Good food is{`\n`}better together.</Text>
-          <Text style={styles.subtitle}>Find your next meal companion on campus.</Text>
+          <Text style={styles.title}>A table for two.</Text>
+          <Text style={styles.subtitle}>Find someone to eat with on campus.</Text>
         </View>
 
         <View style={styles.form}>
           <Text style={styles.formTitle}>Welcome back</Text>
-          <Text style={styles.formHint}>Log in to find your next meal companion.</Text>
+          <Text style={styles.formHint}>Log in to your account.</Text>
           <TextField
             label="University Email"
             placeholder="you@student.mmu.edu.my"
@@ -206,3 +206,4 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
 });
+

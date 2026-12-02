@@ -136,7 +136,7 @@ export default function UpdatesScreen() {
       keyExtractor={(item) => item.id}
       contentContainerStyle={styles.list}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
-      ListHeaderComponent={<View style={[styles.intro, { paddingTop: insets.top + 12 }]}><Text style={styles.kicker}>STAY UPDATED</Text><Text style={styles.title}>Updates</Text><Text style={styles.helper}>Requests and chat activity in one place.</Text></View>}
+      ListHeaderComponent={<View style={[styles.intro, { paddingTop: insets.top + 12 }]}><Text style={styles.kicker}>FOOD BUDDY</Text><Text style={styles.title}>Updates</Text><Text style={styles.helper}>Your recent activity.</Text></View>}
       ListEmptyComponent={<View style={styles.centered}><View style={styles.emptyIcon}><Ionicons name="notifications-outline" size={27} color={colors.primary} /></View><Text style={styles.emptyTitle}>Nothing new yet</Text><Text style={styles.emptyText}>Request and chat activity will appear here, so you never miss a food buddy update.</Text></View>}
       renderItem={({ item }) => {
         const other = usersById[item.otherUserId];
@@ -162,10 +162,10 @@ export default function UpdatesScreen() {
 
 const styles = StyleSheet.create({
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 },
-  list: { padding: 20, paddingBottom: 112, flexGrow: 1, backgroundColor: colors.background },
+  list: { padding: 20, paddingBottom: 112, flexGrow: 1, backgroundColor: colors.background, width: '100%', maxWidth: 680, alignSelf: 'center' },
   intro: { paddingBottom: 20 },
-  kicker: { fontSize: 11, letterSpacing: 0.5, fontWeight: '700', color: colors.textMuted, marginBottom: 5 },
-  title: { fontSize: 30, fontWeight: '700', color: colors.text },
+  kicker: { fontSize: 11, letterSpacing: 2, fontWeight: '800', color: colors.primary, marginBottom: 20 },
+  title: { fontSize: 34, letterSpacing: -1, fontWeight: '700', color: colors.text },
   helper: { fontSize: 13, color: colors.textMuted, marginTop: 5 },
   emptyIcon: { width: 56, height: 56, borderRadius: 18, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
   emptyTitle: { color: colors.text, fontSize: 16, fontWeight: '700', marginBottom: 6 },
@@ -177,3 +177,4 @@ const styles = StyleSheet.create({
   time: { fontSize: 10, color: colors.textMuted },
   detail: { fontSize: 13, lineHeight: 18, color: colors.textMuted, marginTop: 4 },
 });
+

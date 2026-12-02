@@ -26,7 +26,7 @@ export function Tag({ label, selected, onPress }: Props) {
 const styles = StyleSheet.create({
   tag: {
     paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingVertical: 7,
     borderRadius: 20,
     borderWidth: 0,
     backgroundColor: colors.surface,
@@ -37,7 +37,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primarySoft,
   },
   text: {
-    fontSize: 13,
+    fontSize: 12,
     color: colors.text,
     fontWeight: '500',
   },
@@ -45,3 +45,4 @@ const styles = StyleSheet.create({
     color: colors.primaryDark,
   },
 });
+

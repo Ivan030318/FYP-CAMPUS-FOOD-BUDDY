@@ -119,8 +119,8 @@ export default function RequestsScreen() {
   return (
     <View style={styles.flex}>
       <View style={[styles.hero, { paddingTop: insets.top + 12 }]}>
-        <Text style={styles.kicker}>CONNECTIONS</Text>
-        <Text style={styles.title}>Buddy requests</Text>
+        <Text style={styles.kicker}>FOOD BUDDY</Text>
+        <Text style={styles.title}>Requests</Text>
       </View>
       <View style={styles.tabRow}>
         <Pressable
@@ -192,14 +192,14 @@ export default function RequestsScreen() {
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: colors.background },
+  flex: { flex: 1, backgroundColor: colors.background, width: '100%', maxWidth: 680, alignSelf: 'center' },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 },
   emptyIcon: { width: 56, height: 56, borderRadius: 18, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
   emptyTitle: { color: colors.text, fontSize: 16, fontWeight: '700', marginBottom: 6 },
   emptyText: { color: colors.textMuted, textAlign: 'center', lineHeight: 20, maxWidth: 280 },
   hero: { backgroundColor: colors.background, paddingHorizontal: 20, paddingBottom: 14 },
-  kicker: { fontSize: 11, letterSpacing: 0.5, fontWeight: '700', color: colors.textMuted, marginBottom: 5 },
-  title: { fontSize: 30, fontWeight: '700', color: colors.text },
+  kicker: { fontSize: 11, letterSpacing: 2, fontWeight: '800', color: colors.primary, marginBottom: 20 },
+  title: { fontSize: 34, letterSpacing: -1, fontWeight: '700', color: colors.text },
   tabRow: {
     flexDirection: 'row',
     marginHorizontal: 20,
@@ -239,3 +239,4 @@ const styles = StyleSheet.create({
   actionButton: { flex: 1, marginRight: 8, paddingVertical: 10 },
   cancelButton: { marginTop: 12, paddingVertical: 10 },
 });
+

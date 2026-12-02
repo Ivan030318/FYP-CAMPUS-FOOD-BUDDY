@@ -11,7 +11,7 @@ interface Props extends TextInputProps {
 export function TextField({ label, error, style, rightAccessory, ...rest }: Props) {
   return (
     <View style={styles.container}>
-      <Text style={styles.label}>{label}</Text>
+      {label ? <Text style={styles.label}>{label}</Text> : null}
       <View style={[styles.inputShell, !!error && styles.inputError]}>
         <TextInput
           placeholderTextColor={colors.textMuted}
@@ -44,7 +44,7 @@ const styles = StyleSheet.create({
     color: colors.text,
     backgroundColor: colors.card,
   },
-  inputShell: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: colors.border, borderRadius: 12, backgroundColor: colors.card },
+  inputShell: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: colors.border, borderRadius: 14, backgroundColor: colors.card },
   inputWithAccessory: { flex: 1, paddingRight: 4 },
   inputError: { borderColor: colors.danger },
   error: {
@@ -53,3 +53,4 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
 });
+

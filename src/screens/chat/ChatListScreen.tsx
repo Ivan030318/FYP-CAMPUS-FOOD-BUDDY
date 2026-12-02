@@ -10,6 +10,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LoadError } from '../../components/LoadError';
 import type { Chat, PublicUserProfile } from '../../types';
 import type { ChatsStackParamList } from '../../navigation/MainTabs';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 type Props = NativeStackScreenProps<ChatsStackParamList, 'ChatList'>;
 
@@ -21,6 +22,7 @@ function formatTime(ts: number): string {
 }
 
 export default function ChatListScreen({ navigation }: Props) {
+  const insets = useSafeAreaInsets();
   const { firebaseUser, profile } = useAuth();
   const [chats, setChats] = useState<Chat[]>([]);
   const [usersById, setUsersById] = useState<Record<string, PublicUserProfile>>({});
@@ -86,8 +88,10 @@ export default function ChatListScreen({ navigation }: Props) {
       contentContainerStyle={styles.list}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
       ListHeaderComponent={
-        <View style={styles.intro}>
+        <View style={[styles.intro, { paddingTop: insets.top + 14 }]}>
+          <Text style={styles.kicker}>FOOD BUDDY</Text>
           <Text style={styles.title}>Messages</Text>
+          <Text style={styles.introText}>Your conversations, all in one place.</Text>
         </View>
       }
       ListEmptyComponent={
@@ -137,14 +141,19 @@ const styles = StyleSheet.create({
   emptyTitle: { color: colors.text, fontSize: 16, fontWeight: '700', marginBottom: 6 },
   emptyText: { color: colors.textMuted, textAlign: 'center', lineHeight: 20, maxWidth: 280 },
   list: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 112, flexGrow: 1, width: '100%', maxWidth: 680, alignSelf: 'center' },
-  intro: { paddingBottom: 14 },
-  title: { fontSize: 28, letterSpacing: -0.7, fontWeight: '700', color: colors.text },
+  intro: { paddingBottom: 24 },
+  kicker: { fontSize: 11, fontWeight: '800', color: colors.primary, letterSpacing: 2, marginBottom: 20 },
+  title: { fontSize: 34, letterSpacing: -1, fontWeight: '700', color: colors.text },
+  introText: { fontSize: 13, color: colors.textMuted, marginTop: 5 },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 15,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    padding: 16,
+    backgroundColor: colors.card,
+    borderRadius: 18,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   cardBody: { marginLeft: 12, flex: 1 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between' },
@@ -155,3 +164,4 @@ const styles = StyleSheet.create({
   previewUnread: { color: colors.text, fontWeight: '600' },
   unreadDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary, position: 'absolute', right: 0, bottom: 4 },
 });
+

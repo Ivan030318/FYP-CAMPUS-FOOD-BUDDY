@@ -20,11 +20,13 @@ import { LoadError } from '../../components/LoadError';
 import { colors } from '../../theme/colors';
 import { Ionicons } from '@expo/vector-icons';
 import type { MatchesStackParamList } from '../../navigation/MainTabs';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 type Props = NativeStackScreenProps<MatchesStackParamList, 'MatchList'>;
 
 export default function MatchListScreen({ navigation }: Props) {
   const { profile } = useAuth();
+  const insets = useSafeAreaInsets();
   const [matches, setMatches] = useState<MatchCandidate[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -117,9 +119,12 @@ export default function MatchListScreen({ navigation }: Props) {
       contentContainerStyle={styles.list}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       ListHeaderComponent={
-        <View style={styles.intro}>
+        <View style={[styles.intro, { paddingTop: insets.top + 14 }]}>
+          <View style={styles.brandRow}><Text style={styles.brand}>FOOD BUDDY</Text><Ionicons name="restaurant" size={16} color={colors.primary} /></View>
           <View style={styles.refineRow}>
-            <View style={styles.titleBlock}><Text style={styles.pageTitle}>Discover</Text><Text style={styles.resultCount} numberOfLines={1}>{profile?.dining_location || 'Your dining spot'} · {filteredMatches.length} {filteredMatches.length === 1 ? 'match' : 'matches'}</Text></View>
+            <View style={styles.titleBlock}><Text style={styles.pageTitle}>Discover</Text><Text style={styles.resultCount} numberOfLines={1}>{profile?.dining_location || 'Find your next meal buddy'}</Text></View>
+          </View>
+          <View style={styles.sectionRow}><View><Text style={styles.sectionLabel}>People to meet</Text><Text style={styles.sectionMeta}>{filteredMatches.length} {filteredMatches.length === 1 ? 'match' : 'matches'} found</Text></View>
             <Pressable onPress={() => setShowFilters((visible) => !visible)} style={[styles.refineButton, hasFilters && styles.refineButtonActive]} accessibilityRole="button" accessibilityLabel="Filter matches" accessibilityState={{ expanded: showFilters }}>
               <Ionicons name="options-outline" size={18} color={hasFilters ? '#fff' : colors.text} /><Text style={[styles.refineText, hasFilters && styles.refineTextActive]}>Filters{hasFilters ? ' •' : ''}</Text>
             </Pressable>
@@ -136,6 +141,7 @@ export default function MatchListScreen({ navigation }: Props) {
       }
       ListEmptyComponent={
         filteredMatches.length === 0 ? <View style={styles.emptyCard}>
+          <View style={styles.emptyIllustration}><Ionicons name="cafe-outline" size={38} color={colors.primary} /></View>
           <Text style={styles.emptyHeading}>{hasFilters ? 'No matches with these filters' : 'No matches just yet'}</Text>
           <Text style={styles.emptyDescription}>{hasFilters ? 'Try clearing your filters to see more people.' : 'Adjust your meal times or preferences to help us find a good fit.'}</Text>
           {hasFilters ? <Button title="Clear filters" variant="outline" onPress={() => { setMealTimeOnly(false); setFoodOnly(false); setSameLocationOnly(false); }} style={styles.emptyAction} /> : <Button title="Edit dining profile" variant="outline" onPress={() => navigation.getParent()?.navigate('ProfileTab', { screen: 'EditProfile' })} style={styles.emptyAction} />}
@@ -151,11 +157,11 @@ export default function MatchListScreen({ navigation }: Props) {
             <View style={styles.cardBody}>
               <View style={styles.nameRow}><Text style={styles.name} numberOfLines={1}>{item.profile.display_name}{item.profile.age ? `, ${item.profile.age}` : ''}</Text><Ionicons name="chevron-forward" size={18} color={colors.textMuted} /></View>
               {item.profile.course ? <Text style={styles.course} numberOfLines={1}>{item.profile.course}</Text> : null}
-              <View style={styles.locationRow}><Ionicons name="location-outline" size={14} color={colors.textMuted} /><Text style={styles.location} numberOfLines={1}>{item.profile.dining_location || 'Location not set'}</Text></View>
+              <View style={styles.locationRow}><Ionicons name="location-outline" size={14} color={colors.primary} /><Text style={styles.location} numberOfLines={1}>{item.profile.dining_location || 'Location not set'}</Text></View>
             </View>
           </View>
           {item.profile.bio ? <Text style={styles.bio} numberOfLines={2}>{item.profile.bio}</Text> : null}
-          <View style={styles.cardFooter}><View style={styles.tagRow}>{item.sharedMealTimes.slice(0, 1).map((t) => <Tag key={t} label={t} selected />)}{item.sharedFoodPreferences.slice(0, 1).map((p) => <Tag key={p} label={p} />)}</View><Text style={styles.scoreText}>{item.score}% match</Text></View>
+          <View style={styles.cardFooter}><View style={styles.tagRow}>{item.sharedMealTimes.slice(0, 1).map((t) => <Tag key={t} label={t} selected />)}{item.sharedFoodPreferences.slice(0, 1).map((p) => <Tag key={p} label={p} />)}</View><Text style={styles.scoreText}>View profile  ↗</Text></View>
         </Pressable>
       )}
     />
@@ -176,8 +182,13 @@ const styles = StyleSheet.create({
   setupButton: { alignSelf: 'stretch', marginTop: 18 },
   list: { padding: 20, paddingBottom: 112, flexGrow: 1, width: '100%', maxWidth: 680, alignSelf: 'center' },
   intro: { paddingBottom: 16 },
+  brandRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 28 },
+  brand: { fontSize: 11, fontWeight: '800', letterSpacing: 2, color: colors.primary },
+  sectionRow: { marginTop: 34, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  sectionLabel: { fontSize: 18, fontWeight: '700', color: colors.text },
+  sectionMeta: { fontSize: 12, color: colors.textMuted, marginTop: 3 },
   titleBlock: { flex: 1, marginRight: 12 },
-  pageTitle: { fontSize: 28, lineHeight: 34, letterSpacing: -0.7, fontWeight: '700', color: colors.text },
+  pageTitle: { fontSize: 36, lineHeight: 42, letterSpacing: -1.5, fontWeight: '700', color: colors.text },
   refineRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
   resultCount: { color: colors.textMuted, fontSize: 13, marginTop: 4 },
   refineButton: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, borderRadius: 20, paddingHorizontal: 14, minHeight: 40 },
@@ -189,7 +200,8 @@ const styles = StyleSheet.create({
   filterTitle: { fontSize: 12, fontWeight: '700', color: colors.textMuted },
   clearText: { color: colors.primary, fontSize: 13, fontWeight: '600' },
   filterRow: { flexDirection: 'row', flexWrap: 'wrap' },
-  emptyCard: { alignItems: 'center', paddingHorizontal: 24, paddingVertical: 70, marginTop: 4 },
+  emptyCard: { alignItems: 'center', backgroundColor: colors.card, borderRadius: 24, paddingHorizontal: 24, paddingVertical: 42, marginTop: 4, borderWidth: 1, borderColor: colors.border },
+  emptyIllustration: { width: 76, height: 76, borderRadius: 28, backgroundColor: colors.primarySoft, justifyContent: 'center', alignItems: 'center', marginBottom: 20 },
   emptyHeading: { fontSize: 18, fontWeight: '700', color: colors.text, textAlign: 'center' },
   emptyDescription: { color: colors.textMuted, fontSize: 13, lineHeight: 20, textAlign: 'center', marginTop: 7, maxWidth: 280 },
   emptyAction: { marginTop: 18, paddingHorizontal: 22, minWidth: 180 },
@@ -213,3 +225,4 @@ const styles = StyleSheet.create({
   tagRow: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', marginBottom: -8 },
   scoreText: { fontSize: 12, fontWeight: '600', color: colors.primary, marginLeft: 8 },
 });
+
