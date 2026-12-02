@@ -56,9 +56,8 @@ export default function ProfileScreen({ navigation }: Props) {
   const completedFields = [
     profile.food_preferences.length > 0,
     profile.available_meal_times.length > 0,
-    Boolean(profile.dining_location.trim()),
   ].filter(Boolean).length;
-  const completion = Math.round((completedFields / 3) * 100);
+  const completion = Math.round((completedFields / 2) * 100);
 
   return (
     <ScrollView contentContainerStyle={[styles.container, { paddingTop: insets.top + 16 }]}>
@@ -83,7 +82,7 @@ export default function ProfileScreen({ navigation }: Props) {
 
       {completion < 100 ? <View style={styles.completionCard}>
         <View style={styles.completionRow}>
-          <View><Text style={styles.completionTitle}>Dining profile</Text><Text style={styles.completionText}>{completedFields}/3 details completed</Text></View>
+          <View><Text style={styles.completionTitle}>Dining profile</Text><Text style={styles.completionText}>{completedFields}/2 details completed</Text></View>
           <Text style={styles.completionPercent}>{completion}%</Text>
         </View>
         <View style={styles.progressTrack}><View style={[styles.progressFill, { width: `${completion}%` }]} /></View>
@@ -99,11 +98,11 @@ export default function ProfileScreen({ navigation }: Props) {
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Dining preferences</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Edit preferred dining spot" onPress={() => navigation.navigate('EditProfile')} style={styles.locationCard}>
+        {profile.dining_location.trim() ? <Pressable accessibilityRole="button" accessibilityLabel="Edit usual dining spot" onPress={() => navigation.navigate('EditProfile')} style={styles.locationCard}>
           <Ionicons name="location-outline" size={20} color={colors.primary} style={styles.locationIcon} />
-          <Text style={[styles.value, styles.locationValue]}>{profile.dining_location || 'Add a dining spot'}</Text>
+          <Text style={[styles.value, styles.locationValue]}>{profile.dining_location}</Text>
           <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
-        </Pressable>
+        </Pressable> : null}
         <Text style={styles.sectionHeading}>Food preferences</Text>
         <View style={styles.tagRow}>
           {profile.food_preferences.length ? (

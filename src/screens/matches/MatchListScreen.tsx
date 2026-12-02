@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAuth } from '../../context/AuthContext';
 import { getAllOtherUsers } from '../../services/userService';
-import { buildMatchList, type MatchCandidate } from '../../services/matchService';
+import { buildMatchList, hasDiningPreferences, type MatchCandidate } from '../../services/matchService';
 import { getMyRequests } from '../../services/requestService';
 import { DiscoverView } from './DiscoverView';
 import type { MatchesStackParamList } from '../../navigation/MainTabs';
@@ -47,11 +47,7 @@ export default function MatchListScreen({ navigation }: Props) {
     setRefreshing(false);
   };
 
-  const profileIncomplete =
-    !profile ||
-    profile.food_preferences.length === 0 ||
-    profile.available_meal_times.length === 0 ||
-    !profile.dining_location.trim();
+  const profileIncomplete = !hasDiningPreferences(profile);
 
   return (
     <DiscoverView

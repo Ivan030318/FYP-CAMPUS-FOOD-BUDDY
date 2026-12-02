@@ -10,11 +10,12 @@ Built with **React Native (Expo)** and **Firebase** per the FYP1 system design
 - **Auth** — email/password registration & login (Firebase Authentication), session persists
   across app restarts; new users receive an email-verification link and can resend or refresh
   their verification status from Profile. Users can also request a password-reset email from login.
-- **Profile** — set food preferences, available meal times and dining location; edit anytime.
+- **Profile** — set food preferences and available meal times; a usual dining spot is optional.
   Profiles use a consistent name-initial avatar, so the app stays within Firebase's free plan.
 - **Accessibility** — reusable buttons, tags and avatars expose descriptive labels for screen readers.
-- **Matching** — explainable compatibility score: shared meal times (50%), food preferences
-  (30%), and same dining location (20%). Pending/accepted connections and low matches are hidden.
+- **Matching** — shared meal times (50 points), food preferences (30 points), and a shared usual
+  dining spot (20 points when both profiles specify one). With either spot blank, the score is
+  calculated out of 80 instead. Meal plans use the separately confirmed restaurant in chat.
 - **Food buddy requests** — one request per pair; only the recipient can accept/reject a
   pending request. Accepting atomically creates the pair's one chat and records the response time.
 - **Real-time chat** — one chat per accepted match. A message and its chat-list preview are saved

@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { updateUserProfile } from '../../services/userService';
+import { Avatar } from '../../components/Avatar';
 import { TextField } from '../../components/TextField';
-import { Tag } from '../../components/Tag';
 import { Button } from '../../components/Button';
 import { colors } from '../../theme/colors';
 import { FOOD_PREFERENCES, MEAL_TIMES } from '../../types';
@@ -11,6 +12,8 @@ import { NearbyRestaurants } from '../../components/NearbyRestaurants';
 
 export default function EditProfileScreen() {
   const { profile, firebaseUser, refreshProfile } = useAuth();
+  const wide = useWindowDimensions().width >= 850;
+  const [showSpot, setShowSpot] = useState(false);
   const [foodPreferences, setFoodPreferences] = useState<string[]>(
     profile?.food_preferences ?? []
   );
@@ -37,8 +40,8 @@ export default function EditProfileScreen() {
       setSaveFailed(true); setSaveMessage('Enter an age between 16 and 100, or leave it blank.');
       return;
     }
-    if (foodPreferences.length === 0 || mealTimes.length === 0 || !diningLocation.trim()) {
-      setSaveFailed(true); setSaveMessage('Choose at least one food preference, one meal time, and a dining location.');
+    if (foodPreferences.length === 0 || mealTimes.length === 0) {
+      setSaveFailed(true); setSaveMessage('Choose at least one food preference and one meal time.');
       return;
     }
     setSaving(true);
@@ -65,74 +68,114 @@ export default function EditProfileScreen() {
   };
 
   return (
-    <KeyboardAvoidingView
-      style={styles.flex}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
+    <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-        <View style={styles.locationPanel}>
-          <TextField
-            label="Preferred dining spot"
-            placeholder="e.g. FIST Cafeteria, MMU Food Court"
-            value={diningLocation}
-            onChangeText={setDiningLocation}
-            maxLength={100}
-          />
-          <NearbyRestaurants onSelect={(name) => { setDiningLocation(name.slice(0, 100)); setSaveFailed(false); setSaveMessage('Restaurant selected. Save your changes to update your profile.'); }} />
-        </View>
-
-        <View style={styles.selectionCard}><Text style={styles.sectionTitle}>Food preferences</Text>
-        <Text style={styles.sectionHint}>Choose one or more foods you enjoy.</Text><View style={styles.tagRow}>
-          {FOOD_PREFERENCES.map((p) => (
-            <Tag
-              key={p}
-              label={p}
-              selected={foodPreferences.includes(p)}
-              onPress={() => toggle(foodPreferences, setFoodPreferences, p)}
-            />
-          ))}
-        </View></View>
-
-        <View style={styles.selectionCard}><Text style={styles.sectionTitle}>Available meal times</Text>
-        <Text style={styles.sectionHint}>When are you usually free to eat?</Text><View style={styles.tagRow}>
-          {MEAL_TIMES.map((t) => (
-            <Tag
-              key={t}
-              label={t}
-              selected={mealTimes.includes(t)}
-              onPress={() => toggle(mealTimes, setMealTimes, t)}
-            />
-          ))}
-        </View></View>
-
-        <View style={styles.selectionCard}>
-          <Text style={styles.sectionTitle}>About you · Optional</Text>
-          <Text style={styles.sectionHint}>These details are visible to other signed-in users.</Text>
-          <TextField label="Age" placeholder="e.g. 21" value={age} onChangeText={setAge} keyboardType="number-pad" maxLength={3} />
-          <TextField label="Gender" placeholder="e.g. Male, Female, Non-binary" value={gender} onChangeText={setGender} maxLength={50} />
-          <TextField label="Course / Faculty" placeholder="e.g. Bachelor of Computer Science" value={course} onChangeText={setCourse} maxLength={80} />
-          <TextField label="About me" placeholder="Tell others a little about yourself" value={bio} onChangeText={setBio} multiline maxLength={300} />
+        {profile ? <View style={styles.identity}>
+          <Avatar name={profile.display_name} uri={profile.profile_photo_url} size={46} />
+          <View style={styles.identityText}><Text style={styles.name}>{profile.display_name}</Text><Text style={styles.hint}>Student profile</Text></View>
+        </View> : null}
+        <View style={[styles.columns, wide && styles.columnsWide]}>
+          <View style={[styles.panel, wide && styles.panelWide]}>
+            <Text accessibilityRole="header" style={styles.panelTitle}>Dining preferences</Text>
+            <Text style={styles.hint}>Used to match you with a food buddy.</Text>
+            <View style={styles.fieldGroup}>
+              <Text style={styles.fieldTitle}>When can you eat?</Text>
+              <View style={styles.options}>
+                {MEAL_TIMES.map(time => <Choice key={time} label={time === 'Tea Break / Afternoon Snack' ? 'Tea break' : time}
+                  selected={mealTimes.includes(time)} onPress={() => toggle(mealTimes, setMealTimes, time)} />)}
+              </View>
+            </View>
+            <View style={styles.fieldGroup}>
+              <Text style={styles.fieldTitle}>What do you like to eat?</Text>
+              <View style={styles.options}>
+                {FOOD_PREFERENCES.map(food => <Choice key={food} label={food === 'No Specific Preference' ? 'No preference' : food}
+                  selected={foodPreferences.includes(food)} onPress={() => toggle(foodPreferences, setFoodPreferences, food)} />)}
+              </View>
+            </View>
+            <Pressable accessibilityRole="button" accessibilityLabel="Usual dining spot" accessibilityState={{ expanded: showSpot }} onPress={() => setShowSpot(value => !value)} style={styles.spotRow}>
+              <Ionicons name="location-outline" size={19} color={colors.textMuted} />
+              <View style={styles.spotText}>
+                <Text style={styles.spotTitle}>Usual dining spot</Text>
+                <Text style={styles.hint} numberOfLines={1}>{diningLocation.trim() || 'Optional'}</Text>
+              </View>
+              <Ionicons name={showSpot ? 'chevron-up' : 'chevron-down'} size={17} color={colors.textMuted} />
+            </Pressable>
+            {showSpot ? <View style={styles.locationFields}>
+              <Text style={styles.spotHint}>For matching only. Choose the restaurant for a meetup in chat.</Text>
+              <TextField label="Spot name" placeholder="e.g. MMU Food Court" value={diningLocation} onChangeText={setDiningLocation} maxLength={100} />
+              {diningLocation ? <Pressable accessibilityRole="button" onPress={() => setDiningLocation('')} style={styles.removeSpot}><Text style={styles.link}>Remove spot</Text></Pressable> : null}
+              <NearbyRestaurants onSelect={(name) => { setDiningLocation(name.slice(0, 100)); setSaveFailed(false); setSaveMessage('Restaurant selected. Save to keep it.'); }} />
+            </View> : null}
+          </View>
+          <View style={[styles.panel, wide && styles.panelWide]}>
+            <Text accessibilityRole="header" style={styles.panelTitle}>About you</Text>
+            <Text style={styles.hint}>Optional · visible to signed-in students.</Text>
+            <View style={styles.personalFields}>
+              <View style={styles.fieldRow}>
+                <View style={styles.shortField}><TextField label="Age" placeholder="e.g. 21" value={age} onChangeText={setAge} keyboardType="number-pad" maxLength={3} style={styles.fitInput} /></View>
+                <View style={styles.growField}><TextField label="Gender" placeholder="Optional" value={gender} onChangeText={setGender} maxLength={50} style={styles.fitInput} /></View>
+              </View>
+              <TextField label="Course / faculty" placeholder="e.g. Computer Science" value={course} onChangeText={setCourse} maxLength={80} />
+              <TextField label="Bio" placeholder="Tell other students a little about you" value={bio} onChangeText={setBio} multiline maxLength={300} style={styles.bio} />
+            </View>
+          </View>
         </View>
       </ScrollView>
-      <View style={styles.footer}><View style={styles.footerInner}>
-        {saveMessage ? <Text accessibilityRole="alert" style={[styles.saveMessage, saveFailed && styles.saveError]}>{saveMessage}</Text> : null}
-        <Button title="Save changes" onPress={handleSave} loading={saving} />
+      <View style={styles.footer}><View style={[styles.footerInner, wide && styles.footerWide]}>
+        {saveMessage ? <Text accessibilityRole="alert" style={[styles.saveMessage, wide && styles.saveMessageWide, saveFailed && styles.saveError]}>{saveMessage}</Text> : null}
+        <Button title="Save changes" onPress={handleSave} loading={saving} style={wide ? styles.saveWide : undefined} />
       </View></View>
     </KeyboardAvoidingView>
   );
 }
 
+function Choice({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
+  return <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: selected }} onPress={onPress}
+    style={({ pressed }) => [styles.choice, selected && styles.choiceSelected, pressed && styles.pressed]}>
+    <Ionicons name={selected ? 'checkmark-circle' : 'ellipse-outline'} size={16} color={selected ? colors.primary : colors.textMuted} />
+    <Text style={[styles.choiceText, selected && styles.choiceTextSelected]}>{label}</Text>
+  </Pressable>;
+}
+
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: colors.background },
-  container: { padding: 20, paddingBottom: 24, width: '100%', maxWidth: 680, alignSelf: 'center' },
-  locationPanel: { backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1, borderRadius: 12, padding: 16, marginBottom: 18 },
-  selectionCard: { borderTopWidth: 1, borderColor: colors.border, paddingVertical: 16 },
-  sectionTitle: { fontSize: 14, fontWeight: '600', color: colors.text, marginBottom: 4 },
-  sectionHint: { fontSize: 12, color: colors.textMuted, marginBottom: 12 },
-  tagRow: { flexDirection: 'row', flexWrap: 'wrap' },
+  screen: { flex: 1, backgroundColor: colors.background },
+  container: { paddingHorizontal: 18, paddingTop: 20, paddingBottom: 22, width: '100%', maxWidth: 1030, alignSelf: 'center' },
+  identity: { flexDirection: 'row', gap: 11, alignItems: 'center', marginBottom: 18 },
+  identityText: { flex: 1, minWidth: 0 },
+  name: { color: colors.text, fontSize: 19, fontWeight: '800', marginBottom: 2 },
+  columns: { gap: 15 },
+  columnsWide: { flexDirection: 'row', alignItems: 'flex-start' },
+  panel: { minWidth: 0, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 13, padding: 17 },
+  panelWide: { flex: 1 },
+  panelTitle: { fontSize: 20, fontWeight: '800', letterSpacing: -0.45, color: colors.text },
+  hint: { fontSize: 13, lineHeight: 19, color: colors.textMuted, marginTop: 3 },
+  fieldGroup: { marginTop: 19 },
+  fieldTitle: { fontSize: 14, fontWeight: '700', color: colors.text, marginBottom: 8 },
+  options: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
+  choice: { minHeight: 43, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, gap: 6, borderWidth: 1, borderColor: colors.border, borderRadius: 8 },
+  choiceSelected: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
+  choiceText: { color: colors.text, fontSize: 13 },
+  choiceTextSelected: { color: colors.primaryDark, fontWeight: '600' },
+  pressed: { opacity: 0.65 },
+  spotRow: { minHeight: 54, flexDirection: 'row', gap: 8, alignItems: 'center', borderTopWidth: 1, borderColor: colors.border, marginTop: 19, paddingTop: 10 },
+  spotText: { flex: 1, minWidth: 0 },
+  spotTitle: { color: colors.text, fontWeight: '600', fontSize: 14 },
+  spotHint: { color: colors.textMuted, fontSize: 13, lineHeight: 19, marginBottom: 10 },
+  locationFields: { paddingTop: 10 },
+  removeSpot: { alignSelf: 'flex-start', minHeight: 38, justifyContent: 'center' },
+  link: { color: colors.primary, fontSize: 13, fontWeight: '700' },
+  personalFields: { marginTop: 17 },
+  fieldRow: { flexDirection: 'row', gap: 10 },
+  shortField: { flex: 1, minWidth: 0 },
+  growField: { flex: 2, minWidth: 0 },
+  fitInput: { minWidth: 0 },
+  bio: { minHeight: 72, textAlignVertical: 'top' },
   footer: { backgroundColor: colors.card, borderTopWidth: 1, borderColor: colors.border },
-  footerInner: { width: '100%', maxWidth: 680, alignSelf: 'center', padding: 12, paddingHorizontal: 20 },
-  saveMessage: { color: colors.primary, marginBottom: 12, fontSize: 13, lineHeight: 19 },
+  footerInner: { paddingVertical: 9, paddingHorizontal: 18, width: '100%', maxWidth: 1030, alignSelf: 'center' },
+  footerWide: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 15 },
+  saveWide: { minWidth: 155, paddingHorizontal: 18 },
+  saveMessage: { color: colors.primary, marginBottom: 5, fontSize: 13, lineHeight: 19 },
+  saveMessageWide: { flex: 1, marginBottom: 0 },
   saveError: { color: colors.danger },
 });
 

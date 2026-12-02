@@ -151,12 +151,12 @@ export default function UserDetailScreen({ route, navigation }: Props) {
         </View>
       </View>
 
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Dining location</Text>
+      {candidateProfile.dining_location.trim() ? <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Usual dining spot</Text>
         <Text style={styles.value}>
-          {candidateProfile.dining_location || 'Not set'}
+          {candidateProfile.dining_location}
         </Text>
-      </View>
+      </View> : null}
 
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: showSafety }} onPress={() => setShowSafety(value => !value)} style={styles.safetyToggle}>
         <Ionicons name="shield-outline" size={16} color={colors.textMuted} />

@@ -31,17 +31,20 @@ export function DiscoverView({ profile, incomplete, matches, loading, refreshing
   const insets = useSafeAreaInsets();
   const wide = width >= 860;
   const [active, setActive] = useState<FilterId[]>([]);
-  const results = matches.filter(match => filters.every(filter => !active.includes(filter.id) || filter.includes(match)));
+  const location = profile?.dining_location.trim();
+  const availableFilters = filters.filter(filter => filter.id !== 'spot' || location);
+  const activeFilters = active.filter(id => availableFilters.some(filter => filter.id === id));
+  const results = matches.filter(match => availableFilters.every(filter => !activeFilters.includes(filter.id) || filter.includes(match)));
   const canBrowse = !incomplete && !error;
   const items = canBrowse ? results : [];
   const preferenceSummary = [profile?.available_meal_times.join(', '), profile?.food_preferences.join(', ')].filter(Boolean).join(' · ');
 
   const dining = <Pressable accessibilityRole="button" accessibilityLabel="Edit dining preferences" onPress={onEdit} style={({ pressed }) => [styles.dining, wide && styles.diningWide, pressed && styles.pressed]}>
-    <View style={styles.diningPin}><Ionicons name="location-outline" size={21} color={colors.primary} /></View>
+    <View style={styles.diningPin}><Ionicons name={location ? 'location-outline' : 'restaurant-outline'} size={21} color={colors.primary} /></View>
     <View style={styles.diningText}>
-      <Text style={styles.smallLabel}>Your dining spot</Text>
-      <Text style={styles.diningName} numberOfLines={wide ? 2 : 1}>{profile?.dining_location || 'Add a dining spot'}</Text>
-      {wide && preferenceSummary ? <Text style={styles.diningMeta}>{preferenceSummary}</Text> : null}
+      <Text style={styles.smallLabel}>{location ? 'Usual dining spot' : 'Your preferences'}</Text>
+      <Text style={styles.diningName} numberOfLines={wide ? 2 : 1}>{location || preferenceSummary || 'Set your meal preferences'}</Text>
+      {wide && location && preferenceSummary ? <Text style={styles.diningMeta}>{preferenceSummary}</Text> : null}
     </View>
     <Ionicons name="chevron-forward" size={17} color={colors.textMuted} />
   </Pressable>;
@@ -68,16 +71,16 @@ export function DiscoverView({ profile, incomplete, matches, loading, refreshing
             <Text accessibilityRole="header" style={styles.heading}>Discover</Text>
             {!wide ? dining : null}
             {canBrowse ? <View style={styles.filterGroup} accessibilityLabel="Match filters">
-              <Filter label="All" selected={active.length === 0} onPress={() => setActive([])} />
-              {filters.map(filter => <Filter key={filter.id} label={filter.label} description={filter.id === 'meals' ? 'Same meal time' : filter.id === 'food' ? 'Same food preference' : undefined} icon={filter.icon} selected={active.includes(filter.id)} onPress={() => setActive(current => current.includes(filter.id) ? current.filter(id => id !== filter.id) : [...current, filter.id])} />)}
+              <Filter label="All" selected={activeFilters.length === 0} onPress={() => setActive([])} />
+              {availableFilters.map(filter => <Filter key={filter.id} label={filter.label} description={filter.id === 'meals' ? 'Same meal time' : filter.id === 'food' ? 'Same food preference' : undefined} icon={filter.icon} selected={activeFilters.includes(filter.id)} onPress={() => setActive(current => current.includes(filter.id) ? current.filter(id => id !== filter.id) : [...current, filter.id])} />)}
             </View> : null}
             {canBrowse && !loading ? <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>People</Text><Text style={styles.smallLabel}>{items.length} {items.length === 1 ? 'match' : 'matches'}</Text></View> : null}
           </View>}
           ListEmptyComponent={loading ? <ActivityIndicator accessibilityLabel="Loading matches" color={colors.primary} style={styles.loader} /> : <View style={styles.empty}>
             <Text style={styles.sectionTitle}>{incomplete ? 'Finish your dining profile' : error ? 'Could not load matches' : 'No matches yet'}</Text>
-            <Text style={styles.emptyText}>{incomplete ? 'Add your meal times, food preferences and dining spot.' : error ? 'Check your connection and try again.' : active.length ? 'Clear filters to see all matches.' : 'Try changing your meal times or food preferences.'}</Text>
-            <Pressable accessibilityRole="button" onPress={incomplete ? onEdit : error ? onRetry : active.length ? () => setActive([]) : onEdit} style={styles.emptyAction}>
-              <Text style={styles.link}>{incomplete ? 'Complete profile' : error ? 'Try again' : active.length ? 'Clear filters' : 'Edit preferences'}</Text>
+            <Text style={styles.emptyText}>{incomplete ? 'Add your meal times and food preferences.' : error ? 'Check your connection and try again.' : activeFilters.length ? 'Clear filters to see all matches.' : 'Try changing your meal times or food preferences.'}</Text>
+            <Pressable accessibilityRole="button" onPress={incomplete ? onEdit : error ? onRetry : activeFilters.length ? () => setActive([]) : onEdit} style={styles.emptyAction}>
+              <Text style={styles.link}>{incomplete ? 'Complete profile' : error ? 'Try again' : activeFilters.length ? 'Clear filters' : 'Edit preferences'}</Text>
               <Ionicons name="arrow-forward" size={16} color={colors.primary} />
             </Pressable>
           </View>}

@@ -9,6 +9,10 @@ export interface MatchCandidate {
   sameDiningLocation: boolean;
 }
 
+export function hasDiningPreferences(profile: PublicUserProfile | null): boolean {
+  return !!profile && profile.food_preferences.length > 0 && profile.available_meal_times.length > 0;
+}
+
 /**
  * Explainable rule-based matching. Meal time is weighted most heavily because it is the
  * hardest constraint for arranging a shared meal; food preference and location follow.
@@ -20,9 +24,10 @@ export function scoreMatch(current: UserProfile, candidate: PublicUserProfile): 
   const sharedMealTimes = candidate.available_meal_times.filter((t) =>
     current.available_meal_times.includes(t)
   );
-  const sameDiningLocation =
-    !!current.dining_location &&
-    current.dining_location.trim().toLowerCase() === candidate.dining_location.trim().toLowerCase();
+  const currentSpot = current.dining_location.trim().toLowerCase();
+  const candidateSpot = candidate.dining_location.trim().toLowerCase();
+  const compareLocation = Boolean(currentSpot && candidateSpot);
+  const sameDiningLocation = compareLocation && currentSpot === candidateSpot;
 
   const mealTimeScore = current.available_meal_times.length
     ? (sharedMealTimes.length / current.available_meal_times.length) * 50
@@ -31,7 +36,8 @@ export function scoreMatch(current: UserProfile, candidate: PublicUserProfile): 
     ? (sharedFoodPreferences.length / current.food_preferences.length) * 30
     : 0;
   const locationScore = sameDiningLocation ? 20 : 0;
-  const score = Math.round(Math.min(100, mealTimeScore + foodPreferenceScore + locationScore));
+  const possibleScore = compareLocation ? 100 : 80;
+  const score = Math.round(Math.min(100, (mealTimeScore + foodPreferenceScore + locationScore) / possibleScore * 100));
 
   return { profile: candidate, score, sharedFoodPreferences, sharedMealTimes, sameDiningLocation };
 }
