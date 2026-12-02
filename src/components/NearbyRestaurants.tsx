@@ -136,7 +136,9 @@ function RestaurantPicker({ topInset, bottomInset, close, onSelect }: { topInset
         <Pressable accessibilityRole="button" onPress={() => { setMapState('loading'); setMapAttempt(prev => prev + 1); }} style={styles.inlineButton}><Text style={styles.link}>Retry map</Text></Pressable>
       </View> : null}
     </View>
-    <Text style={styles.caption}>{mapState === 'ready' ? 'Choose a restaurant marker, or tap the map to mark a location.' : 'The restaurant list loads separately from the map.'}</Text>
+    <Text style={styles.caption}>{mapState === 'ready'
+      ? (places.length ? 'Choose a restaurant marker, or tap the map to mark a location.' : 'Tap the restaurant’s location on the map to mark it.')
+      : 'The restaurant list loads separately from the map.'}</Text>
     {pinError ? <Text accessibilityRole="alert" style={styles.error}>{pinError}</Text> : null}
     {pin ? <View style={styles.pinForm} onLayout={() => { if (!wide) scroll.current?.scrollToEnd({ animated: true }); }}>
       <Text style={styles.sectionTitle}>Name this spot</Text>
@@ -184,11 +186,11 @@ function RestaurantPicker({ topInset, bottomInset, close, onSelect }: { topInset
         <View style={styles.locationIcon}><Ionicons name="location-outline" size={23} color={colors.primary} /></View>
         <Text style={styles.sectionTitle}>{locating ? 'Getting your location…' : 'Find restaurants near you'}</Text>
         {locationError ? <Text accessibilityRole="alert" style={styles.error}>{locationError}</Text>
-          : <Text style={styles.caption}>Allow location access to open the map. A rounded location is sent for nearby restaurant search.</Text>}
+          : <Text style={styles.caption}>Allow location access to open the map. {Platform.OS === 'ios' ? 'The iPhone map uses Apple Maps. ' : ''}A rounded location is sent for nearby restaurant search.</Text>}
         <Button title={locationError ? 'Try again' : 'Use my location'} onPress={() => { void locate(); }} loading={locating} style={styles.startButton} />
       </View> : <>
         <View style={[styles.results, wide && styles.split]}>{mapPanel}{listPanel}</View>
-        <Text style={styles.attribution} onPress={() => { void Linking.openURL('https://www.openstreetmap.org/copyright'); }}>© OpenStreetMap contributors</Text>
+        <Text style={styles.attribution} onPress={() => { void Linking.openURL('https://www.openstreetmap.org/copyright'); }}>{Platform.OS === 'ios' ? 'Restaurant data: ' : ''}© OpenStreetMap contributors</Text>
       </>}
     </ScrollView>
   </KeyboardAvoidingView>;
