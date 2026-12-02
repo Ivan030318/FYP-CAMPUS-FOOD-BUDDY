@@ -119,7 +119,6 @@ export default function RequestsScreen() {
   return (
     <View style={styles.flex}>
       <View style={[styles.hero, { paddingTop: insets.top + 12 }]}>
-        <Text style={styles.kicker}>FOOD BUDDY</Text>
         <Text style={styles.title}>Requests</Text>
       </View>
       <View style={styles.tabRow}>
@@ -199,7 +198,7 @@ const styles = StyleSheet.create({
   emptyText: { color: colors.textMuted, textAlign: 'center', lineHeight: 20, maxWidth: 280 },
   hero: { backgroundColor: colors.background, paddingHorizontal: 20, paddingBottom: 14 },
   kicker: { fontSize: 11, letterSpacing: 2, fontWeight: '800', color: colors.primary, marginBottom: 20 },
-  title: { fontSize: 34, letterSpacing: -1, fontWeight: '700', color: colors.text },
+  title: { fontSize: 28, letterSpacing: -0.6, fontWeight: '700', color: colors.text },
   tabRow: {
     flexDirection: 'row',
     marginHorizontal: 20,
@@ -239,4 +238,5 @@ const styles = StyleSheet.create({
   actionButton: { flex: 1, marginRight: 8, paddingVertical: 10 },
   cancelButton: { marginTop: 12, paddingVertical: 10 },
 });
+
 

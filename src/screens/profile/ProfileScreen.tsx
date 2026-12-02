@@ -62,7 +62,7 @@ export default function ProfileScreen({ navigation }: Props) {
 
   return (
     <ScrollView contentContainerStyle={[styles.container, { paddingTop: insets.top + 16 }]}>
-      <View style={styles.topRow}><View><Text style={styles.kicker}>YOUR ACCOUNT</Text><Text style={styles.pageTitle}>Profile</Text></View><Button title="Edit" variant="outline" onPress={() => navigation.navigate('EditProfile')} style={styles.editButton} /></View>
+      <View style={styles.topRow}><Text style={styles.pageTitle}>Profile</Text><Button title="Edit" variant="outline" onPress={() => navigation.navigate('EditProfile')} style={styles.editButton} /></View>
       <View style={styles.header}>
         <View style={styles.avatarRing}><Avatar name={profile.display_name} uri={profile.profile_photo_url} size={78} /></View>
         <Text style={styles.name}>{profile.display_name}</Text>
@@ -151,7 +151,7 @@ const styles = StyleSheet.create({
   container: { padding: 20, paddingBottom: 112, width: '100%', maxWidth: 680, alignSelf: 'center' },
   topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 22 },
   kicker: { fontSize: 11, fontWeight: '800', letterSpacing: 1.6, color: colors.primary, marginBottom: 8 },
-  pageTitle: { fontSize: 34, fontWeight: '700', letterSpacing: -1, color: colors.text },
+  pageTitle: { fontSize: 28, fontWeight: '700', letterSpacing: -0.6, color: colors.text },
   editButton: { minHeight: 40, paddingVertical: 7, paddingHorizontal: 22 },
   header: { alignItems: 'center', backgroundColor: colors.card, borderRadius: 24, paddingVertical: 28, paddingHorizontal: 18, marginBottom: 16, borderWidth: 1, borderColor: colors.border },
   avatarRing: { backgroundColor: colors.primarySoft, padding: 4, borderRadius: 44 },
@@ -184,4 +184,5 @@ const styles = StyleSheet.create({
   empty: { fontSize: 13, color: colors.textMuted, fontStyle: 'italic' },
   button: { marginTop: 8 },
 });
+
 

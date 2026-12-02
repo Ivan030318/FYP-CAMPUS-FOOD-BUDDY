@@ -89,9 +89,7 @@ export default function ChatListScreen({ navigation }: Props) {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
       ListHeaderComponent={
         <View style={[styles.intro, { paddingTop: insets.top + 14 }]}>
-          <Text style={styles.kicker}>FOOD BUDDY</Text>
           <Text style={styles.title}>Messages</Text>
-          <Text style={styles.introText}>Your conversations, all in one place.</Text>
         </View>
       }
       ListEmptyComponent={
@@ -143,17 +141,14 @@ const styles = StyleSheet.create({
   list: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 112, flexGrow: 1, width: '100%', maxWidth: 680, alignSelf: 'center' },
   intro: { paddingBottom: 24 },
   kicker: { fontSize: 11, fontWeight: '800', color: colors.primary, letterSpacing: 2, marginBottom: 20 },
-  title: { fontSize: 34, letterSpacing: -1, fontWeight: '700', color: colors.text },
+  title: { fontSize: 28, letterSpacing: -0.6, fontWeight: '700', color: colors.text },
   introText: { fontSize: 13, color: colors.textMuted, marginTop: 5 },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 16,
-    backgroundColor: colors.card,
-    borderRadius: 18,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: colors.border,
+    paddingVertical: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
   },
   cardBody: { marginLeft: 12, flex: 1 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between' },
@@ -164,4 +159,5 @@ const styles = StyleSheet.create({
   previewUnread: { color: colors.text, fontWeight: '600' },
   unreadDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary, position: 'absolute', right: 0, bottom: 4 },
 });
+
 

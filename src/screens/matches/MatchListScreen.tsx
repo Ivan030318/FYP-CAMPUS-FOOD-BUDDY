@@ -120,14 +120,9 @@ export default function MatchListScreen({ navigation }: Props) {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       ListHeaderComponent={
         <View style={[styles.intro, { paddingTop: insets.top + 14 }]}>
-          <View style={styles.brandRow}><Text style={styles.brand}>FOOD BUDDY</Text><Ionicons name="restaurant" size={16} color={colors.primary} /></View>
           <View style={styles.refineRow}>
-            <View style={styles.titleBlock}><Text style={styles.pageTitle}>Discover</Text><Text style={styles.resultCount} numberOfLines={1}>{profile?.dining_location || 'Find your next meal buddy'}</Text></View>
-          </View>
-          <View style={styles.sectionRow}><View><Text style={styles.sectionLabel}>People to meet</Text><Text style={styles.sectionMeta}>{filteredMatches.length} {filteredMatches.length === 1 ? 'match' : 'matches'} found</Text></View>
-            <Pressable onPress={() => setShowFilters((visible) => !visible)} style={[styles.refineButton, hasFilters && styles.refineButtonActive]} accessibilityRole="button" accessibilityLabel="Filter matches" accessibilityState={{ expanded: showFilters }}>
-              <Ionicons name="options-outline" size={18} color={hasFilters ? '#fff' : colors.text} /><Text style={[styles.refineText, hasFilters && styles.refineTextActive]}>Filters{hasFilters ? ' •' : ''}</Text>
-            </Pressable>
+            <View style={styles.titleBlock}><Text style={styles.pageTitle}>Discover</Text><Text style={styles.resultCount} numberOfLines={1}>Your spot · {profile?.dining_location || 'Not set'}</Text></View>
+            <Pressable onPress={() => setShowFilters((visible) => !visible)} style={[styles.refineButton, hasFilters && styles.refineButtonActive]} accessibilityRole="button" accessibilityLabel="Filter matches" accessibilityState={{ expanded: showFilters }}><Ionicons name="options-outline" size={18} color={hasFilters ? '#fff' : colors.text} /><Text style={[styles.refineText, hasFilters && styles.refineTextActive]}>Filters{hasFilters ? ' •' : ''}</Text></Pressable>
           </View>
           {showFilters ? <View style={styles.filterPanel}>
             <View style={styles.filterPanelHeader}><Text style={styles.filterTitle}>Show students with</Text>{hasFilters ? <Pressable onPress={() => { setMealTimeOnly(false); setFoodOnly(false); setSameLocationOnly(false); }}><Text style={styles.clearText}>Clear</Text></Pressable> : null}</View>
@@ -137,11 +132,11 @@ export default function MatchListScreen({ navigation }: Props) {
               <Tag label="Same spot" selected={sameLocationOnly} onPress={() => setSameLocationOnly((value) => !value)} />
             </View>
           </View> : null}
+          <View style={styles.sectionRow}><Text style={styles.sectionLabel}>People</Text><Text style={styles.sectionMeta}>{filteredMatches.length}</Text></View>
         </View>
       }
       ListEmptyComponent={
         filteredMatches.length === 0 ? <View style={styles.emptyCard}>
-          <View style={styles.emptyIllustration}><Ionicons name="cafe-outline" size={38} color={colors.primary} /></View>
           <Text style={styles.emptyHeading}>{hasFilters ? 'No matches with these filters' : 'No matches just yet'}</Text>
           <Text style={styles.emptyDescription}>{hasFilters ? 'Try clearing your filters to see more people.' : 'Adjust your meal times or preferences to help us find a good fit.'}</Text>
           {hasFilters ? <Button title="Clear filters" variant="outline" onPress={() => { setMealTimeOnly(false); setFoodOnly(false); setSameLocationOnly(false); }} style={styles.emptyAction} /> : <Button title="Edit dining profile" variant="outline" onPress={() => navigation.getParent()?.navigate('ProfileTab', { screen: 'EditProfile' })} style={styles.emptyAction} />}
@@ -184,11 +179,11 @@ const styles = StyleSheet.create({
   intro: { paddingBottom: 16 },
   brandRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 28 },
   brand: { fontSize: 11, fontWeight: '800', letterSpacing: 2, color: colors.primary },
-  sectionRow: { marginTop: 34, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  sectionRow: { marginTop: 26, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   sectionLabel: { fontSize: 18, fontWeight: '700', color: colors.text },
   sectionMeta: { fontSize: 12, color: colors.textMuted, marginTop: 3 },
   titleBlock: { flex: 1, marginRight: 12 },
-  pageTitle: { fontSize: 36, lineHeight: 42, letterSpacing: -1.5, fontWeight: '700', color: colors.text },
+  pageTitle: { fontSize: 28, lineHeight: 34, letterSpacing: -0.6, fontWeight: '700', color: colors.text },
   refineRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
   resultCount: { color: colors.textMuted, fontSize: 13, marginTop: 4 },
   refineButton: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, borderRadius: 20, paddingHorizontal: 14, minHeight: 40 },
@@ -200,7 +195,7 @@ const styles = StyleSheet.create({
   filterTitle: { fontSize: 12, fontWeight: '700', color: colors.textMuted },
   clearText: { color: colors.primary, fontSize: 13, fontWeight: '600' },
   filterRow: { flexDirection: 'row', flexWrap: 'wrap' },
-  emptyCard: { alignItems: 'center', backgroundColor: colors.card, borderRadius: 24, paddingHorizontal: 24, paddingVertical: 42, marginTop: 4, borderWidth: 1, borderColor: colors.border },
+  emptyCard: { alignItems: 'center', paddingHorizontal: 24, paddingVertical: 64, marginTop: 4 },
   emptyIllustration: { width: 76, height: 76, borderRadius: 28, backgroundColor: colors.primarySoft, justifyContent: 'center', alignItems: 'center', marginBottom: 20 },
   emptyHeading: { fontSize: 18, fontWeight: '700', color: colors.text, textAlign: 'center' },
   emptyDescription: { color: colors.textMuted, fontSize: 13, lineHeight: 20, textAlign: 'center', marginTop: 7, maxWidth: 280 },
@@ -225,4 +220,5 @@ const styles = StyleSheet.create({
   tagRow: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', marginBottom: -8 },
   scoreText: { fontSize: 12, fontWeight: '600', color: colors.primary, marginLeft: 8 },
 });
+
 

@@ -136,7 +136,7 @@ export default function UpdatesScreen() {
       keyExtractor={(item) => item.id}
       contentContainerStyle={styles.list}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
-      ListHeaderComponent={<View style={[styles.intro, { paddingTop: insets.top + 12 }]}><Text style={styles.kicker}>FOOD BUDDY</Text><Text style={styles.title}>Updates</Text><Text style={styles.helper}>Your recent activity.</Text></View>}
+      ListHeaderComponent={<View style={[styles.intro, { paddingTop: insets.top + 12 }]}><Text style={styles.title}>Updates</Text></View>}
       ListEmptyComponent={<View style={styles.centered}><View style={styles.emptyIcon}><Ionicons name="notifications-outline" size={27} color={colors.primary} /></View><Text style={styles.emptyTitle}>Nothing new yet</Text><Text style={styles.emptyText}>Request and chat activity will appear here, so you never miss a food buddy update.</Text></View>}
       renderItem={({ item }) => {
         const other = usersById[item.otherUserId];
@@ -165,16 +165,17 @@ const styles = StyleSheet.create({
   list: { padding: 20, paddingBottom: 112, flexGrow: 1, backgroundColor: colors.background, width: '100%', maxWidth: 680, alignSelf: 'center' },
   intro: { paddingBottom: 20 },
   kicker: { fontSize: 11, letterSpacing: 2, fontWeight: '800', color: colors.primary, marginBottom: 20 },
-  title: { fontSize: 34, letterSpacing: -1, fontWeight: '700', color: colors.text },
+  title: { fontSize: 28, letterSpacing: -0.6, fontWeight: '700', color: colors.text },
   helper: { fontSize: 13, color: colors.textMuted, marginTop: 5 },
   emptyIcon: { width: 56, height: 56, borderRadius: 18, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
   emptyTitle: { color: colors.text, fontSize: 16, fontWeight: '700', marginBottom: 6 },
   emptyText: { color: colors.textMuted, textAlign: 'center', lineHeight: 20, maxWidth: 280 },
-  card: { flexDirection: 'row', backgroundColor: colors.card, borderRadius: 16, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: colors.border },
+  card: { flexDirection: 'row', paddingVertical: 16, borderBottomWidth: 1, borderColor: colors.border },
   body: { flex: 1, marginLeft: 12 },
   row: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
   name: { flex: 1, fontSize: 15, fontWeight: '800', color: colors.text },
   time: { fontSize: 10, color: colors.textMuted },
   detail: { fontSize: 13, lineHeight: 18, color: colors.textMuted, marginTop: 4 },
 });
+
 

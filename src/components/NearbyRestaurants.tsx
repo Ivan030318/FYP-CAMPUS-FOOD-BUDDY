@@ -83,12 +83,12 @@ export function NearbyRestaurants({ onSelect, buttonTitle = 'Find nearby restaur
     <Button title={buttonTitle} variant="outline" onPress={open} style={styles.openButton} />
     <Modal visible={visible} animationType="slide" onRequestClose={close}>
       <View style={styles.container}>
-        <View style={styles.header}><View style={styles.headerText}><Text style={styles.title}>Nearby restaurants</Text><Text style={styles.subtitle}>Choose a place within 2 km of your location.</Text></View><Pressable onPress={close} accessibilityRole="button" accessibilityLabel="Close nearby restaurants"><Text style={styles.close}>Close</Text></Pressable></View>
+        <View style={styles.header}><View style={styles.headerText}><Text style={styles.title}>Choose a restaurant</Text><Text style={styles.subtitle}>Within 2 km of you</Text></View><Pressable onPress={close} accessibilityRole="button" accessibilityLabel="Close nearby restaurants"><Text style={styles.close}>Close</Text></Pressable></View>
         <ScrollView contentContainerStyle={styles.content}>
           {!position && !loading && !error ? <View style={styles.notice}><Text style={styles.empty}>To find nearby restaurants, allow location access. Your approximate location will be sent to OpenStreetMap and, if needed, a public Overpass search server (overpass-api.de, kumi.systems or private.coffee). You can also close this screen and enter a location manually.</Text><Button title="Use my location" onPress={() => { void search(); }} style={styles.retry} /></View> : null}
           {loading ? <View style={styles.notice}><ActivityIndicator color={colors.primary} /><Text style={styles.subtitle}>Finding nearby places…</Text></View> : null}
           {error ? <View style={styles.notice}><Text style={styles.error}>{error}</Text><Button title="Try again" variant="outline" onPress={() => { void search(); }} style={styles.retry} /></View> : null}
-          {position ? <><Text style={styles.mapHint}>Tap an orange marker, then choose Select restaurant. Or select from the list below.</Text><NearbyMap latitude={position.latitude} longitude={position.longitude} places={places} onSelect={selectPlace} /><Text style={styles.attribution} onPress={() => { void Linking.openURL('https://www.openstreetmap.org/copyright'); }}>© OpenStreetMap contributors</Text></> : null}
+          {position ? <><NearbyMap latitude={position.latitude} longitude={position.longitude} places={places} onSelect={selectPlace} /><Text style={styles.attribution} onPress={() => { void Linking.openURL('https://www.openstreetmap.org/copyright'); }}>© OpenStreetMap contributors</Text><Text style={styles.listHeading}>Places nearby</Text></> : null}
           {!loading && !error && position && places.length === 0 ? <Text style={styles.empty}>No named restaurants were found within 2 km. You can enter a location manually.</Text> : null}
           {places.map((place) => <Pressable key={place.id} style={styles.place} onPress={() => selectPlace(place.id)} accessibilityRole="button" accessibilityLabel={`Select ${place.name}`}><View style={styles.placeText}><Text style={styles.name}>{place.name}</Text><Text style={styles.distance}>{place.distance < 1000 ? `${Math.round(place.distance)} m away` : `${(place.distance / 1000).toFixed(1)} km away`}</Text></View><Text style={styles.select}>Select ›</Text></Pressable>)}
           <Text style={styles.disclaimer}>Locations are provided by OpenStreetMap contributors and may be incomplete or out of date. Your location is sent to the map and restaurant services when you search.</Text>
@@ -101,15 +101,17 @@ export function NearbyRestaurants({ onSelect, buttonTitle = 'Find nearby restaur
 const styles = StyleSheet.create({
   openButton: { marginTop: 14 },
   container: { flex: 1, backgroundColor: colors.background },
-  header: { paddingHorizontal: 20, paddingTop: 60, paddingBottom: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  header: { paddingHorizontal: 20, paddingTop: 60, paddingBottom: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', width: '100%', maxWidth: 720, alignSelf: 'center' },
   headerText: { flex: 1, paddingRight: 12 }, title: { color: colors.text, fontSize: 24, fontWeight: '700' },
   subtitle: { color: colors.textMuted, fontSize: 13, lineHeight: 19, marginTop: 4 }, close: { color: colors.primary, fontSize: 15, fontWeight: '600' },
-  content: { padding: 20, paddingTop: 0, paddingBottom: 40 }, notice: { padding: 20, alignItems: 'center' },
+  content: { padding: 20, paddingTop: 0, paddingBottom: 40, width: '100%', maxWidth: 720, alignSelf: 'center' }, notice: { padding: 20, alignItems: 'center' },
   error: { color: colors.danger, textAlign: 'center', lineHeight: 20 }, retry: { marginTop: 12, minWidth: 150 },
   attribution: { color: colors.primary, fontSize: 11, marginVertical: 8 }, empty: { color: colors.textMuted, lineHeight: 20, marginVertical: 16 },
   mapHint: { color: colors.textMuted, fontSize: 12, lineHeight: 18, marginBottom: 10 },
+  listHeading: { color: colors.text, fontSize: 17, fontWeight: '700', marginTop: 12, marginBottom: 4 },
   place: { flexDirection: 'row', alignItems: 'center', padding: 15, marginTop: 10, backgroundColor: colors.card, borderRadius: 14, borderWidth: 1, borderColor: colors.border },
   placeText: { flex: 1, marginRight: 12 }, name: { color: colors.text, fontSize: 15, fontWeight: '600' }, distance: { color: colors.textMuted, fontSize: 12, marginTop: 4 },
   select: { color: colors.primary, fontWeight: '600' }, disclaimer: { color: colors.textMuted, fontSize: 11, lineHeight: 17, marginTop: 18 },
 });
+
 
