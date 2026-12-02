@@ -12,7 +12,8 @@ export function NearbyMap({ latitude, longitude, places, onSelect }: NearbyMapPr
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
   }, [onSelect, places]);
-  return <View style={styles.map}><iframe ref={frame} title="Map of nearby restaurants" sandbox="allow-scripts" srcDoc={createNearbyMapDocument(latitude, longitude, places)} style={{ border: 0, width: '100%', height: '100%' }} /></View>;
+  return <View style={styles.map}><iframe ref={frame} title="Map of nearby restaurants" sandbox="allow-scripts" referrerPolicy="origin" srcDoc={createNearbyMapDocument(latitude, longitude, places)} style={{ border: 0, width: '100%', height: '100%' }} /></View>;
 }
 
 const styles = StyleSheet.create({ map: { height: 260, borderRadius: 16, overflow: 'hidden' } });
+
