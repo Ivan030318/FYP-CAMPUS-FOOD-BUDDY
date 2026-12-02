@@ -20,11 +20,14 @@ import { colors } from '../../theme/colors';
 import type { Message } from '../../types';
 import type { ChatsStackParamList } from '../../navigation/MainTabs';
 import { LiveArrival } from '../../components/LiveArrival';
+import { useIsFocused } from '@react-navigation/native';
+import { Ionicons } from '@expo/vector-icons';
 
 type Props = NativeStackScreenProps<ChatsStackParamList, 'ChatRoom'>;
 
 export default function ChatRoomScreen({ route, navigation }: Props) {
   const { chatId, otherUserId, otherUserName } = route.params;
+  const isFocused = useIsFocused();
   const { firebaseUser, profile, refreshProfile } = useAuth();
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState('');
@@ -125,7 +128,7 @@ export default function ChatRoomScreen({ route, navigation }: Props) {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={90}
     >
-      {firebaseUser && !isBlocked ? <LiveArrival chatId={chatId} uid={firebaseUser.uid} otherUid={otherUserId} otherName={otherUserName} /> : null}
+      {firebaseUser && otherUserId && !isBlocked && isFocused ? <LiveArrival chatId={chatId} uid={firebaseUser.uid} otherUid={otherUserId} otherName={otherUserName} /> : null}
       <FlatList
         ref={listRef}
         data={messages}
@@ -169,8 +172,8 @@ export default function ChatRoomScreen({ route, navigation }: Props) {
           maxLength={1000}
           editable={!sending && !isBlocked}
         />
-        <Pressable onPress={handleSend} disabled={!draft.trim() || sending || isBlocked} style={[styles.sendButton, (!draft.trim() || sending || isBlocked) && styles.sendButtonDisabled]}>
-          <Text style={styles.sendText}>{sending ? 'Sending' : 'Send'}</Text>
+        <Pressable onPress={handleSend} accessibilityRole="button" accessibilityLabel={sending ? 'Sending message' : 'Send message'} disabled={!draft.trim() || sending || isBlocked} style={[styles.sendButton, (!draft.trim() || sending || isBlocked) && styles.sendButtonDisabled]}>
+          <Ionicons name={sending ? 'time-outline' : 'arrow-up'} size={21} color="#fff" />
         </Pressable>
       </View>
       {draft.length >= 800 ? <Text style={styles.counter}>{draft.length}/1000</Text> : null}
@@ -179,7 +182,7 @@ export default function ChatRoomScreen({ route, navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: colors.background },
+  flex: { flex: 1, backgroundColor: colors.background, width: '100%', maxWidth: 820, alignSelf: 'center' },
   list: { padding: 16, paddingTop: 22, flexGrow: 1 },
   bubbleRow: { flexDirection: 'row', marginBottom: 10 },
   bubbleRowMine: { justifyContent: 'flex-end' },
@@ -202,7 +205,7 @@ const styles = StyleSheet.create({
   bubbleText: { fontSize: 15, color: colors.text },
   bubbleTextMine: { color: '#fff' },
   time: { color: colors.textMuted, fontSize: 10, marginTop: 4, alignSelf: 'flex-end' },
-  timeMine: { color: '#D9EBFF' },
+  timeMine: { color: '#FFE5DD' },
   errorText: { color: colors.danger, backgroundColor: '#FFEDEA', padding: 9, fontSize: 12, textAlign: 'center' },
   inputRow: {
     flexDirection: 'row',
@@ -225,9 +228,11 @@ const styles = StyleSheet.create({
   },
   sendButton: {
     backgroundColor: colors.primary,
-    borderRadius: 16,
-    paddingHorizontal: 18,
-    paddingVertical: 12,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   sendButtonDisabled: { opacity: 0.55 },
   sendText: { color: '#fff', fontWeight: '600' },

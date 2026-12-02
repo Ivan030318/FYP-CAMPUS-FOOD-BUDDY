@@ -5,6 +5,7 @@ import { deleteDoc, doc, onSnapshot, serverTimestamp, setDoc, Timestamp } from '
 import { firestore } from '../config/firebase';
 import { colors } from '../theme/colors';
 import { NearbyRestaurants } from './NearbyRestaurants';
+import { Ionicons } from '@expo/vector-icons';
 
 type Venue = { name: string; latitude: number; longitude: number; venueId: string };
 type Arrival = { venueId: string; status: 'nearby' | 'on_the_way'; updatedAt: Timestamp | null };
@@ -86,31 +87,41 @@ export function LiveArrival({ chatId, uid, otherUid, otherName }: { chatId: stri
   };
 
   const fresh = !!other?.updatedAt && now - other.updatedAt.toMillis() < 60000 && other.venueId === venue?.venueId;
-  const status = fresh ? (other?.status === 'nearby' ? 'Near the restaurant' : 'On the way') : 'Not sharing or not recently updated';
+  const status = fresh ? (other?.status === 'nearby' ? 'Near the restaurant' : 'Outside arrival area') : 'No live update';
 
   return <View style={styles.card}>
-    <Pressable onPress={() => setExpanded(!expanded)} accessibilityRole="button" accessibilityLabel="Meeting location and arrival status">
-      <View style={styles.row}><View style={styles.titleWrap}><Text style={styles.title}>{venue?.name ?? 'Choose a meeting place'}</Text><Text style={styles.subtitle}>{otherName}: {status}</Text></View><Text style={styles.action}>{expanded ? 'Close' : 'Details'}</Text></View>
+    <Pressable onPress={() => setExpanded(value => !value)} style={styles.row} accessibilityRole="button" accessibilityState={{ expanded }} accessibilityLabel="Meal plan and arrival status">
+      <View style={styles.pin}><Ionicons name="location-outline" size={20} color={colors.primary} /></View>
+      <View style={styles.titleWrap}>
+        <Text style={styles.subtitle}>{sharing ? 'MEAL PLAN · SHARING ARRIVAL' : 'MEAL PLAN'}</Text>
+        <Text style={styles.title} numberOfLines={1}>{venue?.name ?? 'Choose a restaurant'}</Text>
+      </View>
+      <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={17} color={colors.textMuted} />
     </Pressable>
-    {expanded ? <View>
-      <Text style={styles.note}>Choose a restaurant together in chat. Share your arrival status only while this screen is open. Your precise position is not sent to the other user. Updates stop when the app goes to the background.</Text>
+    {venue ? <View style={styles.statusRow}><View style={[styles.dot, fresh && styles.dotLive]} /><Text style={styles.status} numberOfLines={1}>{otherName}: {status}</Text></View> : null}
+    {expanded ? <View style={styles.details}>
       <NearbyRestaurants buttonTitle={venue ? 'Change restaurant' : 'Choose restaurant'} onSelect={(name, place) => {
         stop();
         setError('');
         void setDoc(doc(firestore, 'chats', chatId, 'meeting', 'current'), { name: name.slice(0, 100), latitude: place.latitude, longitude: place.longitude, venueId: `${uid}-${Date.now()}-${Math.random().toString(36).slice(2)}` }).catch(() => setError('Could not save the restaurant. Check your connection and Firestore rules.'));
       }} />
-      {venue ? <Pressable onPress={sharing ? stop : () => { void start(); }} style={styles.share}><Text style={styles.shareText}>{sharing ? 'Stop sharing' : 'Share my arrival status'}</Text></Pressable> : null}
-      {sharing ? <Text style={styles.note}>Sharing while this chat is open. GPS and network accuracy can affect the result.</Text> : null}
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {venue ? <><Pressable accessibilityRole="button" onPress={sharing ? stop : () => { void start(); }} style={styles.share}><Text style={styles.shareText}>{sharing ? 'Stop sharing' : 'Share my arrival status'}</Text></Pressable>
+        <Text style={styles.note}>Only your arrival status is shared. Updates stop when you leave this chat or put the app in the background.</Text></> : null}
+      {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
     </View> : null}
   </View>;
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.card, borderBottomWidth: 1, borderColor: colors.border, paddingHorizontal: 16, paddingVertical: 12 },
-  row: { flexDirection: 'row', alignItems: 'center' }, titleWrap: { flex: 1 },
-  title: { color: colors.text, fontSize: 15, fontWeight: '700' }, subtitle: { color: colors.textMuted, fontSize: 12, marginTop: 4 },
-  action: { color: colors.primary, fontWeight: '600', fontSize: 13 }, note: { color: colors.textMuted, fontSize: 12, lineHeight: 18, marginTop: 10 },
+  card: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, marginHorizontal: 16, marginTop: 12, borderRadius: 12 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12 }, titleWrap: { flex: 1, minWidth: 0 },
+  pin: { width: 36, height: 36, borderRadius: 9, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
+  title: { color: colors.text, fontSize: 15, fontWeight: '700' }, subtitle: { color: colors.textMuted, fontSize: 10, fontWeight: '700', letterSpacing: 0.4, marginBottom: 4 },
+  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 12, paddingBottom: 11 },
+  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.textMuted }, dotLive: { backgroundColor: colors.success },
+  status: { flex: 1, color: colors.textMuted, fontSize: 12 },
+  details: { marginHorizontal: 12, paddingBottom: 12, borderTopWidth: 1, borderColor: colors.border },
+  note: { color: colors.textMuted, fontSize: 12, lineHeight: 18, marginTop: 10 },
   share: { backgroundColor: colors.primary, borderRadius: 12, alignItems: 'center', padding: 12, marginTop: 10 }, shareText: { color: '#fff', fontWeight: '700' },
   error: { color: colors.danger, fontSize: 12, marginTop: 10 },
 });

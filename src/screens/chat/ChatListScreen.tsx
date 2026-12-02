@@ -22,6 +22,7 @@ function formatTime(ts: number): string {
 }
 
 export default function ChatListScreen({ navigation }: Props) {
+  const [unreadOnly, setUnreadOnly] = useState(false);
   const insets = useSafeAreaInsets();
   const { firebaseUser, profile } = useAuth();
   const [chats, setChats] = useState<Chat[]>([]);
@@ -81,22 +82,33 @@ export default function ChatListScreen({ navigation }: Props) {
 
   if (loadError) return <LoadError title="Could not load chats" onRetry={() => setRetryKey((key) => key + 1)} />;
 
+  const shownChats = unreadOnly && firebaseUser
+    ? visibleChats.filter(chat => hasUnreadMessage(chat, firebaseUser.uid))
+    : visibleChats;
+
   return (
     <FlatList
-      data={visibleChats}
+      data={shownChats}
       keyExtractor={(item) => item.chat_id}
       contentContainerStyle={styles.list}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
       ListHeaderComponent={
         <View style={[styles.intro, { paddingTop: insets.top + 14 }]}>
-          <Text style={styles.title}>Messages</Text>
+          <Text accessibilityRole="header" style={styles.title}>Chats</Text>
+          <View style={styles.filters}>
+            {(['All', 'Unread'] as const).map(label => {
+              const selected = unreadOnly === (label === 'Unread');
+              return <Pressable key={label} accessibilityRole="button" accessibilityState={{ selected }} style={[styles.filter, selected && styles.filterActive]} onPress={() => setUnreadOnly(label === 'Unread')}>
+                <Text style={[styles.filterText, selected && styles.filterTextActive]}>{label}</Text>
+              </Pressable>;
+            })}
+          </View>
         </View>
       }
       ListEmptyComponent={
-        <View style={styles.centered}>
-          <View style={styles.emptyIcon}><Ionicons name="chatbubble-ellipses-outline" size={27} color={colors.primary} /></View>
-          <Text style={styles.emptyTitle}>No conversations yet</Text>
-          <Text style={styles.emptyText}>Once a food buddy request is accepted, you can start planning your next meal here.</Text>
+        <View style={styles.empty}>
+          <Text style={styles.emptyTitle}>{unreadOnly ? 'No unread messages' : 'No conversations yet'}</Text>
+          {!unreadOnly ? <Text style={styles.emptyText}>Accepted buddy requests turn into chats.</Text> : null}
         </View>
       }
       renderItem={({ item }) => {
@@ -107,6 +119,8 @@ export default function ChatListScreen({ navigation }: Props) {
         return (
           <Pressable
             style={styles.card}
+            accessibilityRole="button"
+            accessibilityLabel={`${unread ? 'Unread chat with' : 'Chat with'} ${otherName}`}
             onPress={() =>
               navigation.navigate('ChatRoom', {
                 chatId: item.chat_id,
@@ -124,8 +138,8 @@ export default function ChatListScreen({ navigation }: Props) {
               <Text style={[styles.preview, unread && styles.previewUnread]} numberOfLines={1}>
                 {item.last_message_preview}
               </Text>
-              {unread ? <View style={styles.unreadDot} /> : null}
             </View>
+            {unread ? <View style={styles.unreadDot} /> : <Ionicons name="chevron-forward" size={16} color={colors.textMuted} style={styles.chevron} />}
           </Pressable>
         );
       }}
@@ -137,9 +151,15 @@ const styles = StyleSheet.create({
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 },
   emptyIcon: { width: 56, height: 56, borderRadius: 18, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
   emptyTitle: { color: colors.text, fontSize: 16, fontWeight: '700', marginBottom: 6 },
-  emptyText: { color: colors.textMuted, textAlign: 'center', lineHeight: 20, maxWidth: 280 },
-  list: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 112, flexGrow: 1, width: '100%', maxWidth: 680, alignSelf: 'center' },
-  intro: { paddingBottom: 24 },
+  emptyText: { color: colors.textMuted, lineHeight: 20 },
+  empty: { borderTopWidth: 1, borderColor: colors.border, paddingTop: 18 },
+  list: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 32, flexGrow: 1, width: '100%', maxWidth: 680, alignSelf: 'center' },
+  intro: { paddingBottom: 16 },
+  filters: { flexDirection: 'row', gap: 8, marginTop: 12 },
+  filter: { borderRadius: 8, minHeight: 44, paddingHorizontal: 16, justifyContent: 'center', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
+  filterActive: { backgroundColor: colors.text, borderColor: colors.text },
+  filterText: { color: colors.text, fontWeight: '600', fontSize: 13 },
+  filterTextActive: { color: '#fff' },
   kicker: { fontSize: 11, fontWeight: '800', color: colors.primary, letterSpacing: 2, marginBottom: 20 },
   title: { fontSize: 28, letterSpacing: -0.6, fontWeight: '700', color: colors.text },
   introText: { fontSize: 13, color: colors.textMuted, marginTop: 5 },
@@ -157,7 +177,8 @@ const styles = StyleSheet.create({
   time: { fontSize: 11, color: colors.textMuted },
   preview: { fontSize: 13, color: colors.textMuted, marginTop: 4 },
   previewUnread: { color: colors.text, fontWeight: '600' },
-  unreadDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary, position: 'absolute', right: 0, bottom: 4 },
+  unreadDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary, marginHorizontal: 4, marginLeft: 12 },
+  chevron: { marginLeft: 8 },
 });
 
 

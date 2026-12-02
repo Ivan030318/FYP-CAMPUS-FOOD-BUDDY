@@ -118,6 +118,13 @@ const TAB_ICONS: Record<keyof MainTabParamList, React.ComponentProps<typeof Ioni
   UpdatesTab: 'notifications-outline',
   ProfileTab: 'person-outline',
 };
+const ACTIVE_ICONS: typeof TAB_ICONS = {
+  MatchesTab: 'compass',
+  RequestsTab: 'people',
+  ChatsTab: 'chatbubble-ellipses',
+  UpdatesTab: 'notifications',
+  ProfileTab: 'person',
+};
 
 export default function MainTabs() {
   const insets = useSafeAreaInsets();
@@ -153,7 +160,7 @@ export default function MainTabs() {
         headerShown: false,
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textMuted,
-        tabBarIcon: ({ color, size }) => <Ionicons name={TAB_ICONS[route.name as keyof MainTabParamList]} size={size} color={color} />,
+        tabBarIcon: ({ focused, color, size }) => <Ionicons name={(focused ? ACTIVE_ICONS : TAB_ICONS)[route.name]} size={size} color={color} />,
         tabBarStyle: {
           height: 60 + Math.max(insets.bottom, 8),
           paddingTop: 8,
@@ -163,10 +170,10 @@ export default function MainTabs() {
           elevation: 0,
         },
         tabBarHideOnKeyboard: true,
-        tabBarLabelStyle: { fontSize: 10, fontWeight: '600' },
+        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
       })}
     >
-      <Tab.Screen name="MatchesTab" component={MatchesStack} options={{ title: 'Matches' }} />
+      <Tab.Screen name="MatchesTab" component={MatchesStack} options={{ title: 'Discover' }} />
       <Tab.Screen name="RequestsTab" component={RequestsScreen} options={{ title: 'Requests' }} />
       <Tab.Screen
         name="ChatsTab"

@@ -8,7 +8,6 @@ import { Button } from '../../components/Button';
 import { colors } from '../../theme/colors';
 import { FOOD_PREFERENCES, MEAL_TIMES } from '../../types';
 import { NearbyRestaurants } from '../../components/NearbyRestaurants';
-import { Ionicons } from '@expo/vector-icons';
 
 export default function EditProfileScreen() {
   const { profile, firebaseUser, refreshProfile } = useAuth();
@@ -71,17 +70,15 @@ export default function EditProfileScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-        <View style={styles.heroIcon}><Ionicons name="person-outline" size={25} color={colors.primary} /></View>
-        <Text style={styles.heading}>Your dining profile</Text>
-        <Text style={styles.helper}>Share what you enjoy and when you're free.</Text>
-
-        <View style={styles.selectionCard}>
-          <Text style={styles.sectionTitle}>About you · Optional</Text>
-          <Text style={styles.sectionHint}>These details are visible to other signed-in users. Leave any field blank if you prefer.</Text>
-          <TextField label="Age" placeholder="e.g. 21" value={age} onChangeText={setAge} keyboardType="number-pad" maxLength={3} />
-          <TextField label="Gender" placeholder="e.g. Male, Female, Non-binary" value={gender} onChangeText={setGender} maxLength={50} />
-          <TextField label="Course / Faculty" placeholder="e.g. Bachelor of Computer Science" value={course} onChangeText={setCourse} maxLength={80} />
-          <TextField label="About me" placeholder="Tell others a little about yourself" value={bio} onChangeText={setBio} multiline maxLength={300} />
+        <View style={styles.locationPanel}>
+          <TextField
+            label="Preferred dining spot"
+            placeholder="e.g. FIST Cafeteria, MMU Food Court"
+            value={diningLocation}
+            onChangeText={setDiningLocation}
+            maxLength={100}
+          />
+          <NearbyRestaurants onSelect={(name) => { setDiningLocation(name.slice(0, 100)); setSaveFailed(false); setSaveMessage('Restaurant selected. Save your changes to update your profile.'); }} />
         </View>
 
         <View style={styles.selectionCard}><Text style={styles.sectionTitle}>Food preferences</Text>
@@ -108,33 +105,33 @@ export default function EditProfileScreen() {
           ))}
         </View></View>
 
-        <View style={styles.selectionCard}><Text style={styles.sectionTitle}>Preferred dining location</Text>
-        <Text style={styles.sectionHint}>A spot that works well for you.</Text><TextField
-          label=""
-          placeholder="e.g. FIST Cafeteria, MMU Food Court"
-          value={diningLocation}
-          onChangeText={setDiningLocation}
-          maxLength={100}
-        /><Text style={styles.characterCount}>{diningLocation.length}/100</Text><NearbyRestaurants onSelect={(name) => { setDiningLocation(name.slice(0, 100)); setSaveFailed(false); setSaveMessage('Restaurant selected. Tap Save Profile to save it.'); }} /></View>
-
-        {saveMessage ? <Text accessibilityRole="alert" style={[styles.saveMessage, saveFailed && styles.saveError]}>{saveMessage}</Text> : null}
-        <Button title="Save Profile" onPress={handleSave} loading={saving} />
+        <View style={styles.selectionCard}>
+          <Text style={styles.sectionTitle}>About you · Optional</Text>
+          <Text style={styles.sectionHint}>These details are visible to other signed-in users.</Text>
+          <TextField label="Age" placeholder="e.g. 21" value={age} onChangeText={setAge} keyboardType="number-pad" maxLength={3} />
+          <TextField label="Gender" placeholder="e.g. Male, Female, Non-binary" value={gender} onChangeText={setGender} maxLength={50} />
+          <TextField label="Course / Faculty" placeholder="e.g. Bachelor of Computer Science" value={course} onChangeText={setCourse} maxLength={80} />
+          <TextField label="About me" placeholder="Tell others a little about yourself" value={bio} onChangeText={setBio} multiline maxLength={300} />
+        </View>
       </ScrollView>
+      <View style={styles.footer}><View style={styles.footerInner}>
+        {saveMessage ? <Text accessibilityRole="alert" style={[styles.saveMessage, saveFailed && styles.saveError]}>{saveMessage}</Text> : null}
+        <Button title="Save changes" onPress={handleSave} loading={saving} />
+      </View></View>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: colors.background },
-  container: { padding: 20, paddingBottom: 112, width: '100%', maxWidth: 680, alignSelf: 'center' },
-  heroIcon: { width: 54, height: 54, borderRadius: 27, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
-  heading: { fontSize: 30, fontWeight: '700', color: colors.text },
-  helper: { fontSize: 13, lineHeight: 19, color: colors.textMuted, marginTop: 7, marginBottom: 20 },
-  selectionCard: { backgroundColor: colors.card, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: colors.border, marginBottom: 12 },
+  container: { padding: 20, paddingBottom: 24, width: '100%', maxWidth: 680, alignSelf: 'center' },
+  locationPanel: { backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1, borderRadius: 12, padding: 16, marginBottom: 18 },
+  selectionCard: { borderTopWidth: 1, borderColor: colors.border, paddingVertical: 16 },
   sectionTitle: { fontSize: 14, fontWeight: '600', color: colors.text, marginBottom: 4 },
   sectionHint: { fontSize: 12, color: colors.textMuted, marginBottom: 12 },
   tagRow: { flexDirection: 'row', flexWrap: 'wrap' },
-  characterCount: { color: colors.textMuted, fontSize: 10, textAlign: 'right', marginTop: -12 },
+  footer: { backgroundColor: colors.card, borderTopWidth: 1, borderColor: colors.border },
+  footerInner: { width: '100%', maxWidth: 680, alignSelf: 'center', padding: 12, paddingHorizontal: 20 },
   saveMessage: { color: colors.primary, marginBottom: 12, fontSize: 13, lineHeight: 19 },
   saveError: { color: colors.danger },
 });

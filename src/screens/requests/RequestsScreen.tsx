@@ -124,12 +124,16 @@ export default function RequestsScreen() {
       <View style={styles.tabRow}>
         <Pressable
           onPress={() => setTab('incoming')}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: tab === 'incoming' }}
           style={[styles.tab, tab === 'incoming' && styles.tabActive]}
         >
           <Text style={[styles.tabLabel, tab === 'incoming' && styles.tabLabelActive]}>Incoming ({incoming.length})</Text>
         </Pressable>
         <Pressable
           onPress={() => setTab('outgoing')}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: tab === 'outgoing' }}
           style={[styles.tab, tab === 'outgoing' && styles.tabActive]}
         >
           <Text style={[styles.tabLabel, tab === 'outgoing' && styles.tabLabelActive]}>Sent ({outgoing.length})</Text>
@@ -159,7 +163,7 @@ export default function RequestsScreen() {
               <View style={styles.cardBody}>
                 <Text style={styles.name}>{otherName}</Text>
                 <Text style={styles.status}>
-                  {tab === 'incoming' ? 'wants to be your food buddy' : `Status: ${item.status}`}
+                  {tab === 'incoming' ? (other?.dining_location || 'Buddy request') : item.status.charAt(0).toUpperCase() + item.status.slice(1)}
                 </Text>
                 {tab === 'incoming' && (
                   <View style={styles.actions}>
@@ -207,8 +211,8 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     backgroundColor: colors.surface,
   },
-  tab: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
-  tabActive: { backgroundColor: colors.card },
+  tab: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
+  tabActive: { backgroundColor: colors.text },
   tabLabel: {
     textAlign: 'center',
     paddingVertical: 9,
@@ -217,18 +221,15 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   tabLabelActive: {
-    color: colors.text,
+    color: '#fff',
     fontWeight: '600',
   },
   errorText: { color: colors.danger, backgroundColor: '#FFF1F0', marginHorizontal: 20, marginTop: 14, borderRadius: 10, padding: 10, fontSize: 13 },
-  list: { padding: 20, paddingBottom: 112, flexGrow: 1 },
+  list: { paddingHorizontal: 20, paddingBottom: 32, flexGrow: 1 },
   card: {
     flexDirection: 'row',
-    backgroundColor: colors.card,
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 14,
-    borderWidth: 1,
+    paddingVertical: 16,
+    borderBottomWidth: 1,
     borderColor: colors.border,
   },
   cardBody: { marginLeft: 12, flex: 1 },
