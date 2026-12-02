@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Feather } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAuth } from '../../context/AuthContext';
 import { subscribeToReports } from '../../services/reportService';
@@ -106,6 +107,21 @@ export default function AdminHomeScreen({ navigation }: Props) {
         </View>
         <Text style={styles.chevron}>›</Text>
       </Pressable>
+
+      {__DEV__ && (
+        <Pressable
+          accessibilityRole="button"
+          style={styles.moduleCard}
+          onPress={() => navigation.navigate('AdminHashDemo')}
+        >
+          <View style={styles.moduleIcon}><Feather name="lock" size={21} color={colors.primary} /></View>
+          <View style={styles.moduleText}>
+            <Text style={styles.moduleTitle}>Password hash demo</Text>
+            <Text style={styles.moduleSubtitle}>Show password hashes for sample accounts.</Text>
+          </View>
+          <Text style={styles.chevron}>›</Text>
+        </Pressable>
+      )}
 
       <Button title="Review Reports" onPress={() => navigation.navigate('AdminReports')} />
       <Button title="Manage Suspended Accounts" variant="outline" onPress={() => navigation.navigate('AdminAccounts')} style={styles.manageButton} />

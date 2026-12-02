@@ -9,6 +9,7 @@ export type AdminStackParamList = {
   AdminHome: undefined;
   AdminReports: undefined;
   AdminAccounts: undefined;
+  AdminHashDemo: undefined;
 };
 
 const Stack = createNativeStackNavigator<AdminStackParamList>();
@@ -27,6 +28,13 @@ export default function AdminNavigator() {
       <Stack.Screen name="AdminHome" component={AdminHomeScreen} options={{ headerShown: false }} />
       <Stack.Screen name="AdminReports" component={AdminReportsScreen} options={{ title: 'Reports' }} />
       <Stack.Screen name="AdminAccounts" component={AdminAccountsScreen} options={{ title: 'Account Safety' }} />
+      {__DEV__ && (
+        <Stack.Screen
+          name="AdminHashDemo"
+          getComponent={() => require('../screens/admin/AdminHashDemoScreen').default}
+          options={{ title: 'Password Hash Demo' }}
+        />
+      )}
     </Stack.Navigator>
   );
 }
