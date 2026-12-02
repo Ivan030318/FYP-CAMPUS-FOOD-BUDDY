@@ -121,9 +121,15 @@ export default function MatchListScreen({ navigation }: Props) {
       ListHeaderComponent={
         <View style={[styles.intro, { paddingTop: insets.top + 14 }]}>
           <View style={styles.refineRow}>
-            <View style={styles.titleBlock}><Text style={styles.pageTitle}>Discover</Text><View style={styles.locationHeader}><Ionicons name="location" size={14} color={colors.primary} /><Text style={styles.resultCount} numberOfLines={1}>{profile?.dining_location || 'Choose your dining spot'}</Text></View></View>
+            <View style={styles.titleBlock}><Text style={styles.masthead}>CAMPUS FOOD BUDDY</Text><Text style={styles.pageTitle}>Discover</Text><Text style={styles.resultCount}>Find someone for your next meal.</Text></View>
             <Pressable onPress={() => setShowFilters((visible) => !visible)} style={[styles.refineButton, hasFilters && styles.refineButtonActive]} accessibilityRole="button" accessibilityLabel="Filter matches" accessibilityState={{ expanded: showFilters }}><Ionicons name="options-outline" size={20} color={hasFilters ? '#fff' : colors.text} /></Pressable>
           </View>
+          <Pressable style={styles.preferenceStrip} onPress={() => navigation.getParent()?.navigate('ProfileTab', { screen: 'EditProfile' })} accessibilityRole="button" accessibilityLabel="Edit dining preferences">
+            <View style={styles.preferenceTop}><Text style={styles.preferenceLabel}>YOUR DINING PREFERENCES</Text><Text style={styles.preferenceEdit}>Edit  ↗</Text></View>
+            <View style={styles.preferenceItem}><Ionicons name="location-outline" size={17} color="#E8DDC9" /><Text style={styles.preferenceValue} numberOfLines={1}>{profile?.dining_location || 'Location not set'}</Text></View>
+            <View style={styles.preferenceItem}><Ionicons name="time-outline" size={17} color="#E8DDC9" /><Text style={styles.preferenceValue} numberOfLines={1}>{profile?.available_meal_times.join('  ·  ')}</Text></View>
+            <View style={styles.preferenceItem}><Ionicons name="restaurant-outline" size={17} color="#E8DDC9" /><Text style={styles.preferenceValue} numberOfLines={1}>{profile?.food_preferences.join('  ·  ')}</Text></View>
+          </Pressable>
           {showFilters ? <View style={styles.filterPanel}>
             <View style={styles.filterPanelHeader}><Text style={styles.filterTitle}>Show students with</Text>{hasFilters ? <Pressable onPress={() => { setMealTimeOnly(false); setFoodOnly(false); setSameLocationOnly(false); }}><Text style={styles.clearText}>Clear</Text></Pressable> : null}</View>
             <View style={styles.filterRow}>
@@ -132,15 +138,14 @@ export default function MatchListScreen({ navigation }: Props) {
               <Tag label="Same spot" selected={sameLocationOnly} onPress={() => setSameLocationOnly((value) => !value)} />
             </View>
           </View> : null}
-          <View style={styles.sectionRow}><Text style={styles.sectionLabel}>Suggested for you</Text><Text style={styles.sectionMeta}>{filteredMatches.length} {filteredMatches.length === 1 ? 'person' : 'people'}</Text></View>
+          <View style={styles.sectionRow}><Text style={styles.sectionLabel}>People</Text><Text style={styles.sectionMeta}>{filteredMatches.length} {filteredMatches.length === 1 ? 'match' : 'matches'}</Text></View>
         </View>
       }
       ListEmptyComponent={
         filteredMatches.length === 0 ? <View style={styles.emptyCard}>
-          <View style={styles.emptyGraphic}><Ionicons name="people-outline" size={27} color={colors.primaryDark} /></View>
           <Text style={styles.emptyHeading}>No matches yet</Text>
-          <Text style={styles.emptyDescription}>{hasFilters ? 'Try another combination of filters.' : 'Try updating your meal times or food preferences.'}</Text>
-          {hasFilters ? <Button title="Clear filters" onPress={() => { setMealTimeOnly(false); setFoodOnly(false); setSameLocationOnly(false); }} style={styles.emptyAction} /> : <Button title="Update preferences" onPress={() => navigation.getParent()?.navigate('ProfileTab', { screen: 'EditProfile' })} style={styles.emptyAction} />}
+          <Text style={styles.emptyDescription}>{hasFilters ? 'Try changing your filters.' : 'Try updating your meal times or food preferences.'}</Text>
+          <Pressable onPress={hasFilters ? () => { setMealTimeOnly(false); setFoodOnly(false); setSameLocationOnly(false); } : () => navigation.getParent()?.navigate('ProfileTab', { screen: 'EditProfile' })} accessibilityRole="button"><Text style={styles.emptyLink}>{hasFilters ? 'Clear filters' : 'Edit preferences'}  →</Text></Pressable>
         </View> : undefined
       }
       renderItem={({ item }) => (
@@ -180,10 +185,17 @@ const styles = StyleSheet.create({
   sectionLabel: { fontSize: 18, fontWeight: '700', color: colors.text },
   sectionMeta: { fontSize: 12, color: colors.textMuted, marginTop: 3 },
   titleBlock: { flex: 1, marginRight: 12 },
+  masthead: { fontSize: 10, fontWeight: '700', letterSpacing: 1.1, color: colors.primary, marginBottom: 12 },
   pageTitle: { fontSize: 32, lineHeight: 38, letterSpacing: -1, fontWeight: '700', color: colors.text },
+  preferenceStrip: { backgroundColor: '#343C33', borderRadius: 18, marginTop: 24, padding: 20 },
+  preferenceTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
+  preferenceLabel: { color: '#D7D8CA', letterSpacing: 1, fontSize: 10, fontWeight: '700' },
+  preferenceEdit: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
+  preferenceItem: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 },
+  preferenceValue: { color: '#FFFFFF', fontSize: 14, flex: 1 },
   locationHeader: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 8 },
   refineRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
-  resultCount: { flexShrink: 1, color: colors.textMuted, fontSize: 13 },
+  resultCount: { flexShrink: 1, color: colors.textMuted, fontSize: 13, marginTop: 6 },
   refineButton: { alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, borderRadius: 24, width: 48, height: 48 },
   refineButtonActive: { backgroundColor: colors.primary, borderColor: colors.primary },
   refineText: { color: colors.text, fontSize: 12, fontWeight: '700' },
@@ -193,13 +205,14 @@ const styles = StyleSheet.create({
   filterTitle: { fontSize: 12, fontWeight: '700', color: colors.textMuted },
   clearText: { color: colors.primary, fontSize: 13, fontWeight: '600' },
   filterRow: { flexDirection: 'row', flexWrap: 'wrap' },
-  emptyCard: { alignItems: 'center', backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1, borderRadius: 22, paddingHorizontal: 28, paddingVertical: 48, marginTop: 6 },
+  emptyCard: { alignItems: 'flex-start', borderTopWidth: 1, borderColor: colors.border, paddingVertical: 22, marginTop: 2 },
+  emptyLink: { color: colors.primary, fontSize: 13, fontWeight: '700', marginTop: 16 },
   emptyGraphic: { width: 54, height: 54, borderRadius: 27, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center', marginBottom: 20 },
   emptyPlate: { width: 98, height: 98, borderRadius: 49, backgroundColor: '#FFFDF7', borderWidth: 9, borderColor: '#E5DBCB', alignItems: 'center', justifyContent: 'center' },
   emptyPeople: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', position: 'absolute', right: 0, bottom: 1 },
   emptyIllustration: { width: 76, height: 76, borderRadius: 28, backgroundColor: colors.primarySoft, justifyContent: 'center', alignItems: 'center', marginBottom: 20 },
-  emptyHeading: { fontSize: 18, fontWeight: '700', color: colors.text, textAlign: 'center' },
-  emptyDescription: { color: colors.textMuted, fontSize: 13, lineHeight: 20, textAlign: 'center', marginTop: 7, maxWidth: 280 },
+  emptyHeading: { fontSize: 16, fontWeight: '700', color: colors.text },
+  emptyDescription: { color: colors.textMuted, fontSize: 13, lineHeight: 20, marginTop: 7 },
   emptyAction: { marginTop: 18, paddingHorizontal: 22, minWidth: 180 },
   card: {
     backgroundColor: colors.card,
@@ -227,6 +240,7 @@ const styles = StyleSheet.create({
   tagRow: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', marginBottom: -8 },
   scoreText: { fontSize: 12, fontWeight: '600', color: colors.primary, marginLeft: 8 },
 });
+
 
 
 
