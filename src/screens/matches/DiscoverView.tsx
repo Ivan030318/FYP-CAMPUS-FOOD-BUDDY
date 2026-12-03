@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar } from '../../components/Avatar';
 import { colors } from '../../theme/colors';
 import type { MatchCandidate } from '../../services/matchService';
-import type { PublicUserProfile } from '../../types';
+import { formatMealTime, type PublicUserProfile } from '../../types';
 
 const filters = [
   { id: 'meals', label: 'Meal time', icon: 'time-outline', includes: (m: MatchCandidate) => m.sharedMealTimes.length > 0 },
@@ -37,7 +37,7 @@ export function DiscoverView({ profile, incomplete, matches, loading, refreshing
   const results = matches.filter(match => availableFilters.every(filter => !activeFilters.includes(filter.id) || filter.includes(match)));
   const canBrowse = !incomplete && !error;
   const items = canBrowse ? results : [];
-  const preferenceSummary = [profile?.available_meal_times.join(', '), profile?.food_preferences.join(', ')].filter(Boolean).join(' · ');
+  const preferenceSummary = [profile?.available_meal_times.map(formatMealTime).join(', '), profile?.food_preferences.join(', ')].filter(Boolean).join(' · ');
 
   const dining = <Pressable accessibilityRole="button" accessibilityLabel="Edit dining preferences" onPress={onEdit} style={({ pressed }) => [styles.dining, wide && styles.diningWide, pressed && styles.pressed]}>
     <View style={styles.diningPin}><Ionicons name={location ? 'location-outline' : 'restaurant-outline'} size={21} color={colors.primary} /></View>
@@ -100,7 +100,7 @@ function Filter({ label, description, icon, selected, onPress }: { label: string
 
 function CandidateRow({ item, onPress }: { item: MatchCandidate; onPress: () => void }) {
   const { profile, sharedMealTimes, sharedFoodPreferences, sameDiningLocation } = item;
-  const shared = [...sharedMealTimes, ...sharedFoodPreferences].slice(0, 3);
+  const shared = [...sharedMealTimes.map(formatMealTime), ...sharedFoodPreferences].slice(0, 3);
   return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`View ${profile.display_name}'s profile`} style={({ pressed }) => [styles.person, pressed && styles.pressed]}>
     <Avatar name={profile.display_name} uri={profile.profile_photo_url} size={58} />
     <View style={styles.personMain}>

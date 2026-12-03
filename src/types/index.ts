@@ -3,11 +3,20 @@ export type ReportStatus = 'pending' | 'resolved';
 
 export const MEAL_TIMES = [
   'Breakfast',
+  'Brunch',
   'Lunch',
+  'Late Lunch',
   'Tea Break / Afternoon Snack',
   'Dinner',
+  'Supper',
 ] as const;
 export type MealTime = (typeof MEAL_TIMES)[number];
+
+export function formatMealTime(time: string): string {
+  if (time === 'Late Lunch') return 'Late lunch';
+  if (time === 'Tea Break / Afternoon Snack') return 'Tea break';
+  return time;
+}
 
 export const FOOD_PREFERENCES = [
   'No Specific Preference',

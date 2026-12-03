@@ -7,7 +7,7 @@ import { Avatar } from '../../components/Avatar';
 import { TextField } from '../../components/TextField';
 import { Button } from '../../components/Button';
 import { colors } from '../../theme/colors';
-import { FOOD_PREFERENCES, MEAL_TIMES } from '../../types';
+import { FOOD_PREFERENCES, MEAL_TIMES, formatMealTime } from '../../types';
 import { NearbyRestaurants } from '../../components/NearbyRestaurants';
 
 export default function EditProfileScreen() {
@@ -81,7 +81,7 @@ export default function EditProfileScreen() {
             <View style={styles.fieldGroup}>
               <Text style={styles.fieldTitle}>When can you eat?</Text>
               <View style={styles.options}>
-                {MEAL_TIMES.map(time => <Choice key={time} label={time === 'Tea Break / Afternoon Snack' ? 'Tea break' : time}
+                {MEAL_TIMES.map(time => <Choice key={time} label={formatMealTime(time)}
                   selected={mealTimes.includes(time)} onPress={() => toggle(mealTimes, setMealTimes, time)} />)}
               </View>
             </View>

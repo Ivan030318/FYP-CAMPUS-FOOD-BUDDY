@@ -7,6 +7,7 @@ import { Avatar } from '../../components/Avatar';
 import { useAuth } from '../../context/AuthContext';
 import { colors } from '../../theme/colors';
 import type { ProfileStackParamList } from '../../navigation/MainTabs';
+import { formatMealTime } from '../../types';
 
 type Props = NativeStackScreenProps<ProfileStackParamList, 'ProfileHome'>;
 type Icon = React.ComponentProps<typeof Ionicons>['name'];
@@ -55,7 +56,7 @@ export default function ProfileScreen({ navigation }: Props) {
   if (!profile) return null;
 
   const about = [profile.age ? `${profile.age} years old` : '', profile.gender?.trim(), profile.course?.trim()].filter(Boolean).join(' · ');
-  const mealTimes = profile.available_meal_times.map(time => time === 'Tea Break / Afternoon Snack' ? 'Tea break' : time).join(', ');
+  const mealTimes = profile.available_meal_times.map(formatMealTime).join(', ');
   const foods = profile.food_preferences.map(food => food === 'No Specific Preference' ? 'No preference' : food).join(', ');
   const diningSpot = profile.dining_location.trim();
 

@@ -32,7 +32,7 @@ service cloud.firestore {
         ])
         && data.available_meal_times is list
         && data.available_meal_times.hasOnly([
-          'Breakfast', 'Lunch', 'Tea Break / Afternoon Snack', 'Dinner'
+          'Breakfast', 'Brunch', 'Lunch', 'Late Lunch', 'Tea Break / Afternoon Snack', 'Dinner', 'Supper'
         ])
         && data.dining_location is string
         && data.dining_location.size() <= 100

@@ -11,7 +11,7 @@ import { Tag } from '../../components/Tag';
 import { Button } from '../../components/Button';
 import { colors } from '../../theme/colors';
 import type { MatchesStackParamList } from '../../navigation/MainTabs';
-import type { FoodBuddyRequest } from '../../types';
+import { formatMealTime, type FoodBuddyRequest } from '../../types';
 
 type Props = NativeStackScreenProps<MatchesStackParamList, 'UserDetail'>;
 
@@ -133,7 +133,7 @@ export default function UserDetailScreen({ route, navigation }: Props) {
       <View style={styles.sharedPanel}>
         <View style={styles.sharedHeading}><Text style={styles.sectionTitle}>In common</Text><Text style={styles.score}>{candidate.score}% match</Text></View>
         <View style={styles.tagRow}>
-          {[...sharedMealTimes, ...sharedFoodPreferences, ...(sameDiningLocation ? ['Same dining spot'] : [])].map(value => <Tag key={value} label={value} selected />)}
+          {[...sharedMealTimes.map(formatMealTime), ...sharedFoodPreferences, ...(sameDiningLocation ? ['Same dining spot'] : [])].map(value => <Tag key={value} label={value} selected />)}
         </View>
       </View>
 
@@ -147,7 +147,7 @@ export default function UserDetailScreen({ route, navigation }: Props) {
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Available meal times</Text>
         <View style={styles.tagRow}>
-          {candidateProfile.available_meal_times.length ? candidateProfile.available_meal_times.map(t => <Tag key={t} label={t} />) : <Text style={styles.value}>Not set</Text>}
+          {candidateProfile.available_meal_times.length ? candidateProfile.available_meal_times.map(t => <Tag key={t} label={formatMealTime(t)} />) : <Text style={styles.value}>Not set</Text>}
         </View>
       </View>
 
