@@ -97,6 +97,11 @@ and private values. Delete the downloaded service-account JSON when you finish.
 
 ## 2. Configure the app
 
+The restaurant picker shares the OpenStreetMap standard basemap and restaurant pins across web,
+iOS and Android. Nearby restaurant search uses OpenStreetMap data via Overpass and loads separately
+from the basemap. If the list is unavailable, users can name a point on the map. The public map
+service is best-effort; see the [OpenStreetMap tile usage policy](https://operations.osmfoundation.org/policies/tiles/).
+
 ```bash
 cp .env.example .env
 ```

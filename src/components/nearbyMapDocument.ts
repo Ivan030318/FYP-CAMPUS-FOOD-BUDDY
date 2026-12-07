@@ -2,6 +2,7 @@ import type { Point } from '../services/nearbyPlaces';
 
 export type MapPlace = Point & { id: string; name: string };
 export type MapState = 'ready' | 'unavailable';
+export const NEARBY_MAP_HEIGHT = 295;
 export type NearbyMapProps = Point & {
   places: MapPlace[];
   onSelect: (id: string) => void;
@@ -23,8 +24,16 @@ export function handleMapMessage(message: string, props: NearbyMapProps): void {
   }
 }
 
-export function createNearbyMapDocument(latitude: number, longitude: number, places: MapPlace[]): string {
-  const data = JSON.stringify({ latitude, longitude, places }).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026');
+function mapJson(value: unknown): string {
+  return JSON.stringify(value).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026');
+}
+
+export function updateMapPlacesScript(places: MapPlace[]): string {
+  return `window.setNearbyMapPlaces?.(${mapJson(places)}); true;`;
+}
+
+export function createNearbyMapDocument(latitude: number, longitude: number): string {
+  const data = mapJson({ latitude, longitude });
   return `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="referrer" content="origin" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous" />
   <style>
@@ -50,10 +59,14 @@ export function createNearbyMapDocument(latitude: number, longitude: number, pla
       var button=document.createElement('button');button.className='pick';button.textContent=buttonText;button.onclick=onChoose;
       content.appendChild(document.createElement('br'));content.appendChild(button);return content;
     }
-    data.places.forEach(function(place){
-      L.circleMarker([place.latitude,place.longitude],{radius:8,color:'#fff',weight:2,fillColor:'#a34a32',fillOpacity:1,bubblingMouseEvents:false}).addTo(map)
-        .bindPopup(action(place.name,'Choose restaurant',function(){send({type:'nearby-place',id:place.id});}));
-    });
+    var restaurants=L.layerGroup().addTo(map);
+    window.setNearbyMapPlaces=function(places){
+      restaurants.clearLayers();
+      places.forEach(function(place){
+        L.circleMarker([place.latitude,place.longitude],{radius:8,color:'#fff',weight:2,fillColor:'#a34a32',fillOpacity:1,bubblingMouseEvents:false}).addTo(restaurants)
+          .bindPopup(action(place.name,'Choose restaurant',function(){send({type:'nearby-place',id:place.id});}));
+      });
+    };
     map.on('click',function(event){
       if(!loaded)return;
       var point=event.latlng;

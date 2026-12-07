@@ -186,11 +186,11 @@ function RestaurantPicker({ topInset, bottomInset, close, onSelect }: { topInset
         <View style={styles.locationIcon}><Ionicons name="location-outline" size={23} color={colors.primary} /></View>
         <Text style={styles.sectionTitle}>{locating ? 'Getting your location…' : 'Find restaurants near you'}</Text>
         {locationError ? <Text accessibilityRole="alert" style={styles.error}>{locationError}</Text>
-          : <Text style={styles.caption}>Allow location access to open the map. {Platform.OS === 'ios' ? 'The iPhone map uses Apple Maps. ' : ''}A rounded location is sent for nearby restaurant search.</Text>}
+          : <Text style={styles.caption}>Allow location access to open the map. A rounded location is sent for nearby restaurant search.</Text>}
         <Button title={locationError ? 'Try again' : 'Use my location'} onPress={() => { void locate(); }} loading={locating} style={styles.startButton} />
       </View> : <>
         <View style={[styles.results, wide && styles.split]}>{mapPanel}{listPanel}</View>
-        <Text style={styles.attribution} onPress={() => { void Linking.openURL('https://www.openstreetmap.org/copyright'); }}>{Platform.OS === 'ios' ? 'Restaurant data: ' : ''}© OpenStreetMap contributors</Text>
+        <Text style={styles.attribution} onPress={() => { void Linking.openURL('https://www.openstreetmap.org/copyright'); }}>© OpenStreetMap contributors</Text>
       </>}
     </ScrollView>
   </KeyboardAvoidingView>;
