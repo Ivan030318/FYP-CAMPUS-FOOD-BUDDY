@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -47,18 +47,18 @@ function RestaurantPicker({ topInset, bottomInset, close, onSelect }: { topInset
   const [listState, setListState] = useState<'loading' | 'ready' | 'unavailable'>('loading');
   const [places, setPlaces] = useState<NearbyPlace[]>([]);
   const [query, setQuery] = useState('');
-  const [tab, setTab] = useState<'map' | 'list'>('map');
   const [mapState, setMapState] = useState<MapState | 'loading'>('loading');
   const [mapAttempt, setMapAttempt] = useState(0);
   const [pin, setPin] = useState<Point | null>(null);
   const [pinName, setPinName] = useState('');
   const [pinError, setPinError] = useState('');
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const resultsTop = useRef(0);
   const search = useRef<AbortController | null>(null);
   const active = useRef(false);
   const locationPending = useRef(false);
-  const showMap = wide || tab === 'map';
-  const results = places.filter(place => place.name.toLowerCase().includes(query.trim().toLowerCase()));
+  const keyword = query.trim().toLowerCase();
+  const results = useMemo(() => keyword ? places.filter(place => place.name.toLowerCase().includes(keyword)) : places, [places, keyword]);
 
   useEffect(() => {
     active.current = true;
@@ -66,10 +66,10 @@ function RestaurantPicker({ topInset, bottomInset, close, onSelect }: { topInset
   }, []);
 
   useEffect(() => {
-    if (!position || !showMap || mapState !== 'loading') return;
+    if (!position || mapState !== 'loading') return;
     const timeout = setTimeout(() => setMapState('unavailable'), 11_000);
     return () => clearTimeout(timeout);
-  }, [position, mapAttempt, mapState, showMap]);
+  }, [position, mapAttempt, mapState]);
 
   async function findPlaces(point: Point) {
     search.current?.abort();
@@ -127,20 +127,22 @@ function RestaurantPicker({ topInset, bottomInset, close, onSelect }: { topInset
     if (place) onSelect(place);
   }
 
-  const mapPanel = position && showMap ? <View style={[styles.pane, wide && styles.mapPaneWide]}>
+  const mapPanel = position ? <View style={[styles.pane, wide && styles.mapPaneWide]}>
     <View style={styles.mapFrame}>
-      <NearbyMap key={mapAttempt} {...position} places={places} onSelect={chooseById} onPin={choosePin} onState={setMapState} />
+      <NearbyMap key={mapAttempt} {...position} places={results} onSelect={chooseById} onPin={choosePin} onState={setMapState} />
       {mapState === 'loading' ? <View style={styles.mapMessage} pointerEvents="none"><ActivityIndicator color={colors.primary} size="small" /><Text style={styles.mapMessageText}>Loading map…</Text></View> : null}
       {mapState === 'unavailable' ? <View style={styles.mapMessage}>
         <Text style={styles.mapMessageText}>Map couldn’t load.</Text>
         <Pressable accessibilityRole="button" onPress={() => { setMapState('loading'); setMapAttempt(prev => prev + 1); }} style={styles.inlineButton}><Text style={styles.link}>Retry map</Text></Pressable>
       </View> : null}
     </View>
-    <Text style={styles.caption}>{mapState === 'ready'
-      ? (places.length ? 'Choose a restaurant marker, or tap the map to mark a location.' : 'Tap the restaurant’s location on the map to mark it.')
-      : 'The restaurant list loads separately from the map.'}</Text>
+    {mapState === 'ready' ? <Text style={styles.caption}>
+      {results.length ? 'Select a marker or tap the map to add a spot.' : 'Tap the map to add a spot.'}
+    </Text> : null}
     {pinError ? <Text accessibilityRole="alert" style={styles.error}>{pinError}</Text> : null}
-    {pin ? <View style={styles.pinForm} onLayout={() => { if (!wide) scroll.current?.scrollToEnd({ animated: true }); }}>
+    {pin ? <View style={styles.pinForm} onLayout={({ nativeEvent: { layout } }) => {
+      if (!wide) scroll.current?.scrollTo({ y: Math.max(0, resultsTop.current + layout.y - 12), animated: true });
+    }}>
       <Text style={styles.sectionTitle}>Name this spot</Text>
       <TextInput accessibilityLabel="Pinned restaurant name" value={pinName} onChangeText={setPinName} placeholder="Restaurant name" placeholderTextColor={colors.textMuted} maxLength={100} style={styles.nameInput} />
       <View style={styles.pinActions}>
@@ -150,18 +152,20 @@ function RestaurantPicker({ topInset, bottomInset, close, onSelect }: { topInset
     </View> : null}
   </View> : null;
 
-  const listPanel = position && (wide || tab === 'list') ? <View style={[styles.pane, wide && styles.listPaneWide]}>
-    <Text accessibilityRole="header" style={styles.sectionTitle}>Places nearby</Text>
+  const listPanel = position ? <View style={[styles.pane, wide && styles.listPaneWide]}>
+    <View style={styles.listHeading}>
+      <Text accessibilityRole="header" style={styles.sectionTitle}>{keyword ? 'Search results' : 'Nearby restaurants'}</Text>
+      {listState === 'ready' && results.length > 0 ? <Text style={styles.resultCount}>{results.length} {results.length === 1 ? 'place' : 'places'}</Text> : null}
+    </View>
     {listState === 'ready' ? <>
-      <View style={styles.searchField}><Ionicons name="search-outline" size={18} color={colors.textMuted} /><TextInput accessibilityLabel="Filter restaurants by name" placeholder="Filter by name" placeholderTextColor={colors.textMuted} value={query} onChangeText={setQuery} style={styles.searchText} /></View>
       {results.length ? results.map(place => <Pressable key={place.id} accessibilityRole="button" accessibilityLabel={`Select ${place.name}`} onPress={() => chooseById(place.id)} style={({ pressed }) => [styles.place, pressed && styles.pressed]}>
         <View style={styles.placeIcon}><Ionicons name="restaurant-outline" size={17} color={colors.primary} /></View>
         <View style={styles.placeText}><Text style={styles.name}>{place.name}</Text><Text style={styles.distance}>{place.distance < 1000 ? `${Math.round(place.distance)} m away` : `${(place.distance / 1000).toFixed(1)} km away`}</Text></View>
         <Ionicons name="chevron-forward" size={17} color={colors.textMuted} />
-      </Pressable>) : <Text style={styles.caption}>{query.trim() ? 'No matches for that name.' : 'No named restaurants were found. You can mark a spot on the map.'}</Text>}
+      </Pressable>) : <Text style={styles.caption}>{keyword ? 'No nearby restaurants match that name.' : 'No named restaurants were found. You can still mark a spot on the map.'}</Text>}
     </> : <View style={styles.listNotice}>
       <Text style={styles.caption}>{listState === 'loading' ? 'Searching for restaurants…' : 'Restaurant search is unavailable. You can still mark a spot on the map.'}</Text>
-      {listState === 'unavailable' ? <Pressable accessibilityRole="button" style={styles.inlineButton} onPress={() => { void findPlaces(position); }}><Text style={styles.link}>Retry list</Text></Pressable> : null}
+      {listState === 'unavailable' ? <Pressable accessibilityRole="button" style={styles.inlineButton} onPress={() => { void findPlaces(position); }}><Text style={styles.link}>Retry search</Text></Pressable> : null}
     </View>}
   </View> : null;
 
@@ -171,15 +175,6 @@ function RestaurantPicker({ topInset, bottomInset, close, onSelect }: { topInset
         <View style={styles.headerText}><Text accessibilityRole="header" style={styles.title}>Choose a restaurant</Text><Text style={styles.subtitle}>Nearby · within 2 km</Text></View>
         <Pressable onPress={close} style={styles.closeButton} accessibilityRole="button" accessibilityLabel="Close nearby restaurants"><Ionicons name="close" size={22} color={colors.text} /></Pressable>
       </View>
-      {position && !wide ? <View style={styles.tabs} accessibilityRole="tablist">
-        {(['map', 'list'] as const).map(value => <Pressable key={value} accessibilityRole="tab" accessibilityState={{ selected: tab === value }}
-          onPress={() => { if (tab === value) return; if (value === 'map') setMapState('loading'); setTab(value); }}
-          style={[styles.tab, tab === value && styles.tabActive]}>
-          <Ionicons name={value === 'map' ? 'map-outline' : 'list-outline'} size={16} color={tab === value ? colors.primary : colors.textMuted} />
-          <Text style={[styles.tabText, tab === value && styles.tabTextActive]}>{value === 'map' ? 'Map' : 'List'}</Text>
-          {value === 'list' && listState === 'loading' ? <ActivityIndicator size="small" color={colors.textMuted} /> : null}
-        </Pressable>)}
-      </View> : null}
     </View>
     <ScrollView ref={scroll} contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, bottomInset) + 20 }]} keyboardShouldPersistTaps="handled">
       {!position ? <View style={styles.start}>
@@ -189,7 +184,16 @@ function RestaurantPicker({ topInset, bottomInset, close, onSelect }: { topInset
           : <Text style={styles.caption}>Allow location access to open the map. A rounded location is sent for nearby restaurant search.</Text>}
         <Button title={locationError ? 'Try again' : 'Use my location'} onPress={() => { void locate(); }} loading={locating} style={styles.startButton} />
       </View> : <>
-        <View style={[styles.results, wide && styles.split]}>{mapPanel}{listPanel}</View>
+        <View style={styles.searchField}>
+          <Ionicons name="search-outline" size={18} color={colors.textMuted} />
+          <TextInput accessibilityLabel="Search nearby restaurants" placeholder="Search restaurants by name" placeholderTextColor={colors.textMuted}
+            value={query} onChangeText={setQuery} returnKeyType="search" autoCorrect={false} style={styles.searchText} />
+          {query ? <Pressable accessibilityRole="button" accessibilityLabel="Clear restaurant search" hitSlop={4}
+            onPress={() => setQuery('')} style={styles.clearSearch}><Ionicons name="close-circle" size={20} color={colors.textMuted} /></Pressable> : null}
+        </View>
+        <View style={[styles.results, wide && styles.split]} onLayout={({ nativeEvent }) => { resultsTop.current = nativeEvent.layout.y; }}>
+          {mapPanel}{listPanel}
+        </View>
         <Text style={styles.attribution} onPress={() => { void Linking.openURL('https://www.openstreetmap.org/copyright'); }}>© OpenStreetMap contributors</Text>
       </>}
     </ScrollView>
@@ -206,15 +210,10 @@ const styles = StyleSheet.create({
   subtitle: { color: colors.textMuted, fontSize: 13, marginTop: 3 },
   closeButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22, backgroundColor: colors.surface },
   content: { width: '100%', maxWidth: 1020, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 16 },
-  tabs: { marginHorizontal: 20, flexDirection: 'row', gap: 4 },
-  tab: { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderBottomWidth: 2, borderColor: 'transparent' },
-  tabActive: { borderColor: colors.primary },
-  tabText: { fontWeight: '600', color: colors.textMuted, fontSize: 14 },
-  tabTextActive: { color: colors.primary },
   start: { width: '100%', maxWidth: 390, alignSelf: 'center', paddingVertical: 18 },
   startButton: { marginTop: 15 },
   locationIcon: { width: 46, height: 46, borderRadius: 12, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
-  results: { gap: 20 },
+  results: { gap: 20, marginTop: 14 },
   split: { flexDirection: 'row', alignItems: 'flex-start' },
   pane: { minWidth: 0 },
   mapPaneWide: { flex: 5 },
@@ -228,13 +227,16 @@ const styles = StyleSheet.create({
   inlineButton: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', paddingHorizontal: 5 },
   link: { color: colors.primary, fontWeight: '700', fontSize: 13 },
   attribution: { color: colors.textMuted, fontSize: 11, marginTop: 14 },
+  listHeading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 8 },
+  resultCount: { fontSize: 13, color: colors.textMuted },
   listNotice: { borderTopWidth: 1, borderColor: colors.border, paddingTop: 6 },
   pinForm: { borderTopWidth: 1, borderColor: colors.border, marginTop: 12, paddingTop: 12 },
   nameInput: { minHeight: 46, backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, color: colors.text, fontSize: 15 },
   pinActions: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 },
   usePin: { paddingHorizontal: 18 },
   searchField: { flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingHorizontal: 11, gap: 7, borderRadius: 8, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
-  searchText: { flex: 1, fontSize: 15, color: colors.text, paddingVertical: 9 },
+  searchText: { flex: 1, minWidth: 0, fontSize: 15, color: colors.text, paddingVertical: 9 },
+  clearSearch: { minWidth: 34, minHeight: 40, alignItems: 'center', justifyContent: 'center' },
   place: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, borderBottomWidth: 1, borderColor: colors.border },
   placeIcon: { width: 34, height: 34, borderRadius: 8, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
   placeText: { flex: 1, minWidth: 0 },
