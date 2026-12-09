@@ -5,12 +5,12 @@ import { collection, deleteDoc, doc, onSnapshot, runTransaction, serverTimestamp
 import { Ionicons } from '@expo/vector-icons';
 import { firestore } from '../config/firebase';
 import { ARRIVAL_FRESH_MS, ARRIVAL_RADIUS_METERS, ARRIVAL_REFRESH_MS, MAX_CLOCK_AHEAD_MS, classifyArrival, getBuddyArrival, type ArrivalStatus } from '../services/arrivalStatus';
+import { mealDecision, readMealPlan, restaurantKey, restaurantOptions, type MealPlan, type Restaurant } from '../services/mealPlan';
 import { colors } from '../theme/colors';
 import { Button } from './Button';
 import { NearbyRestaurants } from './NearbyRestaurants';
 
-type Restaurant = { name: string; latitude: number; longitude: number };
-type Plan = Restaurant & { venueId: string; status?: 'pending' | 'confirmed' | 'declined'; proposedBy?: string };
+type PlanChange = { type: 'propose'; places: Restaurant[] } | { type: 'decide'; index: number | null };
 type Arrival = { venueId: string; status: ArrivalStatus; observedAt: number; updatedAt: number };
 
 const arrivalRef = (chatId: string, venueId: string, uid: string) => doc(firestore, 'chats', chatId, 'meetingArrivals', venueId, 'participants', uid);
@@ -24,7 +24,7 @@ const labels = {
 };
 
 export function LiveArrival({ chatId, uid, otherUid, otherName }: { chatId: string; uid: string; otherUid: string; otherName: string }) {
-  const [plan, setPlan] = useState<Plan | null>(null);
+  const [plan, setPlan] = useState<MealPlan | null>(null);
   const [planReady, setPlanReady] = useState(false);
   const [buddy, setBuddy] = useState<{ planId: string; connected: boolean; arrival: Arrival | null } | null>(null);
   const [sharing, setSharing] = useState<'off' | 'starting' | 'live'>('off');
@@ -32,13 +32,14 @@ export function LiveArrival({ chatId, uid, otherUid, otherName }: { chatId: stri
   const [saving, setSaving] = useState(false);
   const [planError, setPlanError] = useState('');
   const [actionError, setActionError] = useState('');
+  const [choice, setChoice] = useState<{ venueId: string; index: number } | null>(null);
   const [now, setNow] = useState(Date.now);
   const generation = useRef(0);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   const submitted = useRef<string | null>(null);
   const activePlan = useRef<string | null>(null);
   const savingRef = useRef(false);
-  const confirmedId = plan?.status === 'confirmed' ? plan.venueId : null;
+  const confirmedId = plan?.restaurant ? plan.venueId : null;
 
   const stop = useCallback((render = true) => {
     generation.current += 1;
@@ -56,8 +57,8 @@ export function LiveArrival({ chatId, uid, otherUid, otherName }: { chatId: stri
 
   useEffect(() => {
     const unsub = onSnapshot(doc(firestore, 'chats', chatId, 'meeting', 'current'), { includeMetadataChanges: true }, snap => {
-      const next = snap.exists() ? snap.data() as Plan : null;
-      if (activePlan.current && (next?.status !== 'confirmed' || next.venueId !== activePlan.current || snap.metadata.fromCache)) stop();
+      const next = readMealPlan(snap.data());
+      if (activePlan.current && (!next?.restaurant || next.venueId !== activePlan.current || snap.metadata.fromCache)) stop();
       setPlan(next);
       setPlanReady(!snap.metadata.fromCache && !snap.metadata.hasPendingWrites);
       setPlanError('');
@@ -87,7 +88,7 @@ export function LiveArrival({ chatId, uid, otherUid, otherName }: { chatId: stri
     return () => { unsub(); clearInterval(expire); };
   }, [chatId, confirmedId, otherUid]);
 
-  async function changePlan(change: Restaurant | 'confirmed' | 'declined') {
+  async function changePlan(change: PlanChange) {
     if (!planReady || savingRef.current) return;
     savingRef.current = true;
     setSaving(true);
@@ -95,22 +96,33 @@ export function LiveArrival({ chatId, uid, otherUid, otherName }: { chatId: stri
     const ref = doc(firestore, 'chats', chatId, 'meeting', 'current');
     try {
       await runTransaction(firestore, async transaction => {
-        const current = (await transaction.get(ref)).data() as Plan | undefined;
-        if (current?.venueId !== plan?.venueId) throw new Error('The restaurant changed. Check the latest meal plan.');
-        if (typeof change === 'string') {
-          if (current?.status !== 'pending' || current.proposedBy !== otherUid) throw new Error('This proposal is no longer waiting for your response.');
-          transaction.update(ref, { status: change, decidedAt: serverTimestamp() });
+        const current = readMealPlan((await transaction.get(ref)).data());
+        if (current?.venueId !== plan?.venueId || current?.status !== plan?.status) {
+          throw new Error('The meal plan changed. Check the latest options.');
+        }
+        if (change.type === 'decide') {
+          const decision = current?.proposedBy === otherUid ? mealDecision(current, uid, change.index) : null;
+          if (!decision) throw new Error('The meal plan changed. Check the latest options.');
+          transaction.update(ref, { ...decision, decidedAt: serverTimestamp() });
         } else {
+          const options = restaurantOptions(change.places);
+          if (options.length === 0) throw new Error('Choose at least one restaurant.');
           transaction.set(ref, {
-            name: change.name.slice(0, 100), latitude: change.latitude, longitude: change.longitude,
+            // Keep the original single-restaurant format readable by earlier app versions.
+            ...(options.length === 1 ? options[0] : { options }),
             venueId: doc(collection(firestore, 'chats', chatId, 'meeting')).id,
             proposedBy: uid, status: 'pending', proposedAt: serverTimestamp(),
           });
         }
       });
     } catch (error) {
-      setActionError(error instanceof Error && error.message.startsWith('The restaurant changed')
-        ? error.message : 'Could not update the meal plan. Check your connection and try again.');
+      if (error instanceof Error && (error.message.startsWith('The meal plan changed') || error.message.startsWith('Choose at least'))) {
+        setActionError(error.message);
+      } else if ((error as { code?: string } | null)?.code === 'permission-denied') {
+        setActionError('Could not save the meal plan. Check that the latest Firestore rules are published.');
+      } else {
+        setActionError('Could not update the meal plan. Check your connection and try again.');
+      }
     } finally {
       savingRef.current = false;
       setSaving(false);
@@ -118,7 +130,8 @@ export function LiveArrival({ chatId, uid, otherUid, otherName }: { chatId: stri
   }
 
   async function start() {
-    if (!plan || !confirmedId || !planReady || activePlan.current) return;
+    const restaurant = plan?.restaurant;
+    if (!restaurant || !confirmedId || !planReady || activePlan.current) return;
     const run = ++generation.current;
     activePlan.current = confirmedId;
     setSharing('starting');
@@ -146,7 +159,7 @@ export function LiveArrival({ chatId, uid, otherUid, otherName }: { chatId: stri
           submitted.current = confirmedId;
           await setDoc(arrivalRef(chatId, confirmedId, uid), {
             venueId: confirmedId,
-            status: classifyArrival(plan, sample.coords),
+            status: classifyArrival(restaurant, sample.coords),
             observedAt: Timestamp.fromMillis(sample.timestamp),
             updatedAt: serverTimestamp(),
           });
@@ -173,11 +186,13 @@ export function LiveArrival({ chatId, uid, otherUid, otherName }: { chatId: stri
 
   const pending = plan?.status === 'pending';
   const awaitingMe = pending && plan.proposedBy === otherUid;
+  const selectedIndex = plan?.options.length === 1 ? 0 : choice?.venueId === plan?.venueId ? choice?.index : undefined;
   const liveStatus = confirmedId
     ? getBuddyArrival(confirmedId, buddy?.planId === confirmedId ? buddy.arrival : null, planReady && buddy?.planId === confirmedId && buddy.connected, now)
     : null;
-  const subtitle = confirmedId ? 'Confirmed restaurant' : awaitingMe ? 'Restaurant proposed · review' : pending ? 'Waiting for confirmation' :
-    plan?.status === 'declined' ? 'Restaurant declined' : 'Meal plan';
+  const subtitle = confirmedId ? 'Confirmed restaurant' : awaitingMe ? 'Choose a restaurant to confirm' : pending ? 'Waiting for confirmation' :
+    plan?.status === 'declined' ? 'Proposal declined' : 'Meal plan';
+  const title = plan?.restaurant?.name ?? (plan ? (plan.options.length === 1 ? plan.options[0].name : `${plan.options.length} restaurant options`) : 'Suggest a place to eat');
   const shownError = planError || actionError;
 
   return <View style={styles.card}>
@@ -185,7 +200,7 @@ export function LiveArrival({ chatId, uid, otherUid, otherName }: { chatId: stri
       <View style={styles.pin}><Ionicons name="location-outline" size={20} color={colors.primary} /></View>
       <View style={styles.titleWrap}>
         <Text style={styles.subtitle}>{subtitle}</Text>
-        <Text style={styles.title} numberOfLines={2}>{plan?.name ?? 'Choose a restaurant'}</Text>
+        <Text style={styles.title} numberOfLines={2}>{title}</Text>
       </View>
       <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={17} color={colors.textMuted} />
     </Pressable>
@@ -200,11 +215,24 @@ export function LiveArrival({ chatId, uid, otherUid, otherName }: { chatId: stri
       <Text style={styles.linkText}>{sharing === 'starting' ? 'Cancel location check' : 'Stop sharing arrival status'}</Text>
     </Pressable> : null}
     {expanded ? <View style={styles.details}>
-      {awaitingMe ? <View style={styles.confirmGroup}>
-        <Button title="Confirm restaurant" onPress={() => { void changePlan('confirmed'); }} loading={saving} disabled={!planReady} />
-        <Button title="Decline" variant="outline" onPress={() => { void changePlan('declined'); }} disabled={saving || !planReady} />
+      {pending ? <View style={styles.options}>
+        {plan.options.map((option, index) => awaitingMe ? <Pressable key={restaurantKey(option)} accessibilityRole="radio"
+          accessibilityState={{ checked: selectedIndex === index, disabled: saving || !planReady }} disabled={saving || !planReady}
+          onPress={() => setChoice({ venueId: plan.venueId, index })} style={[styles.option, selectedIndex === index && styles.optionSelected]}>
+          <Ionicons name={selectedIndex === index ? 'radio-button-on' : 'radio-button-off'} size={18} color={colors.primary} />
+          <Text style={styles.optionName}>{option.name}</Text>
+        </Pressable> : <View key={restaurantKey(option)} style={styles.option}>
+          <Ionicons name="restaurant-outline" size={17} color={colors.textMuted} /><Text style={styles.optionName}>{option.name}</Text>
+        </View>)}
       </View> : null}
-      {planReady && !saving ? <NearbyRestaurants buttonTitle={plan ? 'Suggest another restaurant' : 'Suggest a restaurant'} onSelect={(name, place) => { void changePlan({ name, latitude: place.latitude, longitude: place.longitude }); }} /> : null}
+      {awaitingMe ? <View style={styles.confirmGroup}>
+        <Button title="Confirm restaurant" onPress={() => { if (selectedIndex !== undefined) void changePlan({ type: 'decide', index: selectedIndex }); }}
+          loading={saving} disabled={!planReady || selectedIndex === undefined} />
+        <Button title="Decline" variant="outline" onPress={() => { void changePlan({ type: 'decide', index: null }); }} disabled={saving || !planReady} />
+      </View> : null}
+      {planReady && !saving ? <NearbyRestaurants key={`${plan?.venueId ?? 'new'}:${plan?.status ?? ''}`}
+        autoLocate buttonTitle={plan ? 'Suggest different restaurants' : 'Suggest restaurants'}
+        onSelectMany={places => { void changePlan({ type: 'propose', places }); }} /> : null}
       {confirmedId ? <>
         <Button title={sharing === 'live' ? 'Stop sharing' : sharing === 'starting' ? 'Cancel location check' : 'Share my arrival status'}
           onPress={sharing === 'off' ? () => { void start(); } : () => stop()} disabled={sharing === 'off' && (!planReady || saving)} style={styles.share} />
@@ -225,6 +253,10 @@ const styles = StyleSheet.create({
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.textMuted }, dotLive: { backgroundColor: colors.success },
   status: { flex: 1, color: colors.text, fontSize: 13, fontWeight: '600' },
   details: { marginHorizontal: 12, paddingBottom: 12, borderTopWidth: 1, borderColor: colors.border },
+  options: { paddingTop: 10, gap: 6 },
+  option: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: colors.border, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
+  optionSelected: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
+  optionName: { flex: 1, color: colors.text, fontSize: 14, fontWeight: '600' },
   confirmGroup: { paddingTop: 10, gap: 8 },
   note: { color: colors.textMuted, fontSize: 12, lineHeight: 18, marginTop: 10 },
   share: { marginTop: 10 },

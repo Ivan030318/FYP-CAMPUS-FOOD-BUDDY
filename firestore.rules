@@ -150,14 +150,44 @@ service cloud.firestore {
         return isActiveUser() && isChatMember(chat) && !isChatBlocked(chat);
       }
 
-      function isRestaurantProposal(data) {
-        return data.keys().hasOnly(['name', 'latitude', 'longitude', 'venueId', 'status', 'proposedBy', 'proposedAt'])
-          && data.name is string && data.name.size() > 0 && data.name.size() <= 100
+      function isValidRestaurant(data) {
+        return data.name is string && data.name.size() > 0 && data.name.size() <= 100
           && data.latitude is number && data.latitude >= -90 && data.latitude <= 90
-          && data.longitude is number && data.longitude >= -180 && data.longitude <= 180
-          && data.venueId is string && data.venueId.size() > 0 && data.venueId.size() <= 100
+          && data.longitude is number && data.longitude >= -180 && data.longitude <= 180;
+      }
+
+      function isRestaurantOption(option) {
+        return option is map && option.keys().hasOnly(['name', 'latitude', 'longitude'])
+          && isValidRestaurant(option);
+      }
+
+      function isOptionList(options) {
+        return options is list && options.size() in [2, 3]
+          && isRestaurantOption(options[0]) && isRestaurantOption(options[1])
+          && options[0] != options[1]
+          && (options.size() == 2 || (isRestaurantOption(options[2])
+            && options[2] != options[0] && options[2] != options[1]));
+      }
+
+      function isRestaurantProposal(data) {
+        return data.venueId is string && data.venueId.size() > 0 && data.venueId.size() <= 100
           && data.status == 'pending' && data.proposedBy == request.auth.uid
-          && data.proposedAt == request.time;
+          && data.proposedAt == request.time
+          && ((data.keys().hasOnly(['name', 'latitude', 'longitude', 'venueId', 'status', 'proposedBy', 'proposedAt'])
+            && isValidRestaurant(data))
+            || (data.keys().hasOnly(['options', 'venueId', 'status', 'proposedBy', 'proposedAt'])
+              && isOptionList(data.options)));
+      }
+
+      function isRestaurantDecision(data, previous) {
+        let changed = data.diff(previous).affectedKeys();
+        return previous.status == 'pending' && previous.proposedBy != request.auth.uid
+          && data.decidedAt == request.time
+          && (((data.status == 'declined' || (!('options' in previous) && data.status == 'confirmed'))
+              && changed.hasOnly(['status', 'decidedAt']))
+            || ('options' in previous && data.status == 'confirmed'
+              && changed.hasOnly(['status', 'decidedAt', 'restaurant'])
+              && data.restaurant in previous.options));
       }
 
       match /meeting/{meetingId} {
@@ -166,11 +196,7 @@ service cloud.firestore {
           && isRestaurantProposal(request.resource.data);
         allow update: if meetingId == 'current' && chatCanShareArrival() && (
           (isRestaurantProposal(request.resource.data) && request.resource.data.venueId != resource.data.venueId)
-          || (resource.data.status == 'pending'
-            && resource.data.proposedBy != request.auth.uid
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'decidedAt'])
-            && request.resource.data.status in ['confirmed', 'declined']
-            && request.resource.data.decidedAt == request.time)
+          || isRestaurantDecision(request.resource.data, resource.data)
         );
         allow delete: if false;
       }
@@ -178,7 +204,8 @@ service cloud.firestore {
       match /meetingArrivals/{venueId}/participants/{uid} {
         function hasConfirmedRestaurant() {
           let plan = get(/databases/$(database)/documents/chats/$(chatId)/meeting/current).data;
-          return plan.status == 'confirmed' && plan.venueId == venueId;
+          return plan.status == 'confirmed' && plan.venueId == venueId
+            && (!('options' in plan) || plan.restaurant in plan.options);
         }
         allow get: if chatCanShareArrival() && hasConfirmedRestaurant();
         allow create, update: if isSelf(uid) && chatCanShareArrival()

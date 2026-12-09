@@ -1,6 +1,6 @@
 import type { MapViewport, Point } from '../services/nearbyPlaces';
 
-export type MapPlace = Point & { id: string; name: string };
+export type MapPlace = Point & { id: string; name: string; selected?: boolean };
 export type MapState = 'ready' | 'unavailable';
 export const NEARBY_MAP_HEIGHT = 295;
 export type NearbyMapProps = Point & {
@@ -86,8 +86,9 @@ export function createNearbyMapDocument(latitude: number, longitude: number): st
     window.setNearbyMapPlaces=function(places){
       restaurants.clearLayers();
       places.forEach(function(place){
-        L.circleMarker([place.latitude,place.longitude],{radius:8,color:'#fff',weight:2,fillColor:'#a34a32',fillOpacity:1,bubblingMouseEvents:false}).addTo(restaurants)
-          .bindPopup(action(place.name,'Choose restaurant',function(){send({type:'nearby-place',id:place.id});}));
+        var label=place.selected===undefined?'Choose restaurant':place.selected?'Remove from options':'Add to options';
+        L.circleMarker([place.latitude,place.longitude],{radius:place.selected?10:8,color:'#fff',weight:2,fillColor:place.selected?'#356650':'#a34a32',fillOpacity:1,bubblingMouseEvents:false}).addTo(restaurants)
+          .bindPopup(action(place.name,label,function(){send({type:'nearby-place',id:place.id});}));
       });
     };
     map.on('click',function(event){

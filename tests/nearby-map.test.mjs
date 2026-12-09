@@ -66,11 +66,14 @@ test('loads the official OpenStreetMap tiles and adds restaurant pins without re
   runInNewContext(updateMapPlacesScript([second]), context);
   assert.equal(markers.length, 1);
   assert.equal(markers[0].children[0].textContent, second.name);
+  assert.equal(markers[0].children[2].textContent, 'Choose restaurant');
   markers[0].children[2].onclick();
   assert.deepEqual(messages[3], { type: 'nearby-place', id: second.id });
   assert.equal(tileRequests.length, 1);
   mapListeners.click({ latlng: { wrap: () => ({ lat: 2.923, lng: 101.642 }) } });
   assert.deepEqual(messages[4], { type: 'nearby-pin', latitude: 2.923, longitude: 101.642 });
+  runInNewContext(updateMapPlacesScript([{ ...first, selected: false }, { ...second, selected: true }]), context);
+  assert.deepEqual(markers.map(popup => popup.children[2].textContent), ['Add to options', 'Remove from options']);
 });
 
 test('selection messages only accept restaurants the picker knows and valid map pins', () => {
