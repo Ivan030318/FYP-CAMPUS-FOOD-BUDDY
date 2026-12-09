@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { useAuth } from '../../context/AuthContext';
 import { getAllOtherUsers } from '../../services/userService';
 import { buildMatchList, hasDiningPreferences, type MatchCandidate } from '../../services/matchService';
 import { getMyRequests } from '../../services/requestService';
 import { DiscoverView } from './DiscoverView';
-import type { MatchesStackParamList } from '../../navigation/MainTabs';
+import type { MainTabParamList, MatchesStackParamList } from '../../navigation/MainTabs';
 
 type Props = NativeStackScreenProps<MatchesStackParamList, 'MatchList'>;
 
@@ -48,6 +49,12 @@ export default function MatchListScreen({ navigation }: Props) {
   };
 
   const profileIncomplete = !hasDiningPreferences(profile);
+  const editProfile = (selectedRestaurant?: string) => {
+    navigation.getParent<BottomTabNavigationProp<MainTabParamList>>()?.navigate('ProfileTab', {
+      screen: 'EditProfile',
+      params: selectedRestaurant ? { selectedRestaurant } : undefined,
+    });
+  };
 
   return (
     <DiscoverView
@@ -59,7 +66,8 @@ export default function MatchListScreen({ navigation }: Props) {
       error={loadError}
       onRefresh={onRefresh}
       onRetry={() => setRetryKey((key) => key + 1)}
-      onEdit={() => navigation.getParent()?.navigate('ProfileTab', { screen: 'EditProfile' })}
+      onEdit={() => editProfile()}
+      onChooseRestaurant={editProfile}
       onSelect={(candidate) => navigation.navigate('UserDetail', { candidate })}
     />
   );

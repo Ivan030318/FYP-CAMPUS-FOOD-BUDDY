@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
+import type { NavigatorScreenParams } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -32,7 +33,7 @@ export type ChatsStackParamList = {
 
 export type ProfileStackParamList = {
   ProfileHome: undefined;
-  EditProfile: undefined;
+  EditProfile: { selectedRestaurant?: string } | undefined;
   DiningHistory: undefined;
   BlockedUsers: undefined;
 };
@@ -42,7 +43,7 @@ export type MainTabParamList = {
   RequestsTab: undefined;
   ChatsTab: undefined;
   UpdatesTab: undefined;
-  ProfileTab: undefined;
+  ProfileTab: NavigatorScreenParams<ProfileStackParamList> | undefined;
 };
 
 const Tab = createBottomTabNavigator<MainTabParamList>();

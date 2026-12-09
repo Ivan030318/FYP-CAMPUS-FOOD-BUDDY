@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAuth } from '../../context/AuthContext';
 import { updateUserProfile } from '../../services/userService';
 import { Avatar } from '../../components/Avatar';
@@ -9,8 +10,9 @@ import { Button } from '../../components/Button';
 import { colors } from '../../theme/colors';
 import { FOOD_PREFERENCES, MEAL_TIMES, formatMealTime } from '../../types';
 import { NearbyRestaurants } from '../../components/NearbyRestaurants';
+import type { ProfileStackParamList } from '../../navigation/MainTabs';
 
-export default function EditProfileScreen() {
+export default function EditProfileScreen({ route, navigation }: NativeStackScreenProps<ProfileStackParamList, 'EditProfile'>) {
   const { profile, firebaseUser, refreshProfile } = useAuth();
   const wide = useWindowDimensions().width >= 850;
   const [showSpot, setShowSpot] = useState(false);
@@ -26,6 +28,20 @@ export default function EditProfileScreen() {
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState('');
   const [saveFailed, setSaveFailed] = useState(false);
+  const selectedRestaurant = route.params?.selectedRestaurant;
+
+  const chooseRestaurant = useCallback((name: string) => {
+    setShowSpot(true);
+    setDiningLocation(name.trim().slice(0, 100));
+    setSaveFailed(false);
+    setSaveMessage('Restaurant selected. Save to keep it.');
+  }, []);
+
+  useEffect(() => {
+    if (!selectedRestaurant) return;
+    chooseRestaurant(selectedRestaurant);
+    navigation.setParams({ selectedRestaurant: undefined });
+  }, [chooseRestaurant, navigation, selectedRestaurant]);
 
   const toggle = (list: string[], setList: (v: string[]) => void, value: string) => {
     setList(list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
@@ -102,9 +118,9 @@ export default function EditProfileScreen() {
             </Pressable>
             {showSpot ? <View style={styles.locationFields}>
               <Text style={styles.spotHint}>For matching only. Choose the restaurant for a meetup in chat.</Text>
-              <TextField label="Spot name" placeholder="e.g. MMU Food Court" value={diningLocation} onChangeText={setDiningLocation} maxLength={100} />
+              <TextField label="Spot name" accessibilityLabel="Spot name" placeholder="e.g. MMU Food Court" value={diningLocation} onChangeText={setDiningLocation} maxLength={100} />
               {diningLocation ? <Pressable accessibilityRole="button" onPress={() => setDiningLocation('')} style={styles.removeSpot}><Text style={styles.link}>Remove spot</Text></Pressable> : null}
-              <NearbyRestaurants onSelect={(name) => { setDiningLocation(name.slice(0, 100)); setSaveFailed(false); setSaveMessage('Restaurant selected. Save to keep it.'); }} />
+              <NearbyRestaurants onSelect={chooseRestaurant} />
             </View> : null}
           </View>
           <View style={[styles.panel, wide && styles.panelWide]}>

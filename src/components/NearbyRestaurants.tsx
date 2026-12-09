@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,17 +9,23 @@ import { Button } from './Button';
 import { NearbyMap } from './NearbyMap';
 import type { MapState } from './nearbyMapDocument';
 
-type Props = { onSelect: (name: string, place: NearbyPlace) => void; buttonTitle?: string };
+type Props = {
+  onSelect: (name: string, place: NearbyPlace) => void;
+  buttonTitle?: string;
+  renderTrigger?: (open: () => void) => React.ReactNode;
+  autoLocate?: boolean;
+};
 
-export function NearbyRestaurants({ onSelect, buttonTitle = 'Find nearby restaurants' }: Props) {
+export function NearbyRestaurants({ onSelect, buttonTitle = 'Find nearby restaurants', renderTrigger, autoLocate = false }: Props) {
   const [visible, setVisible] = useState(false);
   const outerInsets = useSafeAreaInsets();
+  const open = () => setVisible(true);
   return <>
-    <Button title={buttonTitle} variant="outline" onPress={() => setVisible(true)} style={styles.openButton} />
+    {renderTrigger ? renderTrigger(open) : <Button title={buttonTitle} variant="outline" onPress={open} style={styles.openButton} />}
     <Modal visible={visible} presentationStyle="fullScreen" animationType="slide" onRequestClose={() => setVisible(false)}>
       {visible ? <SafeAreaProvider style={styles.screen}>
-        <RestaurantPicker topInset={outerInsets.top} bottomInset={outerInsets.bottom} close={() => setVisible(false)}
-          onSelect={(place) => { onSelect(place.name, place); setVisible(false); }} />
+        <RestaurantPicker topInset={outerInsets.top} bottomInset={outerInsets.bottom} autoLocate={autoLocate} close={() => setVisible(false)}
+          onSelect={(place) => { setVisible(false); onSelect(place.name, place); }} />
       </SafeAreaProvider> : null}
     </Modal>
   </>;
@@ -38,7 +44,7 @@ async function getPosition(): Promise<Point> {
   } finally { if (timer) clearTimeout(timer); }
 }
 
-function RestaurantPicker({ topInset, bottomInset, close, onSelect }: { topInset: number; bottomInset: number; close: () => void; onSelect: (place: NearbyPlace) => void }) {
+function RestaurantPicker({ topInset, bottomInset, autoLocate, close, onSelect }: { topInset: number; bottomInset: number; autoLocate: boolean; close: () => void; onSelect: (place: NearbyPlace) => void }) {
   const insets = useSafeAreaInsets();
   const wide = useWindowDimensions().width >= 850;
   const [position, setPosition] = useState<Point | null>(null);
@@ -71,7 +77,7 @@ function RestaurantPicker({ topInset, bottomInset, close, onSelect }: { topInset
     return () => clearTimeout(timeout);
   }, [position, mapAttempt, mapState]);
 
-  async function findPlaces(point: Point) {
+  const findPlaces = useCallback(async (point: Point) => {
     search.current?.abort();
     const request = new AbortController();
     search.current = request;
@@ -85,9 +91,9 @@ function RestaurantPicker({ topInset, bottomInset, close, onSelect }: { topInset
     } catch {
       if (!request.signal.aborted) setListState('unavailable');
     }
-  }
+  }, []);
 
-  async function locate() {
+  const locate = useCallback(async () => {
     if (locationPending.current) return;
     locationPending.current = true;
     setLocating(true);
@@ -104,7 +110,14 @@ function RestaurantPicker({ topInset, bottomInset, close, onSelect }: { topInset
       locationPending.current = false;
       if (active.current) setLocating(false);
     }
-  }
+  }, [findPlaces]);
+
+  useEffect(() => {
+    if (!autoLocate) return;
+    void Location.getForegroundPermissionsAsync().then(permission => {
+      if (active.current && permission.granted) void locate();
+    }).catch(() => { /* Keep the manual location button available. */ });
+  }, [autoLocate, locate]);
 
   function chooseById(id: string) {
     const place = places.find(item => item.id === id);

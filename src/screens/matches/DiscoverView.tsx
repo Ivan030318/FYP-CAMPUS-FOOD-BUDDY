@@ -3,6 +3,7 @@ import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Tex
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar } from '../../components/Avatar';
+import { NearbyRestaurants } from '../../components/NearbyRestaurants';
 import { colors } from '../../theme/colors';
 import type { MatchCandidate } from '../../services/matchService';
 import { formatMealTime, type PublicUserProfile } from '../../types';
@@ -23,10 +24,11 @@ type Props = {
   onRefresh: () => void;
   onRetry: () => void;
   onEdit: () => void;
+  onChooseRestaurant: (name: string) => void;
   onSelect: (match: MatchCandidate) => void;
 };
 
-export function DiscoverView({ profile, incomplete, matches, loading, refreshing, error, onRefresh, onRetry, onEdit, onSelect }: Props) {
+export function DiscoverView({ profile, incomplete, matches, loading, refreshing, error, onRefresh, onRetry, onEdit, onChooseRestaurant, onSelect }: Props) {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const wide = width >= 860;
@@ -68,7 +70,16 @@ export function DiscoverView({ profile, incomplete, matches, loading, refreshing
           keyExtractor={item => item.profile.user_id}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
           ListHeaderComponent={<View>
-            <Text accessibilityRole="header" style={styles.heading}>Discover</Text>
+            <View style={styles.headingRow}>
+              <Text accessibilityRole="header" style={styles.heading}>Discover</Text>
+              {profile ? <NearbyRestaurants autoLocate onSelect={onChooseRestaurant} renderTrigger={open => (
+                <Pressable onPress={open} accessibilityRole="button" accessibilityLabel="Nearby restaurants"
+                  style={({ pressed }) => [styles.nearbyButton, pressed && styles.pressed]}>
+                  <Ionicons name="map-outline" size={17} color={colors.primary} />
+                  <Text style={styles.nearbyLabel}>Nearby restaurants</Text>
+                </Pressable>
+              )} /> : null}
+            </View>
             {!wide ? dining : null}
             {canBrowse ? <View style={styles.filterGroup} accessibilityLabel="Match filters">
               <Filter label="All" selected={activeFilters.length === 0} onPress={() => setActive([])} />
@@ -128,7 +139,10 @@ const styles = StyleSheet.create({
   rail: { width: 282, paddingLeft: 20, paddingRight: 16, paddingTop: 29 },
   feed: { flex: 1, minWidth: 0 },
   feedContent: { paddingHorizontal: 20, paddingTop: 24, paddingBottom: 30 },
-  heading: { color: colors.text, fontSize: 34, lineHeight: 41, letterSpacing: -1.2, fontWeight: '800', marginBottom: 16 },
+  headingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 16 },
+  heading: { color: colors.text, fontSize: 34, lineHeight: 41, letterSpacing: -1.2, fontWeight: '800' },
+  nearbyButton: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, maxWidth: '100%', paddingHorizontal: 10, borderRadius: 10, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
+  nearbyLabel: { flexShrink: 1, color: colors.primaryDark, fontSize: 13, fontWeight: '700' },
   dining: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 12 },
   diningWide: { alignItems: 'flex-start', padding: 14 },
   diningPin: { width: 38, height: 38, borderRadius: 9, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
