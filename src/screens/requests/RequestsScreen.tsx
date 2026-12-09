@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, FlatList, ActivityIndicator, Pressable, Alert, RefreshControl } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../context/AuthContext';
 import { cancelBuddyRequest, subscribeToMyRequests, respondToRequest } from '../../services/requestService';
@@ -11,11 +12,12 @@ import { colors } from '../../theme/colors';
 import { Ionicons } from '@expo/vector-icons';
 import { LoadError } from '../../components/LoadError';
 import { ScreenHeading } from '../../components/ScreenHeading';
-import type { RequestsStackParamList } from '../../navigation/MainTabs';
+import type { ChatsStackParamList, MainTabParamList, RequestsStackParamList } from '../../navigation/MainTabs';
 import type { FoodBuddyRequest, PublicUserProfile } from '../../types';
 
 type Tab = 'incoming' | 'outgoing';
 type Props = NativeStackScreenProps<RequestsStackParamList, 'RequestsList'>;
+type Outcome = { kind: 'accepted'; chat: ChatsStackParamList['ChatRoom'] } | { kind: 'declined' };
 
 export default function RequestsScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
@@ -24,7 +26,9 @@ export default function RequestsScreen({ navigation }: Props) {
   const [usersById, setUsersById] = useState<Record<string, PublicUserProfile>>({});
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<Tab>('incoming');
-  const [respondingId, setRespondingId] = useState<string | null>(null);
+  const [responding, setResponding] = useState<{ id: string; accept: boolean } | null>(null);
+  const respondingRef = useRef(false);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [actionError, setActionError] = useState('');
   const [loadError, setLoadError] = useState(false);
@@ -71,15 +75,26 @@ export default function RequestsScreen({ navigation }: Props) {
   );
 
   const handleRespond = async (request: FoodBuddyRequest, accept: boolean) => {
-    setRespondingId(request.request_id);
+    if (!firebaseUser || respondingRef.current) return;
+    respondingRef.current = true;
+    setResponding({ id: request.request_id, accept });
     setActionError('');
+    setOutcome(null);
     try {
-      if (!firebaseUser) return;
       await respondToRequest(request, firebaseUser.uid, accept);
-    } catch (err: any) {
-      setActionError(err?.message ?? 'Could not update this request. Please try again.');
+      setOutcome(accept ? {
+        kind: 'accepted',
+        chat: { chatId: request.request_id, otherUserId: request.requester_id,
+          otherUserName: usersById[request.requester_id]?.display_name ?? 'Student' },
+      } : { kind: 'declined' });
+    } catch (err) {
+      const code = (err as { code?: string } | null)?.code;
+      setActionError(code === 'permission-denied' ? 'Could not respond to this request. It may no longer be available.'
+        : code === 'unavailable' ? 'You’re offline. Reconnect and try again.'
+        : err instanceof Error ? err.message : 'Could not update this request. Please try again.');
     } finally {
-      setRespondingId(null);
+      respondingRef.current = false;
+      setResponding(null);
     }
   };
 
@@ -148,14 +163,31 @@ export default function RequestsScreen({ navigation }: Props) {
           <Text style={[styles.tabCount, tab === 'outgoing' && styles.tabCountActive]}>{outgoing.length}</Text>
         </Pressable>
       </View>
-      {actionError ? <Text style={styles.errorText}>{actionError}</Text> : null}
+      {actionError ? <Text accessibilityRole="alert" style={styles.errorText}>{actionError}</Text> : null}
+      {outcome ? <View style={styles.outcome}>
+        <View style={styles.outcomeHeading}>
+          <Ionicons name={outcome.kind === 'accepted' ? 'checkmark-circle' : 'information-circle'} size={23} color={colors.success} />
+          <View style={styles.outcomeText}>
+            <Text accessibilityLiveRegion="polite" style={styles.outcomeTitle}>{outcome.kind === 'accepted' ? 'Request accepted' : 'Request declined'}</Text>
+            {outcome.kind === 'accepted' ? <Text style={styles.outcomeSubtitle}>Your conversation is ready.</Text> : null}
+          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel="Dismiss request update" onPress={() => setOutcome(null)} style={styles.dismiss}>
+            <Ionicons name="close" size={19} color={colors.textMuted} />
+          </Pressable>
+        </View>
+        {outcome.kind === 'accepted' ? <Button title="Open chat" style={styles.openChat} onPress={() => {
+          navigation.getParent<BottomTabNavigationProp<MainTabParamList>>()?.navigate('ChatsTab', {
+            screen: 'ChatRoom', params: outcome.chat, initial: false,
+          });
+        }} /> : null}
+      </View> : null}
 
       <FlatList
         data={data}
         keyExtractor={(item) => item.request_id}
         contentContainerStyle={styles.list}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
-        ListEmptyComponent={
+        ListEmptyComponent={outcome?.kind === 'accepted' && tab === 'incoming' ? undefined :
           <View style={styles.centered}>
             <View style={styles.emptyIcon}><Ionicons name={tab === 'incoming' ? 'people-outline' : 'paper-plane-outline'} size={27} color={colors.primary} /></View>
             <Text style={styles.emptyTitle}>{tab === 'incoming' ? 'No incoming requests' : 'No sent requests'}</Text>
@@ -195,15 +227,17 @@ export default function RequestsScreen({ navigation }: Props) {
                   <View style={styles.actions}>
                     <Button
                       title="Accept"
-                      onPress={() => handleRespond(item, true)}
-                      loading={respondingId === item.request_id}
+                      onPress={() => { void handleRespond(item, true); }}
+                      disabled={!!responding}
+                      loading={responding?.id === item.request_id && responding.accept}
                       style={styles.actionButton}
                     />
                     <Button
                       title="Decline"
                       variant="outline"
-                      onPress={() => handleRespond(item, false)}
-                      loading={respondingId === item.request_id}
+                      onPress={() => { void handleRespond(item, false); }}
+                      disabled={!!responding}
+                      loading={responding?.id === item.request_id && !responding.accept}
                       style={styles.actionButton}
                     />
                   </View>
@@ -251,6 +285,13 @@ const styles = StyleSheet.create({
   tabCount: { paddingHorizontal: 6, borderRadius: 6, backgroundColor: colors.surface, color: colors.textMuted, fontSize: 11, fontWeight: '800' },
   tabCountActive: { color: colors.card, backgroundColor: colors.primaryDark },
   errorText: { color: colors.danger, backgroundColor: colors.dangerSoft, marginHorizontal: 20, marginTop: 14, borderRadius: 10, padding: 10, fontSize: 13 },
+  outcome: { marginHorizontal: 20, marginBottom: 12, padding: 11, borderRadius: 14, backgroundColor: colors.secondarySoft },
+  outcomeHeading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  outcomeText: { flex: 1, minWidth: 0 },
+  outcomeTitle: { color: colors.success, fontSize: 15, fontWeight: '800' },
+  outcomeSubtitle: { color: colors.text, fontSize: 13, marginTop: 2 },
+  dismiss: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  openChat: { alignSelf: 'flex-start', marginLeft: 31, marginTop: 6, minHeight: 44 },
   list: { paddingHorizontal: 20, paddingBottom: 32, flexGrow: 1 },
   card: {
     padding: 14,

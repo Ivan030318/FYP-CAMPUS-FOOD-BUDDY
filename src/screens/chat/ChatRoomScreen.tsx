@@ -9,6 +9,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Alert,
+  ActivityIndicator,
 } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAuth } from '../../context/AuthContext';
@@ -30,6 +31,7 @@ export default function ChatRoomScreen({ route, navigation }: Props) {
   const isFocused = useIsFocused();
   const { firebaseUser, profile, refreshProfile } = useAuth();
   const [messages, setMessages] = useState<Message[]>([]);
+  const [messagesReady, setMessagesReady] = useState(false);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState('');
@@ -51,8 +53,10 @@ export default function ChatRoomScreen({ route, navigation }: Props) {
 
   useEffect(() => {
     setLoadError('');
+    setMessagesReady(false);
     const unsubscribe = subscribeToMessages(chatId, (nextMessages) => {
       setMessages(nextMessages);
+      setMessagesReady(true);
       if (firebaseUser) markChatRead(chatId, firebaseUser.uid).catch(() => undefined);
     }, () => {
       setLoadError('Could not load messages. Check your connection and try again.');
@@ -137,6 +141,11 @@ export default function ChatRoomScreen({ route, navigation }: Props) {
         keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
         keyboardShouldPersistTaps="handled"
         onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
+        ListEmptyComponent={messagesReady ? <View style={styles.empty}>
+          <View style={styles.emptyMark}><Ionicons name="chatbubble-outline" size={22} color={colors.primary} /></View>
+          <Text style={styles.emptyTitle}>No messages yet</Text>
+          {!isBlocked ? <Text style={styles.emptyText}>Say hi to {otherUserName}.</Text> : null}
+        </View> : <ActivityIndicator accessibilityLabel="Loading messages" color={colors.primary} style={styles.empty} />}
         renderItem={({ item }) => {
           const mine = item.sender_id === firebaseUser?.uid;
           return (
@@ -184,6 +193,10 @@ export default function ChatRoomScreen({ route, navigation }: Props) {
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: colors.background, width: '100%', maxWidth: 980, alignSelf: 'center' },
   list: { padding: 16, paddingTop: 22, flexGrow: 1 },
+  empty: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 16 },
+  emptyMark: { width: 43, height: 43, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primarySoft },
+  emptyTitle: { fontSize: 16, fontWeight: '800', color: colors.text, marginTop: 8 },
+  emptyText: { fontSize: 13, color: colors.textMuted, marginTop: 4, textAlign: 'center' },
   bubbleRow: { flexDirection: 'row', marginBottom: 10 },
   bubbleRowMine: { justifyContent: 'flex-end' },
   bubble: {

@@ -52,7 +52,7 @@ export type ProfileStackParamList = {
 export type MainTabParamList = {
   MatchesTab: undefined;
   RequestsTab: undefined;
-  ChatsTab: undefined;
+  ChatsTab: NavigatorScreenParams<ChatsStackParamList> | undefined;
   UpdatesTab: undefined;
   ProfileTab: NavigatorScreenParams<ProfileStackParamList> | undefined;
 };
