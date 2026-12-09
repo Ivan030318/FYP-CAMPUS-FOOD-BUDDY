@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Pressable, Text, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import type { TextInputProps } from 'react-native';
 import { TextField } from './TextField';
 import { colors } from '../theme/colors';
@@ -27,8 +28,7 @@ export function PasswordField({ label, error, ...props }: Props) {
           onPress={() => setHidden((value) => !value)}
           style={styles.toggle}
         >
-          <Text style={styles.eye}>{hidden ? '👁' : '🙈'}</Text>
-          <Text style={styles.label}>{hidden ? 'Show' : 'Hide'}</Text>
+          <Ionicons name={hidden ? 'eye-outline' : 'eye-off-outline'} size={21} color={colors.primary} />
         </Pressable>
       }
     />
@@ -36,7 +36,5 @@ export function PasswordField({ label, error, ...props }: Props) {
 }
 
 const styles = StyleSheet.create({
-  toggle: { minWidth: 68, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10, paddingVertical: 10 },
-  eye: { fontSize: 17, lineHeight: 19 },
-  label: { fontSize: 10, fontWeight: '700', color: colors.primary, marginTop: 1 },
+  toggle: { width: 46, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
 });

@@ -1,12 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAuth } from '../../context/AuthContext';
 import { subscribeToReports } from '../../services/reportService';
 import { subscribeToSuspensions } from '../../services/suspensionService';
 import { Button } from '../../components/Button';
 import { LoadError } from '../../components/LoadError';
+import { CampusBrand } from '../../components/CampusBrand';
 import { colors } from '../../theme/colors';
 import type { Report } from '../../types';
 import type { AdminStackParamList } from '../../navigation/AdminNavigator';
@@ -14,6 +16,7 @@ import type { AdminStackParamList } from '../../navigation/AdminNavigator';
 type Props = NativeStackScreenProps<AdminStackParamList, 'AdminHome'>;
 
 export default function AdminHomeScreen({ navigation }: Props) {
+  const insets = useSafeAreaInsets();
   const { logout } = useAuth();
   const [reports, setReports] = useState<Report[]>([]);
   const [suspensionCount, setSuspensionCount] = useState(0);
@@ -63,49 +66,56 @@ export default function AdminHomeScreen({ navigation }: Props) {
   if (loadError) return <LoadError title="Could not load admin data" onRetry={() => setRetryKey((key) => key + 1)} />;
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.container}>
+    <ScrollView style={styles.screen} contentContainerStyle={[styles.container, { paddingTop: insets.top + 18, paddingBottom: insets.bottom + 28 }]}>
       <View style={styles.header}>
-        <Text style={styles.kicker}>CAMPUS FOOD BUDDY</Text>
-        <Text style={styles.title}>Admin Console</Text>
-        <Text style={styles.subtitle}>Review community reports and keep the platform safe.</Text>
+        <CampusBrand reversed />
+        <Text accessibilityRole="header" style={styles.title}>Admin Console</Text>
+        <Text style={styles.subtitle}>Reports and account safety</Text>
       </View>
 
       <View style={styles.statsRow}>
         <View style={[styles.statCard, styles.pendingCard]}>
+          <Feather name="inbox" size={17} color={colors.primary} />
           <Text style={styles.statNumber}>{pendingCount}</Text>
           <Text style={styles.statLabel}>Pending</Text>
         </View>
         <View style={styles.statCard}>
+          <Feather name="check-circle" size={17} color={colors.success} />
           <Text style={styles.statNumber}>{resolvedCount}</Text>
           <Text style={styles.statLabel}>Resolved</Text>
         </View>
-      </View>
-      <View style={[styles.statCard, styles.suspendedCard]}>
-        <Text style={styles.statNumber}>{suspensionCount}</Text>
-        <Text style={styles.statLabel}>Suspended accounts</Text>
+        <View style={styles.statCard}>
+          <Feather name="user-x" size={17} color={colors.textMuted} />
+          <Text style={styles.statNumber}>{suspensionCount}</Text>
+          <Text style={styles.statLabel}>Suspended</Text>
+        </View>
       </View>
 
       <View style={styles.insightCard}>
-        <View><Text style={styles.insightLabel}>MODERATION PERFORMANCE</Text><Text style={styles.insightValue}>{resolutionRate}% resolution rate</Text><Text style={styles.insightText}>{recentReports} report{recentReports === 1 ? '' : 's'} received in the last 7 days</Text></View>
-        <Text style={styles.insightEmoji}>📈</Text>
+        <View style={styles.insightRow}>
+          <Text style={styles.insightValue}>Resolution rate</Text><Text style={styles.insightPercent}>{resolutionRate}%</Text>
+        </View>
+        <View style={styles.track}><View style={[styles.progress, { width: `${resolutionRate}%` }]} /></View>
+        <Text style={styles.insightText}>{recentReports} report{recentReports === 1 ? '' : 's'} in the last 7 days</Text>
       </View>
 
-      <Pressable style={styles.moduleCard} onPress={() => navigation.navigate('AdminReports')}>
-        <View style={styles.moduleIcon}><Text style={styles.moduleEmoji}>🛡️</Text></View>
+      <Text accessibilityRole="header" style={styles.sectionTitle}>Manage</Text>
+      <Pressable accessibilityRole="button" style={styles.moduleCard} onPress={() => navigation.navigate('AdminReports')}>
+        <View style={styles.moduleIcon}><Feather name="shield" size={21} color={colors.primary} /></View>
         <View style={styles.moduleText}>
-          <Text style={styles.moduleTitle}>Report moderation</Text>
-          <Text style={styles.moduleSubtitle}>Review reports and mark completed cases.</Text>
+          <Text style={styles.moduleTitle}>Review reports</Text>
+          <Text style={styles.moduleSubtitle}>Open the moderation queue.</Text>
         </View>
-        <Text style={styles.chevron}>›</Text>
+        <Feather name="chevron-right" size={20} color={colors.textMuted} />
       </Pressable>
 
-      <Pressable style={styles.moduleCard} onPress={() => navigation.navigate('AdminAccounts')}>
-        <View style={[styles.moduleIcon, styles.safetyIcon]}><Text style={styles.moduleEmoji}>👤</Text></View>
+      <Pressable accessibilityRole="button" style={styles.moduleCard} onPress={() => navigation.navigate('AdminAccounts')}>
+        <View style={[styles.moduleIcon, styles.safetyIcon]}><Feather name="users" size={21} color={colors.success} /></View>
         <View style={styles.moduleText}>
           <Text style={styles.moduleTitle}>Account safety</Text>
-          <Text style={styles.moduleSubtitle}>Restore accounts after a moderation decision.</Text>
+          <Text style={styles.moduleSubtitle}>Manage suspended accounts.</Text>
         </View>
-        <Text style={styles.chevron}>›</Text>
+        <Feather name="chevron-right" size={20} color={colors.textMuted} />
       </Pressable>
 
       {__DEV__ && (
@@ -119,12 +129,10 @@ export default function AdminHomeScreen({ navigation }: Props) {
             <Text style={styles.moduleTitle}>Password hash demo</Text>
             <Text style={styles.moduleSubtitle}>Show password hashes for sample accounts.</Text>
           </View>
-          <Text style={styles.chevron}>›</Text>
+          <Feather name="chevron-right" size={20} color={colors.textMuted} />
         </Pressable>
       )}
 
-      <Button title="Review Reports" onPress={() => navigation.navigate('AdminReports')} />
-      <Button title="Manage Suspended Accounts" variant="outline" onPress={() => navigation.navigate('AdminAccounts')} style={styles.manageButton} />
       <Button title="Log Out" variant="outline" onPress={handleLogout} loading={loggingOut} style={styles.logoutButton} />
     </ScrollView>
   );
@@ -132,31 +140,29 @@ export default function AdminHomeScreen({ navigation }: Props) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  container: { padding: 20, paddingBottom: 40, width: '100%', maxWidth: 900, alignSelf: 'center' },
+  container: { paddingHorizontal: 18, width: '100%', maxWidth: 980, alignSelf: 'center' },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background },
-  header: { paddingTop: 30, paddingBottom: 26 },
-  kicker: { fontSize: 11, fontWeight: '700', letterSpacing: 0.6, color: colors.textMuted },
-  title: { color: colors.text, fontSize: 32, fontWeight: '700', marginTop: 6 },
-  subtitle: { color: colors.textMuted, fontSize: 14, lineHeight: 20, marginTop: 8, maxWidth: 300 },
-  statsRow: { flexDirection: 'row', gap: 12, marginBottom: 16 },
-  statCard: { flex: 1, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, borderRadius: 16, padding: 18 },
-  pendingCard: { backgroundColor: colors.primarySoft, borderColor: '#C8E1FF' },
-  suspendedCard: { flex: 0, marginBottom: 16, backgroundColor: '#FFF8E8', borderColor: '#F3DDA5' },
-  insightCard: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: colors.card, borderRadius: 16, borderWidth: 1, borderColor: colors.border, padding: 16, marginBottom: 16 },
-  insightLabel: { color: colors.textMuted, fontSize: 10, letterSpacing: 0.6, fontWeight: '700' },
+  header: { backgroundColor: colors.navy, borderRadius: 21, padding: 20, marginBottom: 13 },
+  title: { color: colors.card, fontSize: 34, letterSpacing: -1.2, fontWeight: '800', marginTop: 17 },
+  subtitle: { color: colors.heroInk, fontSize: 14, lineHeight: 20, marginTop: 5 },
+  statsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 11 },
+  statCard: { flex: 1, minWidth: 88, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, borderRadius: 15, padding: 12 },
+  pendingCard: { backgroundColor: colors.primarySoft, borderColor: '#BCC8FA' },
+  insightCard: { backgroundColor: colors.card, borderRadius: 16, borderWidth: 1, borderColor: colors.border, padding: 15, marginBottom: 16 },
+  insightRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   insightValue: { color: colors.text, fontSize: 17, fontWeight: '700', marginTop: 5 },
   insightText: { color: colors.textMuted, fontSize: 12, marginTop: 4 },
-  insightEmoji: { fontSize: 26 },
-  statNumber: { color: colors.text, fontSize: 28, fontWeight: '700' },
+  insightPercent: { color: colors.primaryDark, fontSize: 19, fontWeight: '800' },
+  track: { height: 6, borderRadius: 3, backgroundColor: colors.primarySoft, overflow: 'hidden', marginVertical: 7 },
+  progress: { height: 6, borderRadius: 3, backgroundColor: colors.primary },
+  statNumber: { color: colors.text, fontSize: 28, fontWeight: '800', marginTop: 5 },
   statLabel: { color: colors.textMuted, fontSize: 13, marginTop: 4, fontWeight: '600' },
   moduleCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 16, padding: 16, marginBottom: 16 },
   moduleIcon: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primarySoft },
-  moduleEmoji: { fontSize: 21 },
-  safetyIcon: { backgroundColor: '#FFF8E8' },
+  sectionTitle: { fontSize: 20, color: colors.text, fontWeight: '800', marginBottom: 9 },
+  safetyIcon: { backgroundColor: colors.secondarySoft },
   moduleText: { flex: 1, marginLeft: 12 },
   moduleTitle: { color: colors.text, fontSize: 16, fontWeight: '700' },
   moduleSubtitle: { color: colors.textMuted, fontSize: 13, lineHeight: 18, marginTop: 3 },
-  chevron: { color: colors.textMuted, fontSize: 28, fontWeight: '300' },
-  logoutButton: { marginTop: 12 },
-  manageButton: { marginTop: 12 },
+  logoutButton: { alignSelf: 'flex-start', minWidth: 117 },
 });

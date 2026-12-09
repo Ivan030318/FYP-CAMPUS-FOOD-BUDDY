@@ -44,12 +44,12 @@ export function createNearbyMapDocument(latitude: number, longitude: number): st
   return `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="referrer" content="origin" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous" />
   <style>
-    html,body,#map{height:100%;margin:0;background:#eeece5}
-    .pick{background:#a34a32;color:white;border:0;border-radius:8px;padding:9px 12px;margin-top:8px;font-weight:600;cursor:pointer}
+    html,body,#map{height:100%;margin:0;background:#ebeff7}
+    .pick{background:#304ce8;color:white;border:0;border-radius:8px;padding:9px 12px;margin-top:8px;font-weight:600;cursor:pointer}
     .leaflet-popup-content{font:14px system-ui,sans-serif}
-    .recenter{position:absolute;top:10px;right:10px;z-index:1000;width:44px;height:44px;display:grid;place-items:center;padding:0;border:1px solid #d7d5cd;border-radius:10px;background:#fff;color:#246daa;box-shadow:0 2px 5px #0002;cursor:pointer}
+    .recenter{position:absolute;top:10px;right:10px;z-index:1000;width:44px;height:44px;display:grid;place-items:center;padding:0;border:1px solid #dae1ee;border-radius:10px;background:#fff;color:#304ce8;box-shadow:0 2px 5px #0002;cursor:pointer}
     .recenter[hidden]{display:none}
-    .recenter:focus-visible{outline:2px solid #246daa;outline-offset:2px}
+    .recenter:focus-visible{outline:2px solid #304ce8;outline-offset:2px}
     .recenter:active{background:#eaf3fc}
   </style></head><body>
   <div id="map" aria-label="Nearby restaurants map"></div>
@@ -75,7 +75,7 @@ export function createNearbyMapDocument(latitude: number, longitude: number): st
     var timeout=setTimeout(function(){if(!loaded)send({type:'nearby-map',state:'unavailable'});},7000);
     tiles.on('tileload',function(){if(!loaded){loaded=true;recenter.hidden=false;clearTimeout(timeout);send({type:'nearby-map',state:'ready'});reportViewport();}});
     tiles.addTo(map);
-    L.circleMarker([data.latitude,data.longitude],{radius:7,color:'#fff',weight:2,fillColor:'#246daa',fillOpacity:1,bubblingMouseEvents:false}).addTo(map).bindPopup('Your approximate location');
+    L.circleMarker([data.latitude,data.longitude],{radius:7,color:'#fff',weight:2,fillColor:'#121d41',fillOpacity:1,bubblingMouseEvents:false}).addTo(map).bindPopup('Your approximate location');
     function action(titleText, buttonText, onChoose) {
       var content=document.createElement('div');
       var title=document.createElement('strong');title.textContent=titleText;content.appendChild(title);
@@ -87,7 +87,7 @@ export function createNearbyMapDocument(latitude: number, longitude: number): st
       restaurants.clearLayers();
       places.forEach(function(place){
         var label=place.selected===undefined?'Choose restaurant':place.selected?'Remove from options':'Add to options';
-        L.circleMarker([place.latitude,place.longitude],{radius:place.selected?10:8,color:'#fff',weight:2,fillColor:place.selected?'#356650':'#a34a32',fillOpacity:1,bubblingMouseEvents:false}).addTo(restaurants)
+        L.circleMarker([place.latitude,place.longitude],{radius:place.selected?10:8,color:'#fff',weight:2,fillColor:place.selected?'#006b60':'#304ce8',fillOpacity:1,bubblingMouseEvents:false}).addTo(restaurants)
           .bindPopup(action(place.name,label,function(){send({type:'nearby-place',id:place.id});}));
       });
     };

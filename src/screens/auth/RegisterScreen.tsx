@@ -1,19 +1,12 @@
 import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-} from 'react-native';
+import { Text, StyleSheet } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAuth } from '../../context/AuthContext';
 import { TextField } from '../../components/TextField';
 import { PasswordField } from '../../components/PasswordField';
 import { Button } from '../../components/Button';
 import { colors } from '../../theme/colors';
-import { Ionicons } from '@expo/vector-icons';
+import { AuthFrame } from '../../components/AuthFrame';
 import type { AuthStackParamList } from '../../navigation/AuthStack';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Register'>;
@@ -68,22 +61,10 @@ export default function RegisterScreen({ navigation }: Props) {
   };
 
   return (
-    <KeyboardAvoidingView
-      style={styles.flex}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
-      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-        <View style={styles.hero}>
-          <View style={styles.logoCircle}><Ionicons name="restaurant-outline" size={28} color={colors.primary} /></View>
-          <Text style={styles.title}>Find your food people.</Text>
-          <Text style={styles.subtitle}>Create an account to get started.</Text>
-        </View>
-
-        <View style={styles.form}>
-          <Text style={styles.formTitle}>Create account</Text>
+    <AuthFrame mode="register">
           <TextField
             label="Display Name"
-            placeholder="Ivan Tan"
+            placeholder="Name other students see"
             value={displayName}
             maxLength={50}
             onChangeText={(value) => {
@@ -91,7 +72,6 @@ export default function RegisterScreen({ navigation }: Props) {
               setError('');
             }}
           />
-          <Text style={styles.characterCount}>{displayName.length}/50</Text>
           <TextField
             label="University Email"
             placeholder="you@student.mmu.edu.my"
@@ -121,66 +101,28 @@ export default function RegisterScreen({ navigation }: Props) {
               setError('');
             }}
           />
-          {error ? <Text style={styles.errorText}>{error}</Text> : null}
+          {error ? <Text accessibilityRole="alert" style={styles.errorText}>{error}</Text> : null}
           <Button title="Sign Up" onPress={handleRegister} loading={loading} />
           <Button
             title="Already have an account? Log in"
-            variant="outline"
+            variant="quiet"
             onPress={() => navigation.navigate('Login')}
             style={styles.secondaryButton}
           />
-        </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+    </AuthFrame>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: colors.background },
-  container: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    paddingHorizontal: 24,
-    paddingVertical: 32,
-    width: '100%',
-    maxWidth: 480,
-    alignSelf: 'center',
-  },
-  hero: { alignItems: 'center', marginBottom: 28 },
-  logoCircle: { width: 62, height: 62, borderRadius: 18, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
-  title: {
-    fontSize: 28,
-    fontWeight: '700',
-    textAlign: 'center',
-    color: colors.text,
-  },
-  subtitle: {
-    fontSize: 14,
-    textAlign: 'center',
-    color: colors.textMuted,
-    marginTop: 8,
-    lineHeight: 20,
-    maxWidth: 280,
-  },
-  form: {
-    width: '100%',
-    backgroundColor: colors.card,
-    borderRadius: 22,
-    padding: 24,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  formTitle: { fontSize: 20, fontWeight: '700', color: colors.text, marginBottom: 20 },
   errorText: {
     color: colors.danger,
     fontSize: 13,
-    backgroundColor: '#FFF1F0',
+    backgroundColor: colors.dangerSoft,
     borderRadius: 10,
     padding: 10,
     marginTop: -4,
     marginBottom: 12,
   },
-  characterCount: { color: colors.textMuted, fontSize: 10, textAlign: 'right', marginTop: -14, marginBottom: 18 },
   secondaryButton: {
     marginTop: 12,
   },

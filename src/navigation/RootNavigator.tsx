@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, ActivityIndicator, StyleSheet } from 'react-native';
-import { NavigationContainer } from '@react-navigation/native';
+import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
 import AuthStack from './AuthStack';
 import MainTabs from './MainTabs';
@@ -8,6 +8,11 @@ import AdminNavigator from './AdminNavigator';
 import { colors } from '../theme/colors';
 import { LoadError } from '../components/LoadError';
 import { AccountSuspended } from '../components/AccountSuspended';
+
+const theme = { ...DefaultTheme, colors: {
+  ...DefaultTheme.colors, primary: colors.primary, background: colors.background,
+  card: colors.card, text: colors.text, border: colors.border, notification: colors.primary,
+} };
 
 export default function RootNavigator() {
   const { firebaseUser, initializing, isAdmin, accountSuspended, profileError, retryProfile } = useAuth();
@@ -27,7 +32,7 @@ export default function RootNavigator() {
   }
 
   return (
-    <NavigationContainer>{firebaseUser ? (isAdmin ? <AdminNavigator /> : <MainTabs />) : <AuthStack />}</NavigationContainer>
+    <NavigationContainer theme={theme}>{firebaseUser ? (isAdmin ? <AdminNavigator /> : <MainTabs />) : <AuthStack />}</NavigationContainer>
   );
 }
 

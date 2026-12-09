@@ -8,6 +8,7 @@ import { Avatar } from '../../components/Avatar';
 import { colors } from '../../theme/colors';
 import { Ionicons } from '@expo/vector-icons';
 import { LoadError } from '../../components/LoadError';
+import { ScreenHeading } from '../../components/ScreenHeading';
 import type { Chat, PublicUserProfile } from '../../types';
 import type { ChatsStackParamList } from '../../navigation/MainTabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -94,7 +95,7 @@ export default function ChatListScreen({ navigation }: Props) {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
       ListHeaderComponent={
         <View style={[styles.intro, { paddingTop: insets.top + 14 }]}>
-          <Text accessibilityRole="header" style={styles.title}>Chats</Text>
+          <ScreenHeading title="Chats" icon="chatbubble-ellipses-outline" />
           <View style={styles.filters}>
             {(['All', 'Unread'] as const).map(label => {
               const selected = unreadOnly === (label === 'Unread');
@@ -107,6 +108,7 @@ export default function ChatListScreen({ navigation }: Props) {
       }
       ListEmptyComponent={
         <View style={styles.empty}>
+          <View style={styles.emptyIcon}><Ionicons name="chatbubbles-outline" color={colors.primary} size={23} /></View>
           <Text style={styles.emptyTitle}>{unreadOnly ? 'No unread messages' : 'No conversations yet'}</Text>
           {!unreadOnly ? <Text style={styles.emptyText}>Accepted buddy requests turn into chats.</Text> : null}
         </View>
@@ -118,7 +120,7 @@ export default function ChatListScreen({ navigation }: Props) {
         const unread = firebaseUser ? hasUnreadMessage(item, firebaseUser.uid) : false;
         return (
           <Pressable
-            style={styles.card}
+            style={({ pressed }) => [styles.card, unread && styles.cardUnread, pressed && styles.pressed]}
             accessibilityRole="button"
             accessibilityLabel={`${unread ? 'Unread chat with' : 'Chat with'} ${otherName}`}
             onPress={() =>
@@ -152,24 +154,26 @@ const styles = StyleSheet.create({
   emptyIcon: { width: 56, height: 56, borderRadius: 18, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
   emptyTitle: { color: colors.text, fontSize: 16, fontWeight: '700', marginBottom: 6 },
   emptyText: { color: colors.textMuted, lineHeight: 20 },
-  empty: { borderTopWidth: 1, borderColor: colors.border, paddingTop: 18 },
-  list: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 32, flexGrow: 1, width: '100%', maxWidth: 680, alignSelf: 'center' },
+  empty: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, padding: 24, borderRadius: 16, alignItems: 'center' },
+  list: { paddingHorizontal: 20, paddingBottom: 32, flexGrow: 1, width: '100%', maxWidth: 880, alignSelf: 'center' },
   intro: { paddingBottom: 16 },
   filters: { flexDirection: 'row', gap: 8, marginTop: 12 },
-  filter: { borderRadius: 8, minHeight: 44, paddingHorizontal: 16, justifyContent: 'center', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
-  filterActive: { backgroundColor: colors.text, borderColor: colors.text },
+  filter: { borderRadius: 11, minHeight: 44, paddingHorizontal: 16, justifyContent: 'center', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
+  filterActive: { backgroundColor: colors.primarySoft, borderColor: '#BCC8FA' },
   filterText: { color: colors.text, fontWeight: '600', fontSize: 13 },
-  filterTextActive: { color: '#fff' },
-  kicker: { fontSize: 11, fontWeight: '800', color: colors.primary, letterSpacing: 2, marginBottom: 20 },
-  title: { fontSize: 28, letterSpacing: -0.6, fontWeight: '700', color: colors.text },
-  introText: { fontSize: 13, color: colors.textMuted, marginTop: 5 },
+  filterTextActive: { color: colors.primaryDark, fontWeight: '800' },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 16,
-    borderBottomWidth: 1,
+    padding: 13,
+    backgroundColor: colors.card,
+    borderRadius: 15,
+    marginBottom: 8,
+    borderWidth: 1,
     borderBottomColor: colors.border,
   },
+  cardUnread: { borderColor: '#BCC8FA', backgroundColor: '#F8F9FF' },
+  pressed: { opacity: 0.7 },
   cardBody: { marginLeft: 12, flex: 1 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between' },
   name: { flex: 1, marginRight: 8, fontSize: 16, fontWeight: '600', color: colors.text },

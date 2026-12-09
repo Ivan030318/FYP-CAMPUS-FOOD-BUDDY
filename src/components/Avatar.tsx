@@ -7,9 +7,18 @@ interface Props {
   uri?: string | null;
   size?: number;
 }
+const swatches = [
+  { background: colors.primarySoft, foreground: colors.primaryDark },
+  { background: colors.secondarySoft, foreground: colors.success },
+  { background: '#F3EAFE', foreground: '#6738A0' },
+  { background: '#E4F1FE', foreground: '#19568A' },
+  { background: '#F5F6CD', foreground: '#58610C' },
+];
 
 export function Avatar({ name, uri, size = 48 }: Props) {
   const initial = name.trim().charAt(0).toUpperCase() || '?';
+  const paletteIndex = Array.from(name).reduce((hash, char) => (hash + char.charCodeAt(0)) % swatches.length, 0);
+  const { background, foreground } = swatches[paletteIndex];
   const dimensionStyle = { width: size, height: size, borderRadius: size / 2 };
 
   if (uri) {
@@ -17,8 +26,8 @@ export function Avatar({ name, uri, size = 48 }: Props) {
   }
 
   return (
-    <View style={[styles.placeholder, dimensionStyle]} accessibilityLabel={`${name} avatar`}>
-      <Text style={[styles.initial, { fontSize: size * 0.4 }]}>{initial}</Text>
+    <View style={[styles.placeholder, dimensionStyle, { backgroundColor: background }]} accessibilityLabel={`${name} avatar`}>
+      <Text style={[styles.initial, { fontSize: size * 0.4, color: foreground }]}>{initial}</Text>
     </View>
   );
 }
@@ -28,12 +37,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.border,
   },
   placeholder: {
-    backgroundColor: colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
   initial: {
-    color: colors.primary,
-    fontWeight: '600',
+    fontWeight: '800',
   },
 });

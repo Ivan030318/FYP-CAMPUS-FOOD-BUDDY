@@ -36,11 +36,11 @@ function PreferenceSection({ title, items }: { title: string; items: string[] })
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', gap: 15, paddingVertical: 12 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 15, padding: 15, borderRadius: 16, backgroundColor: colors.primarySoft },
   identity: { flex: 1 },
   name: { fontSize: 27, fontWeight: '800', letterSpacing: -0.7, color: colors.text },
   meta: { fontSize: 14, lineHeight: 20, color: colors.textMuted, marginTop: 4 },
-  bio: { fontSize: 14, lineHeight: 21, color: colors.text, marginTop: 8 },
+  bio: { fontSize: 15, lineHeight: 22, color: colors.text, marginTop: 13 },
   section: { paddingHorizontal: 4, paddingVertical: 15, borderBottomWidth: 1, borderBottomColor: colors.border, marginBottom: 4 },
   heading: { fontSize: 14, fontWeight: '700', color: colors.text, marginBottom: 10 },
   tagRow: { flexDirection: 'row', flexWrap: 'wrap' },

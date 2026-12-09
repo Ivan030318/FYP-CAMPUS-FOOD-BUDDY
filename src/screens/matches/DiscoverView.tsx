@@ -3,15 +3,16 @@ import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Tex
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar } from '../../components/Avatar';
+import { CampusBrand, TableGraphic } from '../../components/CampusBrand';
 import { NearbyRestaurants } from '../../components/NearbyRestaurants';
 import { colors } from '../../theme/colors';
 import type { MatchCandidate } from '../../services/matchService';
 import { formatMealTime, type PublicUserProfile } from '../../types';
 
 const filters = [
-  { id: 'meals', label: 'Meal time', icon: 'time-outline', includes: (m: MatchCandidate) => m.sharedMealTimes.length > 0 },
-  { id: 'food', label: 'Food', icon: 'restaurant-outline', includes: (m: MatchCandidate) => m.sharedFoodPreferences.length > 0 },
-  { id: 'spot', label: 'Same spot', icon: 'location-outline', includes: (m: MatchCandidate) => m.sameDiningLocation },
+  { id: 'meals', label: 'Meal time', hint: 'Same meal time', includes: (m: MatchCandidate) => m.sharedMealTimes.length > 0 },
+  { id: 'food', label: 'Food', hint: 'Same food preference', includes: (m: MatchCandidate) => m.sharedFoodPreferences.length > 0 },
+  { id: 'spot', label: 'Same spot', hint: 'Same dining spot', includes: (m: MatchCandidate) => m.sameDiningLocation },
 ] as const;
 type FilterId = typeof filters[number]['id'];
 type Props = {
@@ -31,143 +32,154 @@ type Props = {
 export function DiscoverView({ profile, incomplete, matches, loading, refreshing, error, onRefresh, onRetry, onEdit, onChooseRestaurant, onSelect }: Props) {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const wide = width >= 860;
+  const desktop = width >= 1000;
+  const columns = width >= 810 ? 2 : 1;
   const [active, setActive] = useState<FilterId[]>([]);
   const location = profile?.dining_location.trim();
-  const availableFilters = filters.filter(filter => filter.id !== 'spot' || location);
-  const activeFilters = active.filter(id => availableFilters.some(filter => filter.id === id));
-  const results = matches.filter(match => availableFilters.every(filter => !activeFilters.includes(filter.id) || filter.includes(match)));
+  const available = filters.filter(filter => filter.id !== 'spot' || location);
+  const activeFilters = active.filter(id => available.some(filter => filter.id === id));
   const canBrowse = !incomplete && !error;
-  const items = canBrowse ? results : [];
-  const preferenceSummary = [profile?.available_meal_times.map(formatMealTime).join(', '), profile?.food_preferences.join(', ')].filter(Boolean).join(' · ');
+  const items = canBrowse ? matches.filter(match => available.every(filter => !activeFilters.includes(filter.id) || filter.includes(match))) : [];
+  const meals = profile?.available_meal_times.map(formatMealTime).join(', ');
 
-  const dining = <Pressable accessibilityRole="button" accessibilityLabel="Edit dining preferences" onPress={onEdit} style={({ pressed }) => [styles.dining, wide && styles.diningWide, pressed && styles.pressed]}>
-    <View style={styles.diningPin}><Ionicons name={location ? 'location-outline' : 'restaurant-outline'} size={21} color={colors.primary} /></View>
-    <View style={styles.diningText}>
-      <Text style={styles.smallLabel}>{location ? 'Usual dining spot' : 'Your preferences'}</Text>
-      <Text style={styles.diningName} numberOfLines={wide ? 2 : 1}>{location || preferenceSummary || 'Set your meal preferences'}</Text>
-      {wide && location && preferenceSummary ? <Text style={styles.diningMeta}>{preferenceSummary}</Text> : null}
-    </View>
-    <Ionicons name="chevron-forward" size={17} color={colors.textMuted} />
-  </Pressable>;
-
-  return (
-    <View style={styles.screen}>
-      <View style={[styles.topBar, { paddingTop: insets.top + 4 }]}>
-        <View style={styles.topInner}>
-          <View style={styles.wordmarkIcon}><Ionicons name="restaurant" size={16} color="#fff" /></View>
-          <Text style={styles.wordmark}>Campus Food Buddy</Text>
-          {profile ? <Pressable onPress={onEdit} accessibilityRole="button" accessibilityLabel="Edit your profile" style={styles.account}><Avatar name={profile.display_name} uri={profile.profile_photo_url} size={34} /></Pressable> : null}
+  return <FlatList
+    key={columns}
+    numColumns={columns}
+    style={styles.screen}
+    showsVerticalScrollIndicator={false}
+    contentContainerStyle={[styles.content, { paddingTop: insets.top + (desktop ? 28 : 10) }]}
+    columnWrapperStyle={columns > 1 ? styles.gridRow : undefined}
+    data={items}
+    keyExtractor={item => item.profile.user_id}
+    refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
+    ListHeaderComponent={<View>
+      {!desktop ? <View style={styles.mobileHeader}>
+        <CampusBrand />
+        {profile ? <Pressable onPress={onEdit} accessibilityRole="button" accessibilityLabel="Edit your profile" style={styles.account}>
+          <Avatar name={profile.display_name} uri={profile.profile_photo_url} size={34} />
+        </Pressable> : null}
+      </View> : null}
+      <View style={[styles.hero, desktop && styles.heroWide]}>
+        <View style={[styles.heroArt, desktop && styles.heroArtWide, width < 365 && styles.heroArtSmall]}><TableGraphic compact={!desktop} /></View>
+        <View style={styles.heroText}>
+          <Text accessibilityRole="header" style={[styles.heroTitle, desktop && styles.heroTitleWide]}>Find your food buddy</Text>
+          <Text style={styles.heroSubtitle}>Meet someone to eat with on campus.</Text>
+          {profile ? <NearbyRestaurants autoLocate onSelect={onChooseRestaurant} renderTrigger={open => (
+            <Pressable onPress={open} accessibilityRole="button" style={({ pressed }) => [styles.mapButton, pressed && styles.pressed]}>
+              <Ionicons name="map-outline" size={18} color={colors.navy} />
+              <Text style={styles.mapLabel}>Nearby restaurants</Text>
+              <Ionicons name="arrow-forward" size={15} color={colors.navy} />
+            </Pressable>
+          )} /> : null}
         </View>
       </View>
-      <View style={[styles.layout, wide && styles.layoutWide]}>
-        {wide ? <View style={styles.rail}>{dining}</View> : null}
-        <FlatList
-          style={styles.feed}
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.feedContent}
-          data={items}
-          keyExtractor={item => item.profile.user_id}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
-          ListHeaderComponent={<View>
-            <View style={styles.headingRow}>
-              <Text accessibilityRole="header" style={styles.heading}>Discover</Text>
-              {profile ? <NearbyRestaurants autoLocate onSelect={onChooseRestaurant} renderTrigger={open => (
-                <Pressable onPress={open} accessibilityRole="button" accessibilityLabel="Nearby restaurants"
-                  style={({ pressed }) => [styles.nearbyButton, pressed && styles.pressed]}>
-                  <Ionicons name="map-outline" size={17} color={colors.primary} />
-                  <Text style={styles.nearbyLabel}>Nearby restaurants</Text>
-                </Pressable>
-              )} /> : null}
-            </View>
-            {!wide ? dining : null}
-            {canBrowse ? <View style={styles.filterGroup} accessibilityLabel="Match filters">
-              <Filter label="All" selected={activeFilters.length === 0} onPress={() => setActive([])} />
-              {availableFilters.map(filter => <Filter key={filter.id} label={filter.label} description={filter.id === 'meals' ? 'Same meal time' : filter.id === 'food' ? 'Same food preference' : undefined} icon={filter.icon} selected={activeFilters.includes(filter.id)} onPress={() => setActive(current => current.includes(filter.id) ? current.filter(id => id !== filter.id) : [...current, filter.id])} />)}
-            </View> : null}
-            {canBrowse && !loading ? <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>People</Text><Text style={styles.smallLabel}>{items.length} {items.length === 1 ? 'match' : 'matches'}</Text></View> : null}
-          </View>}
-          ListEmptyComponent={loading ? <ActivityIndicator accessibilityLabel="Loading matches" color={colors.primary} style={styles.loader} /> : <View style={styles.empty}>
-            <Text style={styles.sectionTitle}>{incomplete ? 'Finish your dining profile' : error ? 'Could not load matches' : 'No matches yet'}</Text>
-            <Text style={styles.emptyText}>{incomplete ? 'Add your meal times and food preferences.' : error ? 'Check your connection and try again.' : activeFilters.length ? 'Clear filters to see all matches.' : 'Try changing your meal times or food preferences.'}</Text>
-            <Pressable accessibilityRole="button" onPress={incomplete ? onEdit : error ? onRetry : activeFilters.length ? () => setActive([]) : onEdit} style={styles.emptyAction}>
-              <Text style={styles.link}>{incomplete ? 'Complete profile' : error ? 'Try again' : activeFilters.length ? 'Clear filters' : 'Edit preferences'}</Text>
-              <Ionicons name="arrow-forward" size={16} color={colors.primary} />
-            </Pressable>
-          </View>}
-          renderItem={({ item }) => <CandidateRow item={item} onPress={() => onSelect(item)} />}
-        />
-      </View>
-    </View>
-  );
+      {profile ? <Pressable accessibilityRole="button" accessibilityLabel="Edit dining preferences" onPress={onEdit}
+        style={({ pressed }) => [styles.preferences, pressed && styles.pressed]}>
+        <View style={styles.preferencesIcon}><Ionicons name="options-outline" size={20} color={colors.primary} /></View>
+        <View style={styles.preferenceText}>
+          <Text style={styles.preferenceTitle}>Dining preferences</Text>
+          <Text numberOfLines={1} style={styles.muted}>{[location, meals].filter(Boolean).join(' · ') || 'Choose your meal times and food'}</Text>
+        </View>
+        <Text style={styles.edit}>Edit</Text>
+        <Ionicons name="chevron-forward" size={16} color={colors.primary} />
+      </Pressable> : null}
+      {canBrowse ? <>
+        <View style={styles.sectionHead}>
+          <Text accessibilityRole="header" style={styles.sectionTitle}>Food buddies</Text>
+          {!loading ? <Text style={styles.count}>{items.length} {items.length === 1 ? 'match' : 'matches'}</Text> : null}
+        </View>
+        <View style={styles.filterGroup} accessibilityLabel="Match filters">
+          <Filter label="All" selected={activeFilters.length === 0} onPress={() => setActive([])} />
+          {available.map(filter => <Filter key={filter.id} label={filter.label} hint={filter.hint}
+            selected={activeFilters.includes(filter.id)} onPress={() => setActive(current => current.includes(filter.id)
+              ? current.filter(id => id !== filter.id) : [...current, filter.id])} />)}
+        </View>
+      </> : null}
+    </View>}
+    ListEmptyComponent={loading ? <ActivityIndicator accessibilityLabel="Loading matches" color={colors.primary} style={styles.loader} /> : <View style={styles.empty}>
+      <View style={styles.preferencesIcon}><Ionicons name={error ? 'wifi-outline' : 'people-outline'} size={22} color={colors.primary} /></View>
+      <Text style={styles.emptyTitle}>{incomplete ? 'Finish your dining profile' : error ? 'Could not load matches' : activeFilters.length ? 'No matches for these filters' : 'No matches yet'}</Text>
+      <Pressable accessibilityRole="button" onPress={incomplete ? onEdit : error ? onRetry : activeFilters.length ? () => setActive([]) : onEdit} style={styles.emptyAction}>
+        <Text style={styles.edit}>{incomplete ? 'Complete profile' : error ? 'Try again' : activeFilters.length ? 'Clear filters' : 'Edit preferences'}</Text>
+        <Ionicons name="arrow-forward" size={15} color={colors.primary} />
+      </Pressable>
+    </View>}
+    renderItem={({ item }) => <CandidateCard item={item} onPress={() => onSelect(item)} />}
+  />;
 }
 
-function Filter({ label, description, icon, selected, onPress }: { label: string; description?: string; icon?: typeof filters[number]['icon']; selected: boolean; onPress: () => void }) {
-  return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={description ?? label} accessibilityState={{ selected }} style={[styles.filter, selected && styles.filterActive]}>
-    {icon ? <Ionicons name={icon} size={14} color={selected ? '#fff' : colors.textMuted} /> : null}
+function Filter({ label, hint, selected, onPress }: { label: string; hint?: string; selected: boolean; onPress: () => void }) {
+  return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={hint ?? label} accessibilityState={{ selected }}
+    style={[styles.filter, selected && styles.filterActive]}>
+    {selected ? <Ionicons name="checkmark" size={14} color={colors.primaryDark} /> : null}
     <Text style={[styles.filterLabel, selected && styles.filterLabelActive]}>{label}</Text>
   </Pressable>;
 }
 
-function CandidateRow({ item, onPress }: { item: MatchCandidate; onPress: () => void }) {
+function CandidateCard({ item, onPress }: { item: MatchCandidate; onPress: () => void }) {
   const { profile, sharedMealTimes, sharedFoodPreferences, sameDiningLocation } = item;
-  const shared = [...sharedMealTimes.map(formatMealTime), ...sharedFoodPreferences].slice(0, 3);
-  return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`View ${profile.display_name}'s profile`} style={({ pressed }) => [styles.person, pressed && styles.pressed]}>
-    <Avatar name={profile.display_name} uri={profile.profile_photo_url} size={58} />
-    <View style={styles.personMain}>
-      <Text style={styles.personName} numberOfLines={2}>{profile.display_name}{profile.age ? `, ${profile.age}` : ''}</Text>
-      {profile.course ? <Text style={styles.diningMeta} numberOfLines={1}>{profile.course}</Text> : null}
-      {profile.dining_location ? <View style={styles.personLocation}><Ionicons name="location-outline" size={14} color={colors.textMuted} /><Text style={styles.personLocationText} numberOfLines={1}>{profile.dining_location}</Text></View> : null}
-      {shared.length || sameDiningLocation ? <View style={styles.shared}>
-        {shared.map(value => <Text key={value} style={styles.sharedTag}>{value}</Text>)}
-        {sameDiningLocation ? <Text style={styles.sharedTag}>Same spot</Text> : null}
-      </View> : null}
+  const shared = [...new Set([...sharedMealTimes.map(formatMealTime), ...sharedFoodPreferences, ...(sameDiningLocation ? ['Same spot'] : [])])].slice(0, 4);
+  return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`View ${profile.display_name}'s profile`}
+    style={({ pressed }) => [styles.person, pressed && styles.pressed]}>
+    <View style={styles.personHeader}>
+      <Avatar name={profile.display_name} uri={profile.profile_photo_url} size={52} />
+      <View style={styles.personMain}>
+        <Text numberOfLines={2} style={styles.personName}>{profile.display_name}{profile.age ? `, ${profile.age}` : ''}</Text>
+        {profile.course ? <Text numberOfLines={1} style={styles.muted}>{profile.course}</Text> : null}
+      </View>
+      <View style={styles.personArrow}><Ionicons name="arrow-up-outline" size={17} color={colors.primary} style={styles.arrowIcon} /></View>
     </View>
-    <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+    {profile.dining_location ? <View style={styles.personLocation}>
+      <Ionicons name="location-outline" size={15} color={colors.textMuted} /><Text numberOfLines={1} style={[styles.muted, styles.locationText]}>{profile.dining_location}</Text>
+    </View> : null}
+    {shared.length ? <View style={styles.tags}>{shared.map(value => <Text key={value} style={styles.tag}>{value}</Text>)}</View> : null}
   </Pressable>;
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  topBar: { borderBottomWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
-  topInner: { width: '100%', maxWidth: 1040, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', minHeight: 58, paddingHorizontal: 20, gap: 10 },
-  wordmarkIcon: { width: 31, height: 31, borderRadius: 9, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
-  wordmark: { color: colors.text, fontWeight: '700', fontSize: 15, flex: 1 },
+  content: { width: '100%', maxWidth: 1216, alignSelf: 'center', paddingHorizontal: 18, paddingBottom: 30 },
+  mobileHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6, minHeight: 49, marginBottom: 8 },
   account: { minWidth: 44, minHeight: 44, alignItems: 'flex-end', justifyContent: 'center' },
-  layout: { flex: 1, width: '100%', maxWidth: 1040, alignSelf: 'center' },
-  layoutWide: { flexDirection: 'row' },
-  rail: { width: 282, paddingLeft: 20, paddingRight: 16, paddingTop: 29 },
-  feed: { flex: 1, minWidth: 0 },
-  feedContent: { paddingHorizontal: 20, paddingTop: 24, paddingBottom: 30 },
-  headingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 16 },
-  heading: { color: colors.text, fontSize: 34, lineHeight: 41, letterSpacing: -1.2, fontWeight: '800' },
-  nearbyButton: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, maxWidth: '100%', paddingHorizontal: 10, borderRadius: 10, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
-  nearbyLabel: { flexShrink: 1, color: colors.primaryDark, fontSize: 13, fontWeight: '700' },
-  dining: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 12 },
-  diningWide: { alignItems: 'flex-start', padding: 14 },
-  diningPin: { width: 38, height: 38, borderRadius: 9, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
-  diningText: { flex: 1, minWidth: 0 },
-  smallLabel: { fontSize: 12, color: colors.textMuted },
-  diningName: { color: colors.text, fontSize: 15, fontWeight: '700', marginTop: 2 },
-  diningMeta: { fontSize: 13, lineHeight: 19, color: colors.textMuted, marginTop: 3 },
-  filterGroup: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 16, marginBottom: 19 },
-  filter: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44, paddingHorizontal: 10, borderRadius: 8, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
-  filterActive: { backgroundColor: colors.text, borderColor: colors.text },
-  filterLabel: { fontSize: 12, fontWeight: '600', color: colors.text },
-  filterLabelActive: { color: '#fff' },
-  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 10, borderBottomWidth: 1, borderColor: colors.border },
-  sectionTitle: { fontSize: 17, fontWeight: '700', color: colors.text },
-  empty: { marginTop: 12, paddingVertical: 16 },
-  emptyText: { fontSize: 14, color: colors.textMuted, marginTop: 5, lineHeight: 21 },
-  emptyAction: { minHeight: 44, alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6 },
-  link: { fontSize: 14, fontWeight: '700', color: colors.primary },
-  loader: { marginTop: 28 },
-  person: { flexDirection: 'row', alignItems: 'flex-start', gap: 13, paddingVertical: 17, borderBottomWidth: 1, borderColor: colors.border },
+  hero: { minHeight: 208, justifyContent: 'center', backgroundColor: colors.hero, borderRadius: 22, overflow: 'hidden', paddingHorizontal: 20, paddingVertical: 22 },
+  heroWide: { minHeight: 246, paddingHorizontal: 37, paddingVertical: 32 },
+  heroArt: { position: 'absolute', bottom: -28, right: -25 },
+  heroArtWide: { bottom: 12, right: 36 },
+  heroArtSmall: { bottom: -46, right: -42, opacity: 0.75 },
+  heroText: { alignItems: 'flex-start', width: '100%' },
+  heroTitle: { maxWidth: '83%', color: colors.card, fontSize: 34, lineHeight: 37, fontWeight: '800', letterSpacing: -1.5 },
+  heroTitleWide: { maxWidth: '70%', fontSize: 49, lineHeight: 54, letterSpacing: -2.2 },
+  heroSubtitle: { maxWidth: '78%', marginTop: 8, color: colors.heroInk, fontSize: 14, lineHeight: 20 },
+  mapButton: { marginTop: 16, flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 8, paddingHorizontal: 12, borderRadius: 10, backgroundColor: colors.highlight },
+  mapLabel: { color: colors.navy, fontWeight: '800', fontSize: 13, flexShrink: 1 },
+  preferences: { flexDirection: 'row', alignItems: 'center', gap: 9, padding: 12, marginTop: 13, borderRadius: 15, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
+  preferencesIcon: { width: 39, height: 39, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primarySoft, borderRadius: 11 },
+  preferenceText: { flex: 1, minWidth: 0 },
+  preferenceTitle: { color: colors.text, fontWeight: '800', fontSize: 14 },
+  muted: { color: colors.textMuted, fontSize: 13, lineHeight: 18 },
+  edit: { fontSize: 13, fontWeight: '800', color: colors.primaryDark },
+  sectionHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 6, marginTop: 24 },
+  sectionTitle: { color: colors.text, fontSize: 24, letterSpacing: -0.7, fontWeight: '800' },
+  count: { color: colors.textMuted, fontSize: 13, fontWeight: '600' },
+  filterGroup: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 12 },
+  filter: { minHeight: 40, borderRadius: 10, paddingHorizontal: 11, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1 },
+  filterActive: { backgroundColor: colors.primarySoft, borderColor: '#BCC8FA' },
+  filterLabel: { fontSize: 12, fontWeight: '600', color: colors.textMuted },
+  filterLabelActive: { color: colors.primaryDark, fontWeight: '800' },
+  gridRow: { gap: 12 },
+  person: { flex: 1, minWidth: 0, gap: 10, padding: 14, marginBottom: 12, borderWidth: 1, borderColor: colors.border, borderRadius: 16, backgroundColor: colors.card },
+  personHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   personMain: { flex: 1, minWidth: 0 },
-  personName: { color: colors.text, fontSize: 18, fontWeight: '700' },
-  personLocation: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6 },
-  personLocationText: { flex: 1, color: colors.textMuted, fontSize: 13 },
-  shared: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginTop: 9 },
-  sharedTag: { color: colors.success, backgroundColor: colors.secondarySoft, fontSize: 12, fontWeight: '600', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 5 },
-  pressed: { opacity: 0.7 },
+  personName: { color: colors.text, fontSize: 18, letterSpacing: -0.4, fontWeight: '800' },
+  personArrow: { width: 32, height: 32, borderRadius: 9, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
+  arrowIcon: { transform: [{ rotate: '45deg' }] },
+  personLocation: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  locationText: { flex: 1 },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 5 },
+  tag: { color: colors.success, backgroundColor: colors.secondarySoft, fontSize: 11, fontWeight: '700', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6 },
+  empty: { alignItems: 'center', gap: 8, marginTop: 6, padding: 23, borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
+  emptyTitle: { color: colors.text, fontSize: 16, fontWeight: '800', textAlign: 'center' },
+  emptyAction: { flexDirection: 'row', minHeight: 38, alignItems: 'center', gap: 6 },
+  loader: { marginTop: 26 },
+  pressed: { opacity: 0.73 },
 });

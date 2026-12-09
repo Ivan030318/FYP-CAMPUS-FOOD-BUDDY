@@ -7,7 +7,7 @@ interface Props {
   onPress: () => void;
   loading?: boolean;
   disabled?: boolean;
-  variant?: 'primary' | 'outline' | 'danger';
+  variant?: 'primary' | 'outline' | 'danger' | 'quiet';
   style?: ViewStyle;
   accessibilityLabel?: string;
   accessibilityHint?: string;
@@ -16,6 +16,7 @@ interface Props {
 export function Button({ title, onPress, loading, disabled, variant = 'primary', style, accessibilityLabel, accessibilityHint }: Props) {
   const isOutline = variant === 'outline';
   const isDanger = variant === 'danger';
+  const isQuiet = variant === 'quiet';
   return (
     <Pressable
       onPress={onPress}
@@ -28,16 +29,17 @@ export function Button({ title, onPress, loading, disabled, variant = 'primary',
         styles.base,
         isOutline && styles.outline,
         isDanger && styles.danger,
-        !isOutline && !isDanger && styles.primary,
+        isQuiet && styles.quiet,
+        variant === 'primary' && styles.primary,
         (disabled || loading) && styles.disabled,
         pressed && styles.pressed,
         style,
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={isOutline ? colors.primary : '#fff'} />
+        <ActivityIndicator color={isOutline || isQuiet ? colors.primary : colors.card} />
       ) : (
-        <Text style={[styles.text, isOutline && styles.outlineText]}>{title}</Text>
+        <Text style={[styles.text, (isOutline || isQuiet) && styles.outlineText]}>{title}</Text>
       )}
     </Pressable>
   );
@@ -45,17 +47,15 @@ export function Button({ title, onPress, loading, disabled, variant = 'primary',
 
 const styles = StyleSheet.create({
   base: {
-    borderRadius: 16,
+    borderRadius: 12,
     paddingVertical: 13,
+    paddingHorizontal: 14,
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: 50,
   },
   primary: {
     backgroundColor: colors.primary,
-    shadowColor: colors.primaryDark,
-    shadowOpacity: 0,
-    elevation: 0,
   },
   danger: {
     backgroundColor: colors.danger,
@@ -65,6 +65,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
+  quiet: { backgroundColor: 'transparent' },
   disabled: {
     opacity: 0.5,
   },
@@ -72,9 +73,10 @@ const styles = StyleSheet.create({
     opacity: 0.85,
   },
   text: {
-    color: '#fff',
+    color: colors.card,
     fontWeight: '700',
     fontSize: 15,
+    textAlign: 'center',
   },
   outlineText: {
     color: colors.primary,

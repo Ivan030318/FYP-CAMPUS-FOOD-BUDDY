@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
 import { Avatar } from '../../components/Avatar';
+import { ScreenHeading } from '../../components/ScreenHeading';
 import { Button } from '../../components/Button';
 import { colors } from '../../theme/colors';
 import { getUsersByIds, unblockUser } from '../../services/userService';
@@ -57,8 +58,7 @@ export default function BlockedUsersScreen() {
       contentContainerStyle={styles.list}
       ListHeaderComponent={
         <View style={styles.intro}>
-          <Text style={styles.title}>Blocked users</Text>
-          <Text style={styles.subtitle}>Blocked users cannot appear in your food buddy matches.</Text>
+          <ScreenHeading title="Blocked users" icon="shield-outline" />
           {error ? <Text style={styles.error}>{error}</Text> : null}
           {error ? <Button title="Try Again" variant="outline" onPress={load} style={styles.retryButton} /> : null}
         </View>
@@ -90,14 +90,12 @@ export default function BlockedUsersScreen() {
 }
 
 const styles = StyleSheet.create({
-  list: { padding: 20, paddingBottom: 112, flexGrow: 1 },
+  list: { padding: 20, paddingBottom: 28, flexGrow: 1, width: '100%', maxWidth: 880, alignSelf: 'center' },
   intro: { paddingBottom: 20 },
-  title: { fontSize: 30, fontWeight: '700', color: colors.text },
-  subtitle: { fontSize: 13, lineHeight: 19, color: colors.textMuted, marginTop: 6 },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 },
   emptyTitle: { fontSize: 16, fontWeight: '700', color: colors.text },
   emptyText: { marginTop: 6, color: colors.textMuted, textAlign: 'center' },
-  error: { color: colors.danger, backgroundColor: '#FFF1F0', padding: 10, borderRadius: 10, marginTop: 14, fontSize: 13 },
+  error: { color: colors.danger, backgroundColor: colors.dangerSoft, padding: 10, borderRadius: 10, marginTop: 14, fontSize: 13 },
   retryButton: { marginTop: 8, minHeight: 42, paddingVertical: 8 },
   card: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 16, padding: 14, marginBottom: 12 },
   body: { flex: 1, marginLeft: 12 },

@@ -6,6 +6,7 @@ import { suspendAccount } from '../../services/suspensionService';
 import { getUsersByIds } from '../../services/userService';
 import { Button } from '../../components/Button';
 import { LoadError } from '../../components/LoadError';
+import { ScreenHeading } from '../../components/ScreenHeading';
 import { colors } from '../../theme/colors';
 import type { PublicUserProfile, Report } from '../../types';
 
@@ -111,15 +112,15 @@ export default function AdminReportsScreen() {
       contentContainerStyle={styles.list}
       ListHeaderComponent={
         <View style={styles.intro}>
-          <Text style={styles.kicker}>ADMIN AREA</Text>
-          <Text style={styles.title}>Reports</Text>
-          <Text style={styles.helper}>{pendingCount} pending {pendingCount === 1 ? 'report' : 'reports'} to review.</Text>
+          <ScreenHeading title="Reports" icon="flag-outline" />
           {error ? <Text style={styles.error}>{error}</Text> : null}
           <View style={styles.filters}>
             {(['pending', 'resolved', 'all'] as const).map((option) => (
               <Pressable
                 key={option}
                 onPress={() => setFilter(option)}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: filter === option }}
                 style={[styles.filter, filter === option && styles.filterActive]}
               >
                 <Text style={[styles.filterText, filter === option && styles.filterTextActive]}>
@@ -137,7 +138,7 @@ export default function AdminReportsScreen() {
         const pending = item.status === 'pending';
         return (
           <View style={styles.card}>
-            <View style={styles.row}><Text style={styles.status}>{pending ? 'PENDING' : 'RESOLVED'}</Text><Text style={styles.date}>{formatDate(item.submitted_at)}</Text></View>
+            <View style={styles.row}><Text style={[styles.status, !pending && styles.statusResolved]}>{pending ? 'Pending' : 'Resolved'}</Text><Text style={styles.date}>{formatDate(item.submitted_at)}</Text></View>
             <Text style={styles.label}>Reported student</Text><Text style={styles.name}>{reported}</Text>
             <Text style={styles.label}>Submitted by</Text><Text style={styles.value}>{reporter}</Text>
             <Text style={styles.label}>Reason</Text><Text style={styles.reason}>{item.reason}</Text>
@@ -155,21 +156,19 @@ export default function AdminReportsScreen() {
 
 const styles = StyleSheet.create({
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 },
-  list: { padding: 20, flexGrow: 1, backgroundColor: colors.background },
+  list: { padding: 20, flexGrow: 1, width: '100%', maxWidth: 880, alignSelf: 'center' },
   intro: { paddingBottom: 20 },
-  kicker: { fontSize: 11, letterSpacing: 0.5, fontWeight: '700', color: colors.textMuted, marginBottom: 5 },
-  title: { fontSize: 30, fontWeight: '700', color: colors.text },
-  helper: { fontSize: 13, color: colors.textMuted, marginTop: 5 },
   filters: { flexDirection: 'row', gap: 8, marginTop: 16 },
-  filter: { borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8, backgroundColor: colors.card },
-  filterActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  filter: { minHeight: 44, justifyContent: 'center', borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingHorizontal: 11, backgroundColor: colors.card },
+  filterActive: { backgroundColor: colors.primarySoft, borderColor: '#BCC8FA' },
   filterText: { color: colors.textMuted, fontSize: 12, fontWeight: '700' },
-  filterTextActive: { color: '#fff' },
+  filterTextActive: { color: colors.primaryDark },
   error: { color: colors.danger, marginTop: 10, fontSize: 13 },
   empty: { color: colors.textMuted, textAlign: 'center' },
   card: { backgroundColor: colors.card, borderRadius: 16, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: colors.border },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
-  status: { fontSize: 10, letterSpacing: 1, fontWeight: '800', color: colors.primary, backgroundColor: colors.primarySoft, paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8 },
+  status: { fontSize: 12, fontWeight: '800', color: colors.warning, backgroundColor: colors.warningSoft, paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8 },
+  statusResolved: { color: colors.success, backgroundColor: colors.secondarySoft },
   date: { fontSize: 11, color: colors.textMuted },
   label: { fontSize: 11, fontWeight: '800', color: colors.textMuted, textTransform: 'uppercase', marginTop: 10 },
   name: { fontSize: 16, fontWeight: '800', color: colors.text, marginTop: 2 },

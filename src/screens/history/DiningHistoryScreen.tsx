@@ -6,6 +6,7 @@ import { getUsersByIds } from '../../services/userService';
 import { Avatar } from '../../components/Avatar';
 import { colors } from '../../theme/colors';
 import { LoadError } from '../../components/LoadError';
+import { ScreenHeading } from '../../components/ScreenHeading';
 import type { FoodBuddyRequest, PublicUserProfile } from '../../types';
 
 function formatDate(ts: number): string {
@@ -76,9 +77,7 @@ export default function DiningHistoryScreen() {
       contentContainerStyle={styles.list}
       ListHeaderComponent={
         <View style={styles.intro}>
-          <Text style={styles.kicker}>CONNECTIONS MADE</Text>
-          <Text style={styles.title}>Buddy history</Text>
-          <Text style={styles.subtitle}>Your accepted food buddy connections, all in one place.</Text>
+          <ScreenHeading title="Buddy history" icon="calendar-outline" />
         </View>
       }
       ListEmptyComponent={
@@ -110,11 +109,8 @@ export default function DiningHistoryScreen() {
 const styles = StyleSheet.create({
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 },
   emptyText: { color: colors.textMuted, textAlign: 'center', lineHeight: 20 },
-  list: { padding: 20, paddingBottom: 112, flexGrow: 1 },
+  list: { padding: 20, paddingBottom: 28, flexGrow: 1, width: '100%', maxWidth: 880, alignSelf: 'center' },
   intro: { paddingBottom: 20 },
-  kicker: { fontSize: 11, letterSpacing: 0.5, fontWeight: '700', color: colors.textMuted, marginBottom: 5 },
-  title: { fontSize: 30, fontWeight: '700', color: colors.text },
-  subtitle: { fontSize: 13, lineHeight: 19, color: colors.textMuted, marginTop: 6 },
   card: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar } from '../../components/Avatar';
+import { ScreenHeading } from '../../components/ScreenHeading';
 import { useAuth } from '../../context/AuthContext';
 import { colors } from '../../theme/colors';
 import type { ProfileStackParamList } from '../../navigation/MainTabs';
@@ -62,15 +63,15 @@ export default function ProfileScreen({ navigation }: Props) {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={[styles.container, { paddingTop: insets.top + 18 }]}>
-      <View style={styles.topRow}>
-        <Text accessibilityRole="header" style={styles.pageTitle}>Profile</Text>
+      <ScreenHeading title="Profile" icon="person-outline" right={
         <Pressable accessibilityRole="button" onPress={() => navigation.navigate('EditProfile')} style={({ pressed }) => [styles.edit, pressed && styles.pressed]}>
-          <Ionicons name="pencil-outline" size={16} color={colors.primary} />
+          <Ionicons name="pencil-outline" size={16} color={colors.card} />
           <Text style={styles.editLabel}>Edit profile</Text>
         </Pressable>
-      </View>
+      } />
 
       <View style={styles.identity}>
+        <View pointerEvents="none" style={styles.ring} />
         <View style={styles.identityRow}>
           <Avatar name={profile.display_name} uri={profile.profile_photo_url} size={62} />
           <View style={styles.identityText}>
@@ -141,19 +142,18 @@ function VerifyAction({ title, pending, disabled, onPress }: { title: string; pe
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   container: { width: '100%', maxWidth: 960, paddingHorizontal: 18, paddingBottom: 28, alignSelf: 'center' },
-  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 18 },
-  pageTitle: { flex: 1, fontSize: 30, fontWeight: '800', letterSpacing: -0.7, color: colors.text },
-  edit: { minHeight: 44, borderRadius: 9, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, backgroundColor: colors.primarySoft },
-  editLabel: { fontSize: 13, fontWeight: '700', color: colors.primaryDark },
-  identity: { borderBottomWidth: 1, borderColor: colors.border, paddingBottom: 19, marginBottom: 17 },
+  edit: { minHeight: 44, borderRadius: 11, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, backgroundColor: colors.primary },
+  editLabel: { fontSize: 13, fontWeight: '800', color: colors.card },
+  identity: { backgroundColor: colors.navy, borderRadius: 20, overflow: 'hidden', padding: 18, marginTop: 13, marginBottom: 14 },
+  ring: { position: 'absolute', width: 200, height: 200, borderRadius: 100, top: -81, right: -59, borderWidth: 24, borderColor: '#33477D' },
   identityRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   identityText: { flex: 1, minWidth: 0 },
-  name: { fontSize: 23, fontWeight: '800', letterSpacing: -0.45, color: colors.text },
-  metadata: { fontSize: 13, lineHeight: 20, color: colors.textMuted, marginTop: 3 },
-  bio: { fontSize: 14, lineHeight: 21, color: colors.text, marginTop: 11 },
+  name: { fontSize: 25, fontWeight: '800', letterSpacing: -0.7, color: colors.card },
+  metadata: { fontSize: 13, lineHeight: 20, color: colors.heroInk, marginTop: 3 },
+  bio: { fontSize: 14, lineHeight: 21, color: colors.card, marginTop: 11 },
   sections: { gap: 14 },
   sectionsWide: { flexDirection: 'row', alignItems: 'flex-start' },
-  section: { minWidth: 0, backgroundColor: colors.card, borderRadius: 12, paddingHorizontal: 14, borderWidth: 1, borderColor: colors.border },
+  section: { minWidth: 0, backgroundColor: colors.card, borderRadius: 16, paddingHorizontal: 15, borderWidth: 1, borderColor: colors.border },
   sectionWide: { flex: 1 },
   sectionTitle: { fontSize: 16, fontWeight: '800', color: colors.text, paddingTop: 13, paddingBottom: 8 },
   detail: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 9, borderTopWidth: 1, borderColor: colors.border },

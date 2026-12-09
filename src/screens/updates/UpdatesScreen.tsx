@@ -10,6 +10,7 @@ import { Avatar } from '../../components/Avatar';
 import { colors } from '../../theme/colors';
 import { Ionicons } from '@expo/vector-icons';
 import { LoadError } from '../../components/LoadError';
+import { ScreenHeading } from '../../components/ScreenHeading';
 import type { Chat, FoodBuddyRequest, PublicUserProfile } from '../../types';
 
 type UpdateItem = {
@@ -136,23 +137,31 @@ export default function UpdatesScreen() {
       keyExtractor={(item) => item.id}
       contentContainerStyle={styles.list}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
-      ListHeaderComponent={<View style={[styles.intro, { paddingTop: insets.top + 12 }]}><Text style={styles.title}>Updates</Text></View>}
-      ListEmptyComponent={<View style={styles.centered}><View style={styles.emptyIcon}><Ionicons name="notifications-outline" size={27} color={colors.primary} /></View><Text style={styles.emptyTitle}>Nothing new yet</Text><Text style={styles.emptyText}>Request and chat activity will appear here, so you never miss a food buddy update.</Text></View>}
+      ListHeaderComponent={<View style={[styles.intro, { paddingTop: insets.top + 14 }]}><ScreenHeading title="Updates" icon="notifications-outline" /></View>}
+      ListEmptyComponent={<View style={styles.empty}><View style={styles.emptyIcon}><Ionicons name="notifications-outline" size={24} color={colors.primary} /></View><Text style={styles.emptyTitle}>Nothing new yet</Text><Text style={styles.emptyText}>Request and chat activity will appear here.</Text></View>}
       renderItem={({ item }) => {
         const other = usersById[item.otherUserId];
         const otherName = other?.display_name ?? 'Student';
         return (
           <Pressable
-            style={styles.card}
+            style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+            accessibilityRole="button"
             onPress={() => item.chatId
               ? navigation.navigate('ChatsTab', { screen: 'ChatRoom', params: { chatId: item.chatId, otherUserName: otherName, otherUserId: item.otherUserId } })
               : navigation.navigate('RequestsTab')}
           >
-            <Avatar name={otherName} uri={other?.profile_photo_url} />
+            <View>
+              <Avatar name={otherName} uri={other?.profile_photo_url} />
+              <View style={[styles.updateMark, item.kind === 'accepted' && styles.acceptedMark]}>
+                <Ionicons name={item.kind === 'chat' ? 'chatbubble' : item.kind === 'accepted' ? 'checkmark' : item.kind === 'rejected' ? 'close' : 'person-add'} size={11}
+                  color={item.kind === 'accepted' ? colors.success : colors.primaryDark} />
+              </View>
+            </View>
             <View style={styles.body}>
               <View style={styles.row}><Text style={styles.name}>{otherName}</Text><Text style={styles.time}>{formatTime(item.timestamp)}</Text></View>
               <Text style={styles.detail} numberOfLines={2}>{item.detail}</Text>
             </View>
+            <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
           </Pressable>
         );
       }}
@@ -162,15 +171,17 @@ export default function UpdatesScreen() {
 
 const styles = StyleSheet.create({
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 },
-  list: { padding: 20, paddingBottom: 112, flexGrow: 1, backgroundColor: colors.background, width: '100%', maxWidth: 680, alignSelf: 'center' },
-  intro: { paddingBottom: 20 },
-  kicker: { fontSize: 11, letterSpacing: 2, fontWeight: '800', color: colors.primary, marginBottom: 20 },
-  title: { fontSize: 28, letterSpacing: -0.6, fontWeight: '700', color: colors.text },
-  helper: { fontSize: 13, color: colors.textMuted, marginTop: 5 },
+  list: { paddingHorizontal: 20, paddingBottom: 28, flexGrow: 1, width: '100%', maxWidth: 880, alignSelf: 'center' },
+  intro: { paddingBottom: 16 },
+  empty: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, padding: 24, borderRadius: 16, alignItems: 'center' },
   emptyIcon: { width: 56, height: 56, borderRadius: 18, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
   emptyTitle: { color: colors.text, fontSize: 16, fontWeight: '700', marginBottom: 6 },
   emptyText: { color: colors.textMuted, textAlign: 'center', lineHeight: 20, maxWidth: 280 },
-  card: { flexDirection: 'row', paddingVertical: 16, borderBottomWidth: 1, borderColor: colors.border },
+  card: { flexDirection: 'row', alignItems: 'center', padding: 13, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, borderRadius: 15, marginBottom: 8 },
+  updateMark: { position: 'absolute', right: -3, bottom: -2, borderWidth: 2, borderColor: colors.card, width: 20, height: 20, borderRadius: 10,
+    alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primarySoft },
+  acceptedMark: { backgroundColor: colors.secondarySoft },
+  pressed: { opacity: 0.7 },
   body: { flex: 1, marginLeft: 12 },
   row: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
   name: { flex: 1, fontSize: 15, fontWeight: '800', color: colors.text },

@@ -4,6 +4,7 @@ import { subscribeToSuspensions, restoreAccount } from '../../services/suspensio
 import { getUsersByIds } from '../../services/userService';
 import { Button } from '../../components/Button';
 import { LoadError } from '../../components/LoadError';
+import { ScreenHeading } from '../../components/ScreenHeading';
 import { colors } from '../../theme/colors';
 import type { AccountSuspension, PublicUserProfile } from '../../types';
 
@@ -56,8 +57,8 @@ export default function AdminAccountsScreen() {
       data={suspensions}
       keyExtractor={(item) => item.user_id}
       contentContainerStyle={styles.list}
-      ListHeaderComponent={<View style={styles.header}><Text style={styles.title}>Account Safety</Text><Text style={styles.subtitle}>Restore students when a moderation review is complete.</Text></View>}
-      ListEmptyComponent={<View style={styles.emptyCard}><Text style={styles.emptyTitle}>No suspended accounts</Text><Text style={styles.emptyText}>The community currently has no accounts under review.</Text></View>}
+      ListHeaderComponent={<View style={styles.header}><ScreenHeading title="Account Safety" icon="shield-checkmark-outline" /></View>}
+      ListEmptyComponent={<View style={styles.emptyCard}><Text style={styles.emptyTitle}>No suspended accounts</Text></View>}
       renderItem={({ item }) => {
         const name = usersById[item.user_id]?.display_name ?? 'Student account';
         return <View style={styles.card}>
@@ -73,16 +74,13 @@ export default function AdminAccountsScreen() {
 
 const styles = StyleSheet.create({
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background },
-  list: { flexGrow: 1, padding: 20, backgroundColor: colors.background },
+  list: { flexGrow: 1, padding: 20, width: '100%', maxWidth: 880, alignSelf: 'center' },
   header: { paddingBottom: 20 },
-  title: { fontSize: 30, fontWeight: '700', color: colors.text },
-  subtitle: { fontSize: 13, lineHeight: 19, color: colors.textMuted, marginTop: 6, maxWidth: 320 },
   card: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 16, padding: 16, marginBottom: 12 },
   name: { color: colors.text, fontSize: 17, fontWeight: '700' },
   reason: { color: colors.text, fontSize: 13, lineHeight: 19, marginTop: 8 },
   date: { color: colors.textMuted, fontSize: 12, marginTop: 8 },
   button: { marginTop: 14, paddingVertical: 11 },
-  emptyCard: { marginTop: 28, padding: 24, alignItems: 'center', backgroundColor: colors.card, borderRadius: 16, borderWidth: 1, borderColor: colors.border },
+  emptyCard: { padding: 24, alignItems: 'center', backgroundColor: colors.card, borderRadius: 16, borderWidth: 1, borderColor: colors.border },
   emptyTitle: { color: colors.text, fontSize: 16, fontWeight: '700' },
-  emptyText: { color: colors.textMuted, fontSize: 13, textAlign: 'center', marginTop: 6, lineHeight: 19 },
 });

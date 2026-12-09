@@ -10,6 +10,7 @@ import { Button } from '../../components/Button';
 import { colors } from '../../theme/colors';
 import { Ionicons } from '@expo/vector-icons';
 import { LoadError } from '../../components/LoadError';
+import { ScreenHeading } from '../../components/ScreenHeading';
 import type { RequestsStackParamList } from '../../navigation/MainTabs';
 import type { FoodBuddyRequest, PublicUserProfile } from '../../types';
 
@@ -113,7 +114,7 @@ export default function RequestsScreen({ navigation }: Props) {
 
   if (loading) {
     return (
-      <View style={styles.centered}>
+      <View style={styles.loading}>
         <ActivityIndicator color={colors.primary} />
       </View>
     );
@@ -125,7 +126,7 @@ export default function RequestsScreen({ navigation }: Props) {
   return (
     <View style={styles.flex}>
       <View style={[styles.hero, { paddingTop: insets.top + 12 }]}>
-        <Text style={styles.title}>Requests</Text>
+        <ScreenHeading title="Requests" icon="people-outline" />
       </View>
       <View style={styles.tabRow}>
         <Pressable
@@ -134,7 +135,8 @@ export default function RequestsScreen({ navigation }: Props) {
           accessibilityState={{ selected: tab === 'incoming' }}
           style={[styles.tab, tab === 'incoming' && styles.tabActive]}
         >
-          <Text style={[styles.tabLabel, tab === 'incoming' && styles.tabLabelActive]}>Incoming ({incoming.length})</Text>
+          <Text style={[styles.tabLabel, tab === 'incoming' && styles.tabLabelActive]}>Incoming</Text>
+          <Text style={[styles.tabCount, tab === 'incoming' && styles.tabCountActive]}>{incoming.length}</Text>
         </Pressable>
         <Pressable
           onPress={() => setTab('outgoing')}
@@ -142,7 +144,8 @@ export default function RequestsScreen({ navigation }: Props) {
           accessibilityState={{ selected: tab === 'outgoing' }}
           style={[styles.tab, tab === 'outgoing' && styles.tabActive]}
         >
-          <Text style={[styles.tabLabel, tab === 'outgoing' && styles.tabLabelActive]}>Sent ({outgoing.length})</Text>
+          <Text style={[styles.tabLabel, tab === 'outgoing' && styles.tabLabelActive]}>Sent</Text>
+          <Text style={[styles.tabCount, tab === 'outgoing' && styles.tabCountActive]}>{outgoing.length}</Text>
         </Pressable>
       </View>
       {actionError ? <Text style={styles.errorText}>{actionError}</Text> : null}
@@ -156,7 +159,7 @@ export default function RequestsScreen({ navigation }: Props) {
           <View style={styles.centered}>
             <View style={styles.emptyIcon}><Ionicons name={tab === 'incoming' ? 'people-outline' : 'paper-plane-outline'} size={27} color={colors.primary} /></View>
             <Text style={styles.emptyTitle}>{tab === 'incoming' ? 'No incoming requests' : 'No sent requests'}</Text>
-            <Text style={styles.emptyText}>{tab === 'incoming' ? 'When another student wants to dine with you, their request will appear here.' : 'Explore Matches and send a request to start a new food connection.'}</Text>
+            <Text style={styles.emptyText}>{tab === 'incoming' ? 'New buddy requests will appear here.' : 'Find someone in Discover to send a request.'}</Text>
           </View>
         }
         renderItem={({ item }) => {
@@ -218,23 +221,22 @@ export default function RequestsScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: colors.background, width: '100%', maxWidth: 680, alignSelf: 'center' },
-  centered: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 },
+  flex: { flex: 1, backgroundColor: colors.background, width: '100%', maxWidth: 880, alignSelf: 'center' },
+  loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  centered: { alignItems: 'center', justifyContent: 'center', padding: 28, backgroundColor: colors.card, borderRadius: 16, borderWidth: 1, borderColor: colors.border },
   emptyIcon: { width: 56, height: 56, borderRadius: 18, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
   emptyTitle: { color: colors.text, fontSize: 16, fontWeight: '700', marginBottom: 6 },
   emptyText: { color: colors.textMuted, textAlign: 'center', lineHeight: 20, maxWidth: 280 },
-  hero: { backgroundColor: colors.background, paddingHorizontal: 20, paddingBottom: 14 },
-  title: { fontSize: 28, letterSpacing: -0.6, fontWeight: '700', color: colors.text },
+  hero: { paddingHorizontal: 20, paddingBottom: 12 },
   tabRow: {
     flexDirection: 'row',
     marginHorizontal: 20,
-    marginBottom: 4,
-    padding: 3,
-    borderRadius: 10,
-    backgroundColor: colors.surface,
+    marginBottom: 13,
+    gap: 7,
   },
-  tab: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
-  tabActive: { backgroundColor: colors.text },
+  tab: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 13, borderRadius: 11, backgroundColor: colors.card,
+    borderWidth: 1, borderColor: colors.border },
+  tabActive: { backgroundColor: colors.primarySoft, borderColor: '#BCC8FA' },
   tabLabel: {
     textAlign: 'center',
     paddingVertical: 9,
@@ -243,15 +245,20 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   tabLabelActive: {
-    color: '#fff',
-    fontWeight: '600',
+    color: colors.primaryDark,
+    fontWeight: '800',
   },
-  errorText: { color: colors.danger, backgroundColor: '#FFF1F0', marginHorizontal: 20, marginTop: 14, borderRadius: 10, padding: 10, fontSize: 13 },
+  tabCount: { paddingHorizontal: 6, borderRadius: 6, backgroundColor: colors.surface, color: colors.textMuted, fontSize: 11, fontWeight: '800' },
+  tabCountActive: { color: colors.card, backgroundColor: colors.primaryDark },
+  errorText: { color: colors.danger, backgroundColor: colors.dangerSoft, marginHorizontal: 20, marginTop: 14, borderRadius: 10, padding: 10, fontSize: 13 },
   list: { paddingHorizontal: 20, paddingBottom: 32, flexGrow: 1 },
   card: {
-    paddingVertical: 16,
-    borderBottomWidth: 1,
+    padding: 14,
+    borderWidth: 1,
     borderColor: colors.border,
+    backgroundColor: colors.card,
+    borderRadius: 16,
+    marginBottom: 10,
   },
   profileRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48 },
   profilePressed: { opacity: 0.65 },
@@ -260,8 +267,8 @@ const styles = StyleSheet.create({
   cardBody: { marginLeft: 60 },
   name: { fontSize: 16, fontWeight: '800', color: colors.text },
   status: { fontSize: 13, lineHeight: 18, color: colors.textMuted, marginTop: 4 },
-  actions: { flexDirection: 'row', marginTop: 10 },
-  actionButton: { flex: 1, marginRight: 8, paddingVertical: 10 },
+  actions: { flexDirection: 'row', marginTop: 11, gap: 7 },
+  actionButton: { flex: 1, paddingVertical: 9, minHeight: 44, paddingHorizontal: 8 },
   cancelButton: { marginTop: 12, paddingVertical: 10 },
 });
 

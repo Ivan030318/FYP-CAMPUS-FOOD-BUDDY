@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { NavigatorScreenParams } from '@react-navigation/native';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { BottomTabBar, createBottomTabNavigator, type BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MatchListScreen from '../screens/matches/MatchListScreen';
@@ -21,6 +22,8 @@ import { useAuth } from '../context/AuthContext';
 import { subscribeToMyRequests } from '../services/requestService';
 import { hasUnreadMessage, subscribeToMyChats } from '../services/chatService';
 import type { Chat, FoodBuddyRequest } from '../types';
+import { CampusBrand } from '../components/CampusBrand';
+import { Avatar } from '../components/Avatar';
 
 export type MatchesStackParamList = {
   MatchList: undefined;
@@ -142,9 +145,43 @@ const ACTIVE_ICONS: typeof TAB_ICONS = {
   UpdatesTab: 'notifications',
   ProfileTab: 'person',
 };
+const tabLabels: Record<keyof MainTabParamList, string> = {
+  MatchesTab: 'Discover', RequestsTab: 'Requests', ChatsTab: 'Chats', UpdatesTab: 'Updates', ProfileTab: 'Profile',
+};
+
+function DesktopRail({ state, navigation, descriptors, insets }: BottomTabBarProps) {
+  const { profile } = useAuth();
+  return <View style={[railStyles.rail, { paddingTop: insets.top + 29, paddingBottom: insets.bottom + 22, paddingLeft: insets.left + 14 }]}>
+    <View style={railStyles.brand}><CampusBrand stacked /></View>
+    <View accessibilityRole="tablist" style={railStyles.menu}>
+      {state.routes.map((route, index) => {
+        const name = route.name as keyof MainTabParamList;
+        const selected = state.index === index;
+        const badge = descriptors[route.key].options.tabBarBadge;
+        return <Pressable key={route.key} accessibilityRole="tab" accessibilityState={{ selected }}
+          accessibilityLabel={badge ? `${tabLabels[name]}, ${badge} new` : tabLabels[name]}
+          onPress={() => {
+            const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+            if (!selected && !event.defaultPrevented) navigation.navigate(route.name, route.params);
+          }}
+          onLongPress={() => navigation.emit({ type: 'tabLongPress', target: route.key })}
+          style={({ pressed }) => [railStyles.item, selected && railStyles.active, pressed && railStyles.pressed]}>
+          <Ionicons name={(selected ? ACTIVE_ICONS : TAB_ICONS)[name]} size={22} color={selected ? colors.primary : colors.textMuted} />
+          <Text style={[railStyles.label, selected && railStyles.activeLabel]}>{tabLabels[name]}</Text>
+          {badge ? <Text style={railStyles.badge}>{badge}</Text> : null}
+        </Pressable>;
+      })}
+    </View>
+    {profile ? <View style={railStyles.account}>
+      <Avatar name={profile.display_name} uri={profile.profile_photo_url} size={34} />
+      <Text style={railStyles.accountName} numberOfLines={1}>{profile.display_name}</Text>
+    </View> : null}
+  </View>;
+}
 
 export default function MainTabs() {
   const insets = useSafeAreaInsets();
+  const desktop = useWindowDimensions().width >= 1000;
   const { firebaseUser, profile } = useAuth();
   const [requests, setRequests] = useState<FoodBuddyRequest[]>([]);
   const [chats, setChats] = useState<Chat[]>([]);
@@ -173,14 +210,19 @@ export default function MainTabs() {
 
   return (
     <Tab.Navigator
+      tabBar={props => desktop ? <DesktopRail {...props} /> : <BottomTabBar {...props} />}
       screenOptions={({ route }) => ({
         headerShown: false,
+        tabBarPosition: desktop ? 'left' : 'bottom',
+        tabBarLabelPosition: 'below-icon',
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textMuted,
-        tabBarIcon: ({ focused, color, size }) => <Ionicons name={(focused ? ACTIVE_ICONS : TAB_ICONS)[route.name]} size={size} color={color} />,
+        tabBarIcon: ({ focused, color }) => <View style={[railStyles.mobileIcon, focused && railStyles.mobileActive]}>
+          <Ionicons name={(focused ? ACTIVE_ICONS : TAB_ICONS)[route.name]} size={21} color={color} />
+        </View>,
         tabBarStyle: {
-          height: 60 + Math.max(insets.bottom, 8),
-          paddingTop: 8,
+          height: 62 + Math.max(insets.bottom, 8),
+          paddingTop: 6,
           paddingBottom: Math.max(insets.bottom, 8),
           borderTopColor: colors.border,
           backgroundColor: colors.card,
@@ -214,4 +256,20 @@ export default function MainTabs() {
     </Tab.Navigator>
   );
 }
+
+const railStyles = StyleSheet.create({
+  rail: { width: 223, backgroundColor: colors.card, borderRightWidth: 1, borderColor: colors.border, paddingRight: 14 },
+  brand: { paddingHorizontal: 7, marginBottom: 35 },
+  menu: { gap: 5 },
+  item: { minHeight: 49, flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 13, borderRadius: 11 },
+  active: { backgroundColor: colors.primarySoft },
+  pressed: { opacity: 0.68 },
+  label: { flex: 1, color: colors.textMuted, fontSize: 14, fontWeight: '600' },
+  activeLabel: { color: colors.primaryDark, fontWeight: '800' },
+  badge: { color: colors.card, backgroundColor: colors.primary, borderRadius: 9, paddingHorizontal: 5, paddingVertical: 1, fontSize: 11, fontWeight: '800' },
+  account: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 15, marginHorizontal: 6, marginTop: 'auto', borderTopWidth: 1, borderColor: colors.border },
+  accountName: { flex: 1, fontSize: 13, fontWeight: '700', color: colors.text },
+  mobileIcon: { width: 42, height: 29, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  mobileActive: { backgroundColor: colors.primarySoft },
+});
 

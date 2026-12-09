@@ -182,7 +182,7 @@ export default function ChatRoomScreen({ route, navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: colors.background, width: '100%', maxWidth: 820, alignSelf: 'center' },
+  flex: { flex: 1, backgroundColor: colors.background, width: '100%', maxWidth: 980, alignSelf: 'center' },
   list: { padding: 16, paddingTop: 22, flexGrow: 1 },
   bubbleRow: { flexDirection: 'row', marginBottom: 10 },
   bubbleRowMine: { justifyContent: 'flex-end' },
@@ -196,17 +196,17 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.border,
-    borderTopLeftRadius: 4,
+    borderBottomLeftRadius: 5,
   },
   bubbleMine: {
     backgroundColor: colors.primary,
-    borderTopRightRadius: 4,
+    borderBottomRightRadius: 5,
   },
   bubbleText: { fontSize: 15, color: colors.text },
   bubbleTextMine: { color: '#fff' },
   time: { color: colors.textMuted, fontSize: 10, marginTop: 4, alignSelf: 'flex-end' },
-  timeMine: { color: '#FFE5DD' },
-  errorText: { color: colors.danger, backgroundColor: '#FFEDEA', padding: 9, fontSize: 12, textAlign: 'center' },
+  timeMine: { color: colors.heroInk },
+  errorText: { color: colors.danger, backgroundColor: colors.dangerSoft, padding: 9, fontSize: 12, textAlign: 'center' },
   inputRow: {
     flexDirection: 'row',
     alignItems: 'flex-end',
@@ -225,6 +225,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     marginRight: 8,
     color: colors.text,
+    backgroundColor: colors.background,
   },
   sendButton: {
     backgroundColor: colors.primary,
@@ -247,10 +248,10 @@ const styles = StyleSheet.create({
   safetyActions: { flexDirection: 'row', marginTop: 10, gap: 8 },
   reportButton: { flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 10, backgroundColor: colors.surface },
   reportButtonText: { color: colors.text, fontWeight: '700', fontSize: 13 },
-  blockButton: { flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 10, backgroundColor: '#FFF1F0' },
+  blockButton: { flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 10, backgroundColor: colors.dangerSoft },
   blockButtonText: { color: colors.danger, fontWeight: '700', fontSize: 13 },
   safetyError: { color: colors.danger, fontSize: 12, marginTop: 8 },
-  blockedNotice: { backgroundColor: '#FFF8E8', padding: 10, borderTopWidth: 1, borderTopColor: '#F3DDA5' },
+  blockedNotice: { backgroundColor: colors.warningSoft, padding: 10, borderTopWidth: 1, borderTopColor: colors.border },
   blockedText: { color: colors.text, fontSize: 12, textAlign: 'center' },
 });
 

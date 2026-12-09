@@ -1,19 +1,12 @@
 import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-} from 'react-native';
+import { Text, StyleSheet } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { ADMIN_USERNAME, useAuth } from '../../context/AuthContext';
 import { TextField } from '../../components/TextField';
 import { PasswordField } from '../../components/PasswordField';
 import { Button } from '../../components/Button';
 import { colors } from '../../theme/colors';
-import { Ionicons } from '@expo/vector-icons';
+import { AuthFrame } from '../../components/AuthFrame';
 import type { AuthStackParamList } from '../../navigation/AuthStack';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Login'>;
@@ -82,21 +75,7 @@ export default function LoginScreen({ navigation }: Props) {
   };
 
   return (
-    <KeyboardAvoidingView
-      style={styles.flex}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
-      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-        <View style={styles.hero}>
-          <View style={styles.logoCircle}><Ionicons name="restaurant-outline" size={30} color={colors.primary} /></View>
-          <Text style={styles.eyebrow}>CAMPUS FOOD BUDDY</Text>
-          <Text style={styles.title}>A table for two.</Text>
-          <Text style={styles.subtitle}>Find someone to eat with on campus.</Text>
-        </View>
-
-        <View style={styles.form}>
-          <Text style={styles.formTitle}>Welcome back</Text>
-          <Text style={styles.formHint}>Log in to your account.</Text>
+    <AuthFrame mode="login">
           <TextField
             label="Email or admin username"
             accessibilityLabel="Email or admin username"
@@ -129,76 +108,28 @@ export default function LoginScreen({ navigation }: Props) {
           <Button title="Log In" onPress={handleLogin} loading={loading} disabled={resetting} />
           <Button
             title="Forgot password?"
-            variant="outline"
+            variant="quiet"
             onPress={handlePasswordReset}
             loading={resetting}
             disabled={loading}
             style={styles.resetButton}
           />
           <Button
-            title="New here? Create an account"
+            title="Create an account"
             variant="outline"
             onPress={() => navigation.navigate('Register')}
             disabled={loading || resetting}
             style={styles.secondaryButton}
           />
-        </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+    </AuthFrame>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: colors.background },
-  container: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    paddingHorizontal: 24,
-    paddingVertical: 32,
-    width: '100%',
-    maxWidth: 480,
-    alignSelf: 'center',
-  },
-  hero: { alignItems: 'center', marginBottom: 30 },
-  logoCircle: {
-    width: 72, height: 72, borderRadius: 20, backgroundColor: colors.primarySoft,
-    alignItems: 'center', justifyContent: 'center', marginBottom: 18,
-  },
-  eyebrow: { fontSize: 11, color: colors.textMuted, fontWeight: '700', letterSpacing: 0.5, marginBottom: 8 },
-  title: {
-    fontSize: 32,
-    lineHeight: 36,
-    fontWeight: '700',
-    textAlign: 'center',
-    color: colors.text,
-  },
-  subtitle: {
-    fontSize: 14,
-    lineHeight: 21,
-    textAlign: 'center',
-    color: colors.textMuted,
-    marginTop: 10,
-    maxWidth: 260,
-  },
-  form: {
-    width: '100%',
-    backgroundColor: colors.card,
-    borderRadius: 22,
-    padding: 24,
-    borderWidth: 1,
-    borderColor: colors.border,
-    shadowColor: colors.shadow,
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 1,
-  },
-  formTitle: { fontSize: 20, fontWeight: '700', color: colors.text },
-  formHint: { fontSize: 13, color: colors.textMuted, marginTop: 4, marginBottom: 20 },
   errorText: {
     color: colors.danger,
     fontSize: 13,
-    backgroundColor: '#FFF1F0',
+    backgroundColor: colors.dangerSoft,
     borderRadius: 10,
     padding: 10,
     marginTop: -4,
@@ -213,7 +144,7 @@ const styles = StyleSheet.create({
     marginTop: -4,
     marginBottom: 12,
   },
-  resetButton: { marginTop: 12 },
+  resetButton: { marginTop: 2 },
   secondaryButton: {
     marginTop: 12,
   },
