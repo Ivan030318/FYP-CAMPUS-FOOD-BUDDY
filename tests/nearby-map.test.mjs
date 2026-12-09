@@ -9,8 +9,15 @@ test('loads the official OpenStreetMap tiles and adds restaurant pins without re
   const mapListeners = {};
   const markers = [];
   const tileRequests = [];
+  const views = [];
+  const recenter = { hidden: true };
+  let closed = 0;
   const window = { ReactNativeWebView: { postMessage: text => messages.push(JSON.parse(text)) } };
-  const map = { setView: () => map, on: (event, listener) => { mapListeners[event] = listener; } };
+  const map = {
+    setView: (center, zoom) => { views.push({ center: [...center], zoom }); return map; },
+    on: (event, listener) => { mapListeners[event] = listener; },
+    closePopup: () => { closed++; },
+  };
   const group = { addTo: () => group, clearLayers: () => { markers.length = 0; } };
   const leaf = {
     map: () => map,
@@ -30,14 +37,23 @@ test('loads the official OpenStreetMap tiles and adds restaurant pins without re
     window, L: leaf, setTimeout: () => 0, clearTimeout() {},
     document: {
       createElement: () => ({ children: [], appendChild(child) { this.children.push(child); } }),
+      getElementById: id => id === 'map-recenter' ? recenter : null,
     },
   };
   const html = createNearbyMapDocument(2.92, 101.64);
   runInNewContext(html.split('</script><script>')[1].split('</script>')[0], context);
   assert.equal(tileRequests[0].url, 'https://tile.openstreetmap.org/{z}/{x}/{y}.png');
   assert.match(tileRequests[0].options.attribution, /OpenStreetMap contributors/);
+  assert.equal(recenter.hidden, true);
   tileListeners.tileload();
   assert.deepEqual(messages[0], { type: 'nearby-map', state: 'ready' });
+  assert.equal(recenter.hidden, false);
+  map.setView([3, 102], 18);
+  recenter.onclick();
+  assert.deepEqual(views.at(-1), views[0]);
+  assert.deepEqual(views.at(-1), { center: [2.92, 101.64], zoom: 16 });
+  assert.equal(closed, 1);
+  assert.equal(messages.length, 1);
 
   const first = { id: 'node/1', name: 'Cafe A', latitude: 2.923, longitude: 101.642 };
   const second = { ...first, id: 'node/2', name: 'Cafe B </script>' };

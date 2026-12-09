@@ -40,17 +40,29 @@ export function createNearbyMapDocument(latitude: number, longitude: number): st
     html,body,#map{height:100%;margin:0;background:#eeece5}
     .pick{background:#a34a32;color:white;border:0;border-radius:8px;padding:9px 12px;margin-top:8px;font-weight:600;cursor:pointer}
     .leaflet-popup-content{font:14px system-ui,sans-serif}
+    .recenter{position:absolute;top:10px;right:10px;z-index:1000;width:44px;height:44px;display:grid;place-items:center;padding:0;border:1px solid #d7d5cd;border-radius:10px;background:#fff;color:#246daa;box-shadow:0 2px 5px #0002;cursor:pointer}
+    .recenter[hidden]{display:none}
+    .recenter:focus-visible{outline:2px solid #246daa;outline-offset:2px}
+    .recenter:active{background:#eaf3fc}
   </style></head><body>
   <div id="map" aria-label="Nearby restaurants map"></div>
+  <button class="recenter" id="map-recenter" type="button" aria-label="Back to my location" title="Back to my location" hidden>
+    <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+      <circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor"/>
+      <path d="M12 2v3m0 14v3M2 12h3m14 0h3"/>
+    </svg>
+  </button>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script><script>
   (function(){
     function send(value){var message=JSON.stringify(value);if(window.ReactNativeWebView){window.ReactNativeWebView.postMessage(message);}else{window.parent.postMessage(message,'*');}}
     if(!window.L){send({type:'nearby-map',state:'unavailable'});return;}
-    var data=${data}, loaded=false;
-    var map=L.map('map',{scrollWheelZoom:false}).setView([data.latitude,data.longitude],16);
+    var data=${data}, loaded=false, home=[data.latitude,data.longitude], homeZoom=16;
+    var map=L.map('map',{scrollWheelZoom:false}).setView(home,homeZoom);
+    var recenter=document.getElementById('map-recenter');
+    recenter.onclick=function(){map.closePopup();map.setView(home,homeZoom);};
     var tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,referrerPolicy:'origin',attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'});
     var timeout=setTimeout(function(){if(!loaded)send({type:'nearby-map',state:'unavailable'});},7000);
-    tiles.on('tileload',function(){if(!loaded){loaded=true;clearTimeout(timeout);send({type:'nearby-map',state:'ready'});}});
+    tiles.on('tileload',function(){if(!loaded){loaded=true;recenter.hidden=false;clearTimeout(timeout);send({type:'nearby-map',state:'ready'});}});
     tiles.addTo(map);
     L.circleMarker([data.latitude,data.longitude],{radius:7,color:'#fff',weight:2,fillColor:'#246daa',fillOpacity:1,bubblingMouseEvents:false}).addTo(map).bindPopup('Your approximate location');
     function action(titleText, buttonText, onChoose) {
