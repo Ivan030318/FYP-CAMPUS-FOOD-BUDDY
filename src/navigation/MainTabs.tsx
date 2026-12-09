@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MatchListScreen from '../screens/matches/MatchListScreen';
 import UserDetailScreen from '../screens/matches/UserDetailScreen';
 import RequestsScreen from '../screens/requests/RequestsScreen';
+import RequestProfileScreen from '../screens/requests/RequestProfileScreen';
 import ChatListScreen from '../screens/chat/ChatListScreen';
 import ChatRoomScreen from '../screens/chat/ChatRoomScreen';
 import ProfileScreen from '../screens/profile/ProfileScreen';
@@ -31,6 +32,11 @@ export type ChatsStackParamList = {
   ChatRoom: { chatId: string; otherUserName: string; otherUserId: string };
 };
 
+export type RequestsStackParamList = {
+  RequestsList: undefined;
+  RequestProfile: { userId: string };
+};
+
 export type ProfileStackParamList = {
   ProfileHome: undefined;
   EditProfile: { selectedRestaurant?: string } | undefined;
@@ -48,6 +54,7 @@ export type MainTabParamList = {
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
 const MatchesStackNav = createNativeStackNavigator<MatchesStackParamList>();
+const RequestsStackNav = createNativeStackNavigator<RequestsStackParamList>();
 const ChatsStackNav = createNativeStackNavigator<ChatsStackParamList>();
 const ProfileStackNav = createNativeStackNavigator<ProfileStackParamList>();
 
@@ -86,6 +93,15 @@ function ChatsStack() {
         options={({ route }) => ({ title: route.params.otherUserName })}
       />
     </ChatsStackNav.Navigator>
+  );
+}
+
+function RequestsStack() {
+  return (
+    <RequestsStackNav.Navigator screenOptions={stackScreenOptions}>
+      <RequestsStackNav.Screen name="RequestsList" component={RequestsScreen} options={{ title: 'Requests', headerShown: false }} />
+      <RequestsStackNav.Screen name="RequestProfile" component={RequestProfileScreen} options={{ title: 'Profile' }} />
+    </RequestsStackNav.Navigator>
   );
 }
 
@@ -175,7 +191,7 @@ export default function MainTabs() {
       })}
     >
       <Tab.Screen name="MatchesTab" component={MatchesStack} options={{ title: 'Discover' }} />
-      <Tab.Screen name="RequestsTab" component={RequestsScreen} options={{ title: 'Requests' }} />
+      <Tab.Screen name="RequestsTab" component={RequestsStack} options={{ title: 'Requests' }} />
       <Tab.Screen
         name="ChatsTab"
         component={ChatsStack}

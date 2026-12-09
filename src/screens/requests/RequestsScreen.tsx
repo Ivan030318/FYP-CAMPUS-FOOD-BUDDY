@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, FlatList, ActivityIndicator, Pressable, Alert, RefreshControl } from 'react-native';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../context/AuthContext';
 import { cancelBuddyRequest, subscribeToMyRequests, respondToRequest } from '../../services/requestService';
@@ -9,11 +10,13 @@ import { Button } from '../../components/Button';
 import { colors } from '../../theme/colors';
 import { Ionicons } from '@expo/vector-icons';
 import { LoadError } from '../../components/LoadError';
+import type { RequestsStackParamList } from '../../navigation/MainTabs';
 import type { FoodBuddyRequest, PublicUserProfile } from '../../types';
 
 type Tab = 'incoming' | 'outgoing';
+type Props = NativeStackScreenProps<RequestsStackParamList, 'RequestsList'>;
 
-export default function RequestsScreen() {
+export default function RequestsScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
   const { profile, firebaseUser } = useAuth();
   const [requests, setRequests] = useState<FoodBuddyRequest[]>([]);
@@ -49,8 +52,11 @@ export default function RequestsScreen() {
     const otherIds = Array.from(
       new Set(requests.flatMap((r) => [r.requester_id, r.recipient_id]))
     ).filter((id) => id !== firebaseUser?.uid);
-    if (otherIds.length === 0) return;
-    getUsersByIds(otherIds).then(setUsersById);
+    let active = true;
+    if (otherIds.length) void getUsersByIds(otherIds).then(result => {
+      if (active) setUsersById(result);
+    });
+    return () => { active = false; };
   }, [requests, firebaseUser]);
 
   const incoming = useMemo(
@@ -157,14 +163,31 @@ export default function RequestsScreen() {
           const otherId = tab === 'incoming' ? item.requester_id : item.recipient_id;
           const other = usersById[otherId];
           const otherName = other?.display_name ?? 'Student';
+          const blocked = !!profile?.blocked_users.includes(otherId);
+          const summary = <>
+            <Avatar name={otherName} uri={other?.profile_photo_url} />
+            <View style={styles.identity}>
+              <Text style={styles.name}>{otherName}</Text>
+              <Text style={styles.status}>
+                {tab === 'incoming' ? (other?.dining_location || 'Buddy request') : item.status.charAt(0).toUpperCase() + item.status.slice(1)}
+              </Text>
+            </View>
+          </>;
           return (
             <View style={styles.card}>
-              <Avatar name={otherName} uri={other?.profile_photo_url} />
+              {blocked ? <View style={styles.profileRow}>{summary}</View> : (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`View profile for ${otherName}`}
+                  onPress={() => navigation.navigate('RequestProfile', { userId: otherId })}
+                  style={({ pressed }) => [styles.profileRow, pressed && styles.profilePressed]}
+                >
+                  {summary}
+                  <Text style={styles.profileLabel}>View profile</Text>
+                  <Ionicons name="chevron-forward" size={16} color={colors.primary} />
+                </Pressable>
+              )}
               <View style={styles.cardBody}>
-                <Text style={styles.name}>{otherName}</Text>
-                <Text style={styles.status}>
-                  {tab === 'incoming' ? (other?.dining_location || 'Buddy request') : item.status.charAt(0).toUpperCase() + item.status.slice(1)}
-                </Text>
                 {tab === 'incoming' && (
                   <View style={styles.actions}>
                     <Button
@@ -201,7 +224,6 @@ const styles = StyleSheet.create({
   emptyTitle: { color: colors.text, fontSize: 16, fontWeight: '700', marginBottom: 6 },
   emptyText: { color: colors.textMuted, textAlign: 'center', lineHeight: 20, maxWidth: 280 },
   hero: { backgroundColor: colors.background, paddingHorizontal: 20, paddingBottom: 14 },
-  kicker: { fontSize: 11, letterSpacing: 2, fontWeight: '800', color: colors.primary, marginBottom: 20 },
   title: { fontSize: 28, letterSpacing: -0.6, fontWeight: '700', color: colors.text },
   tabRow: {
     flexDirection: 'row',
@@ -227,12 +249,15 @@ const styles = StyleSheet.create({
   errorText: { color: colors.danger, backgroundColor: '#FFF1F0', marginHorizontal: 20, marginTop: 14, borderRadius: 10, padding: 10, fontSize: 13 },
   list: { paddingHorizontal: 20, paddingBottom: 32, flexGrow: 1 },
   card: {
-    flexDirection: 'row',
     paddingVertical: 16,
     borderBottomWidth: 1,
     borderColor: colors.border,
   },
-  cardBody: { marginLeft: 12, flex: 1 },
+  profileRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48 },
+  profilePressed: { opacity: 0.65 },
+  identity: { flex: 1, minWidth: 0, marginLeft: 4 },
+  profileLabel: { fontSize: 12, fontWeight: '700', color: colors.primary },
+  cardBody: { marginLeft: 60 },
   name: { fontSize: 16, fontWeight: '800', color: colors.text },
   status: { fontSize: 13, lineHeight: 18, color: colors.textMuted, marginTop: 4 },
   actions: { flexDirection: 'row', marginTop: 10 },

@@ -6,7 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 import { getBuddyRequest, sendBuddyRequest } from '../../services/requestService';
 import { submitReport } from '../../services/reportService';
 import { blockUser } from '../../services/userService';
-import { Avatar } from '../../components/Avatar';
+import { BuddyProfileDetails } from '../../components/BuddyProfileDetails';
 import { Tag } from '../../components/Tag';
 import { Button } from '../../components/Button';
 import { colors } from '../../theme/colors';
@@ -120,43 +120,14 @@ export default function UserDetailScreen({ route, navigation }: Props) {
   return (
     <View style={styles.screen}>
     <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-      <View style={styles.header}>
-        <Avatar name={candidateProfile.display_name} uri={candidateProfile.profile_photo_url} size={76} />
-        <View style={styles.identity}>
-          <Text accessibilityRole="header" style={styles.name}>{candidateProfile.display_name}{candidateProfile.age ? `, ${candidateProfile.age}` : ''}</Text>
-          {[candidateProfile.course, candidateProfile.gender].filter(Boolean).length ? <Text style={styles.headerMeta}>{[candidateProfile.course, candidateProfile.gender].filter(Boolean).join(' · ')}</Text> : null}
+      <BuddyProfileDetails profile={candidateProfile}>
+        <View style={styles.sharedPanel}>
+          <View style={styles.sharedHeading}><Text style={styles.sectionTitle}>In common</Text><Text style={styles.score}>{candidate.score}% match</Text></View>
+          <View style={styles.tagRow}>
+            {[...sharedMealTimes.map(formatMealTime), ...sharedFoodPreferences, ...(sameDiningLocation ? ['Same dining spot'] : [])].map(value => <Tag key={value} label={value} selected />)}
+          </View>
         </View>
-      </View>
-
-      {candidateProfile.bio ? <Text style={styles.bio}>{candidateProfile.bio}</Text> : null}
-
-      <View style={styles.sharedPanel}>
-        <View style={styles.sharedHeading}><Text style={styles.sectionTitle}>In common</Text><Text style={styles.score}>{candidate.score}% match</Text></View>
-        <View style={styles.tagRow}>
-          {[...sharedMealTimes.map(formatMealTime), ...sharedFoodPreferences, ...(sameDiningLocation ? ['Same dining spot'] : [])].map(value => <Tag key={value} label={value} selected />)}
-        </View>
-      </View>
-
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Food preferences</Text>
-        <View style={styles.tagRow}>
-          {candidateProfile.food_preferences.length ? candidateProfile.food_preferences.map(p => <Tag key={p} label={p} />) : <Text style={styles.value}>Not set</Text>}
-        </View>
-      </View>
-
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Available meal times</Text>
-        <View style={styles.tagRow}>
-          {candidateProfile.available_meal_times.length ? candidateProfile.available_meal_times.map(t => <Tag key={t} label={formatMealTime(t)} />) : <Text style={styles.value}>Not set</Text>}
-        </View>
-      </View>
-
-      {candidateProfile.dining_location.trim() ? <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Usual dining spot</Text>
-        <Text style={styles.value}>
-          {candidateProfile.dining_location}
-        </Text>
-      </View> : null}
+      </BuddyProfileDetails>
 
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: showSafety }} onPress={() => setShowSafety(value => !value)} style={styles.safetyToggle}>
         <Ionicons name="shield-outline" size={16} color={colors.textMuted} />
@@ -208,10 +179,6 @@ export default function UserDetailScreen({ route, navigation }: Props) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.card },
   container: { padding: 20, paddingBottom: 24, width: '100%', maxWidth: 680, alignSelf: 'center' },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 15, paddingVertical: 12 },
-  identity: { flex: 1 },
-  name: { fontSize: 27, fontWeight: '800', letterSpacing: -0.7, color: colors.text },
-  headerMeta: { fontSize: 14, lineHeight: 20, color: colors.textMuted, marginTop: 4 },
   sharedPanel: { backgroundColor: colors.secondarySoft, borderRadius: 12, padding: 15, paddingBottom: 7, marginTop: 16, marginBottom: 10 },
   sharedHeading: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 },
   score: { fontSize: 12, color: colors.success, fontWeight: '700' },
@@ -222,14 +189,8 @@ const styles = StyleSheet.create({
   requestError: { color: colors.danger, backgroundColor: '#FFF1F0', borderRadius: 10, padding: 10, fontSize: 13, marginTop: 10 },
   requestCheckError: { marginTop: 10 },
   retryButton: { marginTop: 8, minHeight: 42, paddingVertical: 8 },
-  explanationBox: { backgroundColor: colors.primarySoft, borderRadius: 14, padding: 14, marginBottom: 14 },
-  explanationTitle: { color: colors.primary, fontSize: 13, fontWeight: '700', marginBottom: 7 },
-  explanationText: { color: colors.text, fontSize: 13, lineHeight: 20 },
-  section: { paddingHorizontal: 4, paddingVertical: 15, borderBottomWidth: 1, borderBottomColor: colors.border, marginBottom: 4 },
   sectionTitle: { fontSize: 14, fontWeight: '700', color: colors.text, marginBottom: 10 },
   tagRow: { flexDirection: 'row', flexWrap: 'wrap' },
-  value: { fontSize: 15, color: colors.text },
-  bio: { fontSize: 14, lineHeight: 21, color: colors.text, marginTop: 8 },
   button: { marginTop: 12 },
   reportBox: { marginTop: 12 },
   counter: { color: colors.textMuted, fontSize: 10, textAlign: 'right', marginTop: 4 },
