@@ -1,4 +1,4 @@
-import type { Point } from '../services/nearbyPlaces';
+import type { MapViewport, Point } from '../services/nearbyPlaces';
 
 export type MapPlace = Point & { id: string; name: string };
 export type MapState = 'ready' | 'unavailable';
@@ -8,6 +8,7 @@ export type NearbyMapProps = Point & {
   onSelect: (id: string) => void;
   onPin: (point: Point) => void;
   onState: (state: MapState) => void;
+  onViewport: (viewport: MapViewport) => void;
 };
 
 export function handleMapMessage(message: string, props: NearbyMapProps): void {
@@ -21,6 +22,12 @@ export function handleMapMessage(message: string, props: NearbyMapProps): void {
     props.onPin({ latitude: data.latitude, longitude: data.longitude });
   } else if (data.type === 'nearby-map' && (data.state === 'ready' || data.state === 'unavailable')) {
     props.onState(data.state);
+  } else if (data.type === 'nearby-viewport') {
+    const { north, south, east, west } = data;
+    if ([north, south, east, west].every(Number.isFinite) && south >= -90 && north <= 90
+      && south <= north && west <= east && east - west <= 360 && Math.abs(east) <= 1080 && Math.abs(west) <= 1080) {
+      props.onViewport({ north, south, east, west });
+    }
   }
 }
 
@@ -57,12 +64,16 @@ export function createNearbyMapDocument(latitude: number, longitude: number): st
     function send(value){var message=JSON.stringify(value);if(window.ReactNativeWebView){window.ReactNativeWebView.postMessage(message);}else{window.parent.postMessage(message,'*');}}
     if(!window.L){send({type:'nearby-map',state:'unavailable'});return;}
     var data=${data}, loaded=false, home=[data.latitude,data.longitude], homeZoom=16;
-    var map=L.map('map',{scrollWheelZoom:false}).setView(home,homeZoom);
+    var map=L.map('map',{scrollWheelZoom:false,minZoom:13,worldCopyJump:true}).setView(home,homeZoom);
+    function reportViewport(){
+      var b=map.getBounds();
+      send({type:'nearby-viewport',north:b.getNorth(),south:b.getSouth(),east:b.getEast(),west:b.getWest()});
+    }
     var recenter=document.getElementById('map-recenter');
     recenter.onclick=function(){map.closePopup();map.setView(home,homeZoom);};
     var tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,referrerPolicy:'origin',attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'});
     var timeout=setTimeout(function(){if(!loaded)send({type:'nearby-map',state:'unavailable'});},7000);
-    tiles.on('tileload',function(){if(!loaded){loaded=true;recenter.hidden=false;clearTimeout(timeout);send({type:'nearby-map',state:'ready'});}});
+    tiles.on('tileload',function(){if(!loaded){loaded=true;recenter.hidden=false;clearTimeout(timeout);send({type:'nearby-map',state:'ready'});reportViewport();}});
     tiles.addTo(map);
     L.circleMarker([data.latitude,data.longitude],{radius:7,color:'#fff',weight:2,fillColor:'#246daa',fillOpacity:1,bubblingMouseEvents:false}).addTo(map).bindPopup('Your approximate location');
     function action(titleText, buttonText, onChoose) {
@@ -81,11 +92,10 @@ export function createNearbyMapDocument(latitude: number, longitude: number): st
     };
     map.on('click',function(event){
       if(!loaded)return;
-      var point=event.latlng;
-      L.popup().setLatLng(point).setContent(action('Restaurant location','Use this point',function(){
-        send({type:'nearby-pin',latitude:point.lat,longitude:point.lng});
-      })).openOn(map);
+      var point=event.latlng.wrap();
+      send({type:'nearby-pin',latitude:point.lat,longitude:point.lng});
     });
+    map.on('moveend',function(){if(loaded)reportViewport();});
   })();</script></body></html>`;
 }
 

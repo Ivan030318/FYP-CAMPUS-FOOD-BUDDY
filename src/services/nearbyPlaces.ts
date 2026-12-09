@@ -1,10 +1,21 @@
+import { VectorTile } from '@mapbox/vector-tile';
+import { PbfReader } from 'pbf';
+
 export type Point = { latitude: number; longitude: number };
 export type NearbyPlace = Point & { id: string; name: string; distance: number };
-type OsmElement = { id: number; type: string; lat?: number; lon?: number; center?: { lat: number; lon: number }; tags?: { name?: string } };
+export type MapViewport = { north: number; south: number; east: number; west: number };
+type Tile = { x: number; y: number };
+type TileCache = Record<string, { expires: number; places: NearbyPlace[] }>;
+type TileStorage = { getItem(key: string): Promise<string | null>; setItem(key: string, value: string): Promise<void> };
 
 export const SEARCH_RADIUS = 2000;
-const endpoints = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
-const cache = new Map<string, { at: number; data: NearbyPlace[] }>();
+export const SPOT_SEARCH_RADIUS = 90;
+const zoom = 14;
+const dimension = 2 ** zoom;
+const tileSource = process.env.EXPO_PUBLIC_OSM_VECTOR_TILE_BASE || 'https://vector.openstreetmap.org/shortbread_v1';
+const appUserAgent = 'CampusFoodBuddy/1.0 (+https://github.com/Ivan030318/FYP-CAMPUS-FOOD-BUDDY)';
+const cacheKey = `restaurant-tiles:${tileSource}`;
+const standaloneCacheTime = 7 * 24 * 60 * 60 * 1000;
 
 export function distanceInMeters(from: Point, to: Point): number {
   const radians = Math.PI / 180;
@@ -21,42 +32,129 @@ export function makePinnedPlace(from: Point, pin: Point, name: string): NearbyPl
   return { ...pin, name: label, distance, id: `pin/${pin.latitude.toFixed(6)}/${pin.longitude.toFixed(6)}` };
 }
 
-export async function fetchNearbyPlaces(position: Point, cancel: AbortSignal): Promise<NearbyPlace[]> {
-  const area = `${position.latitude.toFixed(3)},${position.longitude.toFixed(3)}`;
-  const localResults = (result: NearbyPlace[]) => result.map(place => ({ ...place, distance: distanceInMeters(position, place) }))
-    .filter(place => place.distance <= SEARCH_RADIUS).sort((a, b) => a.distance - b.distance);
-  const cached = cache.get(area);
-  if (cached && Date.now() - cached.at < 120_000) return localResults(cached.data);
-  // A slightly larger circle covers the rounding of the search area; filter by actual distance on-device.
-  const query = `[out:json][timeout:5];nwr(around:2100,${area})[amenity~"^(restaurant|cafe|fast_food|food_court)$"][name];out center 100;`;
-  for (const endpoint of endpoints) {
-    if (cancel.aborted) return [];
-    const controller = new AbortController();
-    const abort = () => controller.abort();
-    cancel.addEventListener('abort', abort);
-    const timeout = setTimeout(abort, 6000);
-    try {
-      const response = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' }, body: `data=${encodeURIComponent(query)}`, signal: controller.signal });
-      if (!response.ok) continue;
-      const data = await response.json() as { elements?: OsmElement[]; remark?: string };
-      if (!Array.isArray(data.elements) || data.remark) continue;
-      const results = data.elements.flatMap((item): NearbyPlace[] => {
-        const latitude = item.lat ?? item.center?.lat;
-        const longitude = item.lon ?? item.center?.lon;
-        const name = item.tags?.name?.trim();
-        if (!name || typeof latitude !== 'number' || typeof longitude !== 'number' || !Number.isFinite(latitude) || !Number.isFinite(longitude)) return [];
-        return [{ id: `${item.type}/${item.id}`, name, latitude, longitude, distance: 0 }];
-      });
-      if (cache.size >= 12) cache.delete(cache.keys().next().value!);
-      cache.set(area, { at: Date.now(), data: results });
-      return localResults(results);
-    } catch {
-      // The map and manual selection remain independent of this search.
-    } finally {
-      clearTimeout(timeout);
-      cancel.removeEventListener('abort', abort);
-    }
+function rankAround(point: Point, places: NearbyPlace[], radius: number): NearbyPlace[] {
+  return places.map(place => ({ ...place, distance: distanceInMeters(point, place) }))
+    .filter(place => place.distance <= radius).sort((a, b) => a.distance - b.distance);
+}
+
+export function restaurantsNearSpot(origin: Point, pin: Point, places: NearbyPlace[]): NearbyPlace[] {
+  return rankAround(pin, places, SPOT_SEARCH_RADIUS)
+    .filter(place => distanceInMeters(origin, place) <= SEARCH_RADIUS)
+    .slice(0, 5);
+}
+
+function tileX(longitude: number) { return Math.floor((longitude + 180) / 360 * dimension); }
+function tileY(latitude: number) {
+  const radians = Math.max(-85.05, Math.min(85.05, latitude)) * Math.PI / 180;
+  return Math.floor((1 - Math.asinh(Math.tan(radians)) / Math.PI) / 2 * dimension);
+}
+
+function around(point: Point, radius: number): MapViewport {
+  const latitude = radius / 111000;
+  const longitude = latitude / Math.max(0.08, Math.cos(point.latitude * Math.PI / 180));
+  return { north: point.latitude + latitude, south: point.latitude - latitude, west: point.longitude - longitude, east: point.longitude + longitude };
+}
+
+export function viewportTiles(origin: Point, viewport?: MapViewport): Tile[] {
+  const center = { x: tileX(origin.longitude), y: tileY(origin.latitude) };
+  if (!viewport) return [{ ...center, x: (center.x + dimension) % dimension }];
+  const nearby = around(origin, SEARCH_RADIUS);
+  // Shift the displayed world copy closest to the user's starting point.
+  const shift = 360 * Math.round((origin.longitude - (viewport.east + viewport.west) / 2) / 360);
+  const west = Math.max(nearby.west, viewport.west + shift);
+  const east = Math.min(nearby.east, viewport.east + shift);
+  const south = Math.max(nearby.south, viewport.south);
+  const north = Math.min(nearby.north, viewport.north);
+  if (west > east || south > north) return [];
+  const tiles: Tile[] = [];
+  for (let x = tileX(west); x <= tileX(east); x++) {
+    for (let y = tileY(north); y <= tileY(south); y++) tiles.push({ x, y });
   }
-  if (cancel.aborted) return [];
-  throw new Error('Restaurant search is unavailable.');
+  const offset = (t: Tile) => (t.x - center.x) ** 2 + (t.y - center.y) ** 2;
+  return tiles.sort((a, b) => offset(a) - offset(b)).slice(0, 9)
+    .map(({ x, y }) => ({ x: (x + dimension) % dimension, y }));
+}
+
+export function readRestaurantTile(bytes: ArrayBuffer, { x, y }: Tile): NearbyPlace[] {
+  const pois = new VectorTile(new PbfReader(new Uint8Array(bytes))).layers.pois;
+  const places: NearbyPlace[] = [];
+  for (let i = 0; pois && i < pois.length; i++) {
+    const feature = pois.feature(i);
+    const { amenity, name } = feature.properties;
+    if (feature.type !== 1 || typeof name !== 'string' || !name.trim()
+      || !['restaurant', 'cafe', 'fast_food', 'food_court'].some(kind => kind === amenity)) continue;
+    const { geometry } = feature.toGeoJSON(x, y, zoom);
+    if (geometry.type !== 'Point') continue;
+    const [longitude, latitude] = geometry.coordinates;
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) continue;
+    const label = name.trim().slice(0, 100);
+    const lng = (longitude + 540) % 360 - 180;
+    places.push({ id: `osm/${latitude.toFixed(5)}/${lng.toFixed(5)}/${label}`, name: label, latitude, longitude: lng, distance: 0 });
+  }
+  return places;
+}
+
+export function createRestaurantSearch(storage: TileStorage, native: boolean) {
+  let cached: Promise<TileCache> | undefined;
+  const ongoing = new Map<string, Promise<NearbyPlace[]>>();
+  let writes = Promise.resolve();
+
+  async function readTile(tile: Tile): Promise<NearbyPlace[]> {
+    cached ??= storage.getItem(cacheKey).then(value => (value ? JSON.parse(value) || {} : {})).catch(() => ({}));
+    const cache = await cached;
+    const key = `${tile.x}/${tile.y}`;
+    if (cache[key]?.expires > Date.now()) return cache[key].places;
+    const alreadyLoading = ongoing.get(key);
+    if (alreadyLoading) return alreadyLoading;
+
+    const load = (async () => {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 6500);
+      try {
+        const response = await fetch(`${tileSource}/${zoom}/${key}.mvt`, {
+          signal: controller.signal,
+          ...(native ? { headers: { 'User-Agent': appUserAgent } } : { referrerPolicy: 'origin' as const }),
+        });
+        if (!response.ok) throw new Error('Restaurant data is unavailable.');
+        const places = readRestaurantTile(await response.arrayBuffer(), tile);
+        const cacheControl = response.headers.get('cache-control') || '';
+        if (!/\bno-store\b/.test(cacheControl)) {
+          const maxAge = cacheControl.match(/\bmax-age=(\d+)\b/)?.[1];
+          const expires = response.headers.get('expires');
+          const age = Number(response.headers.get('age')) || 0;
+          const ttl = maxAge ? Math.max(0, Number(maxAge) - age) * 1000
+            : expires ? Math.max(0, Date.parse(expires) - Date.now()) : standaloneCacheTime;
+          cache[key] = { expires: Date.now() + ttl, places };
+          for (const old of Object.keys(cache).slice(0, Math.max(0, Object.keys(cache).length - 32))) delete cache[old];
+          writes = writes.then(() => storage.setItem(cacheKey, JSON.stringify(cache))).catch(() => {});
+        }
+        return places;
+      } finally {
+        clearTimeout(timeout);
+        ongoing.delete(key);
+      }
+    })();
+    ongoing.set(key, load);
+    return load;
+  }
+
+  async function lookup(origin: Point, viewport: MapViewport | undefined, cancel: AbortSignal): Promise<NearbyPlace[]> {
+    if (cancel.aborted) return [];
+    const tiles = viewportTiles(origin, viewport);
+    const responses = await Promise.allSettled(tiles.map(readTile));
+    if (cancel.aborted) return [];
+    const successful = responses.flatMap(result => result.status === 'fulfilled' ? [result.value] : []);
+    if (tiles.length && !successful.length) throw new Error('Restaurant search is unavailable.');
+    return [...new Map(successful.flat().map(place => [place.id, place])).values()];
+  }
+
+  return {
+    async nearby(origin: Point, cancel: AbortSignal, viewport?: MapViewport) {
+      return rankAround(origin, await lookup(origin, viewport, cancel), SEARCH_RADIUS);
+    },
+    async atSpot(origin: Point, pin: Point, cancel: AbortSignal) {
+      if (distanceInMeters(origin, pin) > SEARCH_RADIUS) return [];
+      return restaurantsNearSpot(origin, pin, await lookup(origin, around(pin, SPOT_SEARCH_RADIUS), cancel));
+    },
+  };
 }
