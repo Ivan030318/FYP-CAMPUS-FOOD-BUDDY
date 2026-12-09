@@ -29,7 +29,7 @@ interface AuthContextValue {
   login: (identifier: string, password: string) => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
   sendVerificationEmail: () => Promise<void>;
-  refreshEmailVerification: () => Promise<void>;
+  refreshEmailVerification: () => Promise<boolean>;
   logout: () => Promise<void>;
 }
 
@@ -175,9 +175,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [firebaseUser]);
 
   const refreshEmailVerification = useCallback(async () => {
-    if (!firebaseUser) return;
+    if (!firebaseUser) throw new Error('Please log in again before checking verification.');
     await firebaseUser.reload();
-    setEmailVerified(auth.currentUser?.emailVerified ?? false);
+    if (auth.currentUser?.uid !== firebaseUser.uid) throw new Error('The signed-in account changed.');
+    const verified = auth.currentUser.emailVerified;
+    setEmailVerified(verified);
+    return verified;
   }, [firebaseUser]);
 
   const logout = useCallback(async () => {

@@ -1,13 +1,13 @@
-import React, { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import React from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar } from '../../components/Avatar';
 import { ScreenHeading } from '../../components/ScreenHeading';
 import { useAuth } from '../../context/AuthContext';
-import { colors } from '../../theme/colors';
 import type { ProfileStackParamList } from '../../navigation/MainTabs';
+import { colors } from '../../theme/colors';
 import { formatMealTime } from '../../types';
 
 type Props = NativeStackScreenProps<ProfileStackParamList, 'ProfileHome'>;
@@ -15,45 +15,7 @@ type Icon = React.ComponentProps<typeof Ionicons>['name'];
 
 export default function ProfileScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
-  const wide = width >= 900;
-  const { profile, logout, emailVerified, sendVerificationEmail, refreshEmailVerification } = useAuth();
-  const [showVerification, setShowVerification] = useState(false);
-  const [verificationAction, setVerificationAction] = useState<'send' | 'check' | null>(null);
-  const [verificationMessage, setVerificationMessage] = useState<{ text: string; failed?: boolean } | null>(null);
-  const [loggingOut, setLoggingOut] = useState(false);
-  const [logoutError, setLogoutError] = useState('');
-
-  const handleLogout = async () => {
-    setLogoutError('');
-    setLoggingOut(true);
-    try {
-      await logout();
-    } catch {
-      setLogoutError('Could not log out. Please try again.');
-    } finally {
-      setLoggingOut(false);
-    }
-  };
-
-  const verify = async (action: 'send' | 'check') => {
-    setVerificationAction(action);
-    setVerificationMessage(null);
-    try {
-      if (action === 'send') {
-        await sendVerificationEmail();
-        setVerificationMessage({ text: 'Link sent. Check your inbox and spam folder.' });
-      } else {
-        await refreshEmailVerification();
-        setVerificationMessage({ text: 'If it still says unverified, open the link in your email first.' });
-      }
-    } catch {
-      setVerificationMessage({ text: action === 'send' ? 'Could not send the link. Try again shortly.' : 'Could not check verification. Try again.', failed: true });
-    } finally {
-      setVerificationAction(null);
-    }
-  };
-
+  const { profile } = useAuth();
   if (!profile) return null;
 
   const about = [profile.age ? `${profile.age} years old` : '', profile.gender?.trim(), profile.course?.trim()].filter(Boolean).join(' · ');
@@ -61,89 +23,59 @@ export default function ProfileScreen({ navigation }: Props) {
   const foods = profile.food_preferences.map(food => food === 'No Specific Preference' ? 'No preference' : food).join(', ');
   const diningSpot = profile.dining_location.trim();
 
-  return (
-    <ScrollView style={styles.screen} contentContainerStyle={[styles.container, { paddingTop: insets.top + 18 }]}>
-      <ScreenHeading title="Profile" icon="person-outline" right={
-        <Pressable accessibilityRole="button" onPress={() => navigation.navigate('EditProfile')} style={({ pressed }) => [styles.edit, pressed && styles.pressed]}>
-          <Ionicons name="pencil-outline" size={16} color={colors.card} />
-          <Text style={styles.editLabel}>Edit profile</Text>
-        </Pressable>
-      } />
+  return <ScrollView style={styles.screen} contentContainerStyle={[styles.container, { paddingTop: insets.top + 18 }]}>
+    <ScreenHeading title="Profile" icon="person-outline" right={
+      <Pressable accessibilityRole="button" accessibilityLabel="Settings" onPress={() => navigation.navigate('Settings')}
+        style={({ pressed }) => [styles.settings, pressed && styles.pressed]}>
+        <Ionicons name="settings-outline" size={22} color={colors.primaryDark} />
+      </Pressable>
+    } />
 
-      <View style={styles.identity}>
-        <View pointerEvents="none" style={styles.ring} />
-        <View style={styles.identityRow}>
-          <Avatar name={profile.display_name} uri={profile.profile_photo_url} size={62} />
-          <View style={styles.identityText}>
-            <Text style={styles.name}>{profile.display_name}</Text>
-            {about ? <Text style={styles.metadata}>{about}</Text> : null}
-          </View>
-        </View>
-        {profile.bio?.trim() ? <Text style={styles.bio}>{profile.bio.trim()}</Text> : null}
-      </View>
-
-      <View style={[styles.sections, wide && styles.sectionsWide]}>
-        <View style={[styles.section, wide && styles.sectionWide]}>
-          <Text accessibilityRole="header" style={styles.sectionTitle}>Dining preferences</Text>
-          <Detail icon="time-outline" label="Meal times" value={mealTimes || 'Not set'} />
-          <Detail icon="restaurant-outline" label="Food preferences" value={foods || 'Not set'} />
-          {diningSpot ? <Detail icon="location-outline" label="Usual dining spot" value={diningSpot} /> : null}
-        </View>
-
-        <View style={[styles.section, wide && styles.sectionWide]}>
-          <Text accessibilityRole="header" style={styles.sectionTitle}>Account</Text>
-          <Detail icon="mail-outline" label="University email" value={profile.university_email}
-            accessory={emailVerified
-              ? <View accessibilityLabel="University email verified" style={styles.verified}><Ionicons name="checkmark-circle" size={15} color={colors.success} /><Text style={styles.verifiedLabel}>Verified</Text></View>
-              : <Pressable accessibilityRole="button" accessibilityState={{ expanded: showVerification }} onPress={() => setShowVerification(value => !value)} style={styles.verifyButton}>
-                <Text style={styles.link}>{showVerification ? 'Hide' : 'Verify'}</Text>
-              </Pressable>} />
-          {!emailVerified && showVerification ? <View style={styles.verification}>
-            <Text style={styles.verificationHint}>Verify using the link sent to your university email.</Text>
-            <View style={styles.verificationActions}>
-              <VerifyAction title="Send link" pending={verificationAction === 'send'} disabled={!!verificationAction} onPress={() => { void verify('send'); }} />
-              <VerifyAction title="I verified my email" pending={verificationAction === 'check'} disabled={!!verificationAction} onPress={() => { void verify('check'); }} />
-            </View>
-            {verificationMessage ? <Text accessibilityRole="alert" style={[styles.feedback, verificationMessage.failed && styles.danger]}>{verificationMessage.text}</Text> : null}
-          </View> : null}
-          <AccountLink icon="calendar-outline" label="Buddy history" onPress={() => navigation.navigate('DiningHistory')} />
-          <AccountLink icon="shield-outline" label="Blocked users" onPress={() => navigation.navigate('BlockedUsers')} />
-          <AccountLink icon="log-out-outline" label="Log out" onPress={() => { void handleLogout(); }} pending={loggingOut} danger />
-          {logoutError ? <Text accessibilityRole="alert" style={[styles.feedback, styles.danger]}>{logoutError}</Text> : null}
+    <View style={styles.identity}>
+      <View pointerEvents="none" style={styles.ring} />
+      <View style={styles.identityRow}>
+        <Avatar name={profile.display_name} uri={profile.profile_photo_url} size={62} />
+        <View style={styles.identityText}>
+          <Text style={styles.name}>{profile.display_name}</Text>
+          {about ? <Text style={styles.metadata}>{about}</Text> : null}
         </View>
       </View>
-    </ScrollView>
-  );
+      {profile.bio?.trim() ? <Text style={styles.bio}>{profile.bio.trim()}</Text> : null}
+      <Pressable accessibilityRole="button" onPress={() => navigation.navigate('EditProfile')}
+        style={({ pressed }) => [styles.edit, pressed && styles.pressed]}>
+        <Ionicons name="pencil-outline" size={15} color={colors.navy} />
+        <Text style={styles.editLabel}>Edit profile</Text>
+      </Pressable>
+    </View>
+
+    <View style={styles.section}>
+      <Text accessibilityRole="header" style={styles.sectionTitle}>Dining preferences</Text>
+      <Detail icon="time-outline" label="Meal times" value={mealTimes || 'Not set'} />
+      <Detail icon="restaurant-outline" label="Food preferences" value={foods || 'Not set'} />
+      {diningSpot ? <Detail icon="location-outline" label="Usual dining spot" value={diningSpot} /> : null}
+    </View>
+
+    <Pressable accessibilityRole="button" onPress={() => navigation.navigate('DiningHistory')}
+      style={({ pressed }) => [styles.history, pressed && styles.pressed]}>
+      <View style={styles.iconCell}><Ionicons name="calendar-outline" size={18} color={colors.primary} /></View>
+      <Text style={styles.historyLabel}>Buddy history</Text>
+      <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+    </Pressable>
+  </ScrollView>;
 }
 
-function Detail({ icon, label, value, accessory }: { icon: Icon; label: string; value: string; accessory?: React.ReactNode }) {
+function Detail({ icon, label, value }: { icon: Icon; label: string; value: string }) {
   return <View style={styles.detail}>
     <View style={styles.iconCell}><Ionicons name={icon} size={17} color={colors.textMuted} /></View>
     <View style={styles.detailText}><Text style={styles.label}>{label}</Text><Text style={styles.detailValue}>{value}</Text></View>
-    {accessory}
   </View>;
-}
-
-function AccountLink({ icon, label, onPress, pending, danger }: { icon: Icon; label: string; onPress: () => void; pending?: boolean; danger?: boolean }) {
-  return <Pressable accessibilityRole="button" accessibilityState={{ busy: !!pending, disabled: !!pending }} onPress={onPress} disabled={pending}
-    style={({ pressed }) => [styles.accountRow, pressed && styles.pressed]}>
-    <View style={styles.iconCell}><Ionicons name={icon} size={17} color={danger ? colors.danger : colors.textMuted} /></View>
-    <Text style={[styles.accountLabel, danger && styles.danger]}>{label}</Text>
-    {pending ? <ActivityIndicator size="small" color={colors.danger} /> : !danger ? <Ionicons name="chevron-forward" size={16} color={colors.textMuted} /> : null}
-  </Pressable>;
-}
-
-function VerifyAction({ title, pending, disabled, onPress }: { title: string; pending: boolean; disabled: boolean; onPress: () => void }) {
-  return <Pressable accessibilityRole="button" accessibilityState={{ busy: pending, disabled }} onPress={onPress} disabled={disabled} style={styles.verifyAction}>
-    {pending ? <ActivityIndicator size="small" color={colors.primary} /> : <Text style={styles.link}>{title}</Text>}
-  </Pressable>;
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  container: { width: '100%', maxWidth: 960, paddingHorizontal: 18, paddingBottom: 28, alignSelf: 'center' },
-  edit: { minHeight: 44, borderRadius: 11, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, backgroundColor: colors.primary },
-  editLabel: { fontSize: 13, fontWeight: '800', color: colors.card },
+  container: { width: '100%', maxWidth: 880, paddingHorizontal: 18, paddingBottom: 28, alignSelf: 'center' },
+  settings: { width: 44, height: 44, borderRadius: 11, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border,
+    alignItems: 'center', justifyContent: 'center' },
   identity: { backgroundColor: colors.navy, borderRadius: 20, overflow: 'hidden', padding: 18, marginTop: 13, marginBottom: 14 },
   ring: { position: 'absolute', width: 200, height: 200, borderRadius: 100, top: -81, right: -59, borderWidth: 24, borderColor: '#33477D' },
   identityRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
@@ -151,29 +83,18 @@ const styles = StyleSheet.create({
   name: { fontSize: 25, fontWeight: '800', letterSpacing: -0.7, color: colors.card },
   metadata: { fontSize: 13, lineHeight: 20, color: colors.heroInk, marginTop: 3 },
   bio: { fontSize: 14, lineHeight: 21, color: colors.card, marginTop: 11 },
-  sections: { gap: 14 },
-  sectionsWide: { flexDirection: 'row', alignItems: 'flex-start' },
-  section: { minWidth: 0, backgroundColor: colors.card, borderRadius: 16, paddingHorizontal: 15, borderWidth: 1, borderColor: colors.border },
-  sectionWide: { flex: 1 },
+  edit: { minHeight: 44, borderRadius: 10, flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start',
+    gap: 6, paddingHorizontal: 12, marginTop: 13, backgroundColor: colors.highlight },
+  editLabel: { fontSize: 13, fontWeight: '800', color: colors.navy },
+  section: { backgroundColor: colors.card, borderRadius: 16, paddingHorizontal: 15, borderWidth: 1, borderColor: colors.border },
   sectionTitle: { fontSize: 16, fontWeight: '800', color: colors.text, paddingTop: 13, paddingBottom: 8 },
   detail: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 9, borderTopWidth: 1, borderColor: colors.border },
   iconCell: { width: 27, alignItems: 'center', justifyContent: 'center' },
   detailText: { flex: 1, minWidth: 0 },
   label: { fontSize: 12, fontWeight: '600', color: colors.textMuted },
   detailValue: { fontSize: 14, lineHeight: 19, color: colors.text, marginTop: 2 },
-  verified: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  verifiedLabel: { fontSize: 11, fontWeight: '700', color: colors.success },
-  verifyButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 5 },
-  link: { color: colors.primary, fontSize: 13, fontWeight: '700' },
-  verification: { paddingBottom: 8, paddingLeft: 36 },
-  verificationHint: { color: colors.textMuted, fontSize: 12, lineHeight: 18 },
-  verificationActions: { marginTop: 5, flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  verifyAction: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8, borderWidth: 1, borderColor: colors.border, borderRadius: 7 },
-  feedback: { fontSize: 12, lineHeight: 17, color: colors.textMuted, paddingVertical: 6 },
-  accountRow: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 46, paddingVertical: 5, borderTopWidth: 1, borderColor: colors.border },
-  accountLabel: { flex: 1, fontSize: 14, fontWeight: '600', color: colors.text },
-  danger: { color: colors.danger },
+  history: { flexDirection: 'row', alignItems: 'center', minHeight: 51, gap: 9, marginTop: 12, paddingHorizontal: 15,
+    backgroundColor: colors.card, borderRadius: 14, borderWidth: 1, borderColor: colors.border },
+  historyLabel: { flex: 1, fontSize: 14, fontWeight: '700', color: colors.text },
   pressed: { opacity: 0.65 },
 });
-
-

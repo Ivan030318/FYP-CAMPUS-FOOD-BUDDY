@@ -15,6 +15,7 @@ import ProfileScreen from '../screens/profile/ProfileScreen';
 import EditProfileScreen from '../screens/profile/EditProfileScreen';
 import DiningHistoryScreen from '../screens/history/DiningHistoryScreen';
 import BlockedUsersScreen from '../screens/profile/BlockedUsersScreen';
+import SettingsScreen from '../screens/profile/SettingsScreen';
 import UpdatesScreen from '../screens/updates/UpdatesScreen';
 import { colors } from '../theme/colors';
 import type { MatchCandidate } from '../services/matchService';
@@ -42,6 +43,7 @@ export type RequestsStackParamList = {
 
 export type ProfileStackParamList = {
   ProfileHome: undefined;
+  Settings: undefined;
   EditProfile: { selectedRestaurant?: string } | undefined;
   DiningHistory: undefined;
   BlockedUsers: undefined;
@@ -121,6 +123,7 @@ function ProfileStack() {
         component={EditProfileScreen}
         options={{ title: 'Edit Profile' }}
       />
+      <ProfileStackNav.Screen name="Settings" component={SettingsScreen} options={{ title: 'Settings', headerTitle: '' }} />
       <ProfileStackNav.Screen
         name="DiningHistory"
         component={DiningHistoryScreen}
