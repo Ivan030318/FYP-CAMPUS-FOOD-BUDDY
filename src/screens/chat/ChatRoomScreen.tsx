@@ -6,7 +6,6 @@ import {
   FlatList,
   Pressable,
   StyleSheet,
-  KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
 } from 'react-native';
@@ -26,6 +25,7 @@ import { LiveArrival } from '../../components/LiveArrival';
 import { Avatar } from '../../components/Avatar';
 import { useIsFocused } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
+import { ChatKeyboardView } from './ChatKeyboardView';
 
 type Props = NativeStackScreenProps<ChatsStackParamList, 'ChatRoom'>;
 
@@ -164,14 +164,11 @@ export default function ChatRoomScreen({ route, navigation }: Props) {
   };
 
   return (
-    <KeyboardAvoidingView
-      style={styles.flex}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={90}
-    >
+    <ChatKeyboardView focused={isFocused} style={styles.flex}>
       {firebaseUser && otherUserId && !isBlocked && isFocused ? <LiveArrival key={chatId} chatId={chatId} uid={firebaseUser.uid} otherUid={otherUserId} otherName={otherUserName} /> : null}
       <FlatList
         ref={listRef}
+        style={styles.messageList}
         data={messagesReady ? messages : []}
         keyExtractor={(item) => item.message_id}
         contentContainerStyle={styles.list}
@@ -254,12 +251,13 @@ export default function ChatRoomScreen({ route, navigation }: Props) {
         {draft.length >= 800 ? <Text style={styles.counter}>{draft.length}/1000</Text> : null}
       </View>
       {dialog}
-    </KeyboardAvoidingView>
+    </ChatKeyboardView>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: colors.card, width: '100%', maxWidth: 860, alignSelf: 'center' },
+  messageList: { flex: 1, minHeight: 0 },
   list: { paddingHorizontal: 16, paddingVertical: 12, flexGrow: 1 },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 12, gap: 8 },
   emptyAvatar: { padding: 4, borderRadius: 32, borderWidth: 1, borderColor: colors.border, marginTop: 4 },
