@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, FlatList, ActivityIndicator, Pressable, Alert, RefreshControl } from 'react-native';
+import { View, Text, StyleSheet, FlatList, ActivityIndicator, Pressable, RefreshControl } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -12,20 +12,23 @@ import { colors } from '../../theme/colors';
 import { Ionicons } from '@expo/vector-icons';
 import { LoadError } from '../../components/LoadError';
 import { ScreenHeading } from '../../components/ScreenHeading';
+import { EmptyState } from '../../components/EmptyState';
+import { useConfirmAction } from '../../components/ConfirmAction';
 import type { ChatsStackParamList, MainTabParamList, RequestsStackParamList } from '../../navigation/MainTabs';
 import type { FoodBuddyRequest, PublicUserProfile } from '../../types';
 
 type Tab = 'incoming' | 'outgoing';
 type Props = NativeStackScreenProps<RequestsStackParamList, 'RequestsList'>;
-type Outcome = { kind: 'accepted'; chat: ChatsStackParamList['ChatRoom'] } | { kind: 'declined' };
+type Outcome = { kind: 'accepted'; chat: ChatsStackParamList['ChatRoom'] } | { kind: 'declined' | 'cancelled' };
 
-export default function RequestsScreen({ navigation }: Props) {
+export default function RequestsScreen({ navigation, route }: Props) {
   const insets = useSafeAreaInsets();
   const { profile, firebaseUser } = useAuth();
   const [requests, setRequests] = useState<FoodBuddyRequest[]>([]);
   const [usersById, setUsersById] = useState<Record<string, PublicUserProfile>>({});
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState<Tab>('incoming');
+  const [tab, setTab] = useState<Tab>(route.params?.tab ?? 'incoming');
+  const { confirm, dialog } = useConfirmAction();
   const [responding, setResponding] = useState<{ id: string; accept: boolean } | null>(null);
   const respondingRef = useRef(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
@@ -34,6 +37,13 @@ export default function RequestsScreen({ navigation }: Props) {
   const [loadError, setLoadError] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
+
+  useEffect(() => {
+    if (!route.params?.tab) return;
+    setTab(route.params.tab);
+    setOutcome(null);
+    navigation.setParams({ tab: undefined });
+  }, [navigation, route.params?.tab]);
 
   useEffect(() => {
     if (!firebaseUser) return;
@@ -64,14 +74,15 @@ export default function RequestsScreen({ navigation }: Props) {
     return () => { active = false; };
   }, [requests, firebaseUser]);
 
+  const blocked = profile?.blocked_users;
   const incoming = useMemo(
     () =>
-      requests.filter((r) => r.recipient_id === firebaseUser?.uid && r.status === 'pending'),
-    [requests, firebaseUser]
+      requests.filter((r) => r.recipient_id === firebaseUser?.uid && r.status === 'pending' && !blocked?.includes(r.requester_id)),
+    [requests, firebaseUser, blocked]
   );
   const outgoing = useMemo(
-    () => requests.filter((r) => r.requester_id === firebaseUser?.uid),
-    [requests, firebaseUser]
+    () => requests.filter((r) => r.requester_id === firebaseUser?.uid && !blocked?.includes(r.recipient_id)),
+    [requests, firebaseUser, blocked]
   );
 
   const handleRespond = async (request: FoodBuddyRequest, accept: boolean) => {
@@ -98,19 +109,19 @@ export default function RequestsScreen({ navigation }: Props) {
     }
   };
 
-  const confirmCancel = (request: FoodBuddyRequest, studentName: string) => {
-    Alert.alert('Cancel request?', `Your pending request to ${studentName} will be removed.`, [
-      { text: 'Keep Request', style: 'cancel' },
-      { text: 'Cancel Request', style: 'destructive', onPress: () => { void handleCancel(request); } },
-    ]);
+  const confirmCancel = (request: FoodBuddyRequest, studentName?: string) => {
+    confirm({ title: 'Cancel request?', message: studentName ? `This will remove your request to ${studentName}.` : 'This will withdraw your pending buddy request.', cancelLabel: 'Keep request',
+      confirmLabel: 'Cancel request', danger: true, onConfirm: () => { void handleCancel(request); } });
   };
 
   const handleCancel = async (request: FoodBuddyRequest) => {
     if (!firebaseUser) return;
     setCancellingId(request.request_id);
     setActionError('');
+    setOutcome(null);
     try {
       await cancelBuddyRequest(request, firebaseUser.uid);
+      setOutcome({ kind: 'cancelled' });
     } catch (err: any) {
       setActionError(err?.message ?? 'Could not cancel this request. Please try again.');
     } finally {
@@ -138,6 +149,8 @@ export default function RequestsScreen({ navigation }: Props) {
   if (loadError) return <LoadError title="Could not load requests" onRetry={() => setRetryKey((key) => key + 1)} />;
 
   const data = tab === 'incoming' ? incoming : outgoing;
+  const outcomeTitle = outcome?.kind === 'accepted' ? 'Request accepted' : outcome?.kind === 'declined' ? 'Request declined' : 'Request cancelled';
+  const selectTab = (next: Tab) => { setTab(next); setOutcome(null); setActionError(''); };
   return (
     <View style={styles.flex}>
       <View style={[styles.hero, { paddingTop: insets.top + 12 }]}>
@@ -145,7 +158,7 @@ export default function RequestsScreen({ navigation }: Props) {
       </View>
       <View style={styles.tabRow}>
         <Pressable
-          onPress={() => setTab('incoming')}
+          onPress={() => selectTab('incoming')}
           accessibilityRole="tab"
           accessibilityState={{ selected: tab === 'incoming' }}
           style={[styles.tab, tab === 'incoming' && styles.tabActive]}
@@ -154,7 +167,7 @@ export default function RequestsScreen({ navigation }: Props) {
           <Text style={[styles.tabCount, tab === 'incoming' && styles.tabCountActive]}>{incoming.length}</Text>
         </Pressable>
         <Pressable
-          onPress={() => setTab('outgoing')}
+          onPress={() => selectTab('outgoing')}
           accessibilityRole="tab"
           accessibilityState={{ selected: tab === 'outgoing' }}
           style={[styles.tab, tab === 'outgoing' && styles.tabActive]}
@@ -168,8 +181,7 @@ export default function RequestsScreen({ navigation }: Props) {
         <View style={styles.outcomeHeading}>
           <Ionicons name={outcome.kind === 'accepted' ? 'checkmark-circle' : 'information-circle'} size={23} color={colors.success} />
           <View style={styles.outcomeText}>
-            <Text accessibilityLiveRegion="polite" style={styles.outcomeTitle}>{outcome.kind === 'accepted' ? 'Request accepted' : 'Request declined'}</Text>
-            {outcome.kind === 'accepted' ? <Text style={styles.outcomeSubtitle}>Your conversation is ready.</Text> : null}
+            <Text accessibilityLiveRegion="polite" style={styles.outcomeTitle}>{outcomeTitle}</Text>
           </View>
           <Pressable accessibilityRole="button" accessibilityLabel="Dismiss request update" onPress={() => setOutcome(null)} style={styles.dismiss}>
             <Ionicons name="close" size={19} color={colors.textMuted} />
@@ -188,17 +200,14 @@ export default function RequestsScreen({ navigation }: Props) {
         contentContainerStyle={styles.list}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
         ListEmptyComponent={outcome?.kind === 'accepted' && tab === 'incoming' ? undefined :
-          <View style={styles.centered}>
-            <View style={styles.emptyIcon}><Ionicons name={tab === 'incoming' ? 'people-outline' : 'paper-plane-outline'} size={27} color={colors.primary} /></View>
-            <Text style={styles.emptyTitle}>{tab === 'incoming' ? 'No incoming requests' : 'No sent requests'}</Text>
-            <Text style={styles.emptyText}>{tab === 'incoming' ? 'New buddy requests will appear here.' : 'Find someone in Discover to send a request.'}</Text>
-          </View>
+          <EmptyState icon={tab === 'incoming' ? 'people-outline' : 'paper-plane-outline'}
+            title={tab === 'incoming' ? 'No incoming requests' : 'No sent requests'}
+            action={tab === 'outgoing' ? { label: 'Find a buddy', onPress: () => navigation.getParent<BottomTabNavigationProp<MainTabParamList>>()?.navigate('MatchesTab') } : undefined} />
         }
         renderItem={({ item }) => {
           const otherId = tab === 'incoming' ? item.requester_id : item.recipient_id;
           const other = usersById[otherId];
           const otherName = other?.display_name ?? 'Student';
-          const blocked = !!profile?.blocked_users.includes(otherId);
           const summary = <>
             <Avatar name={otherName} uri={other?.profile_photo_url} />
             <View style={styles.identity}>
@@ -210,7 +219,6 @@ export default function RequestsScreen({ navigation }: Props) {
           </>;
           return (
             <View style={styles.card}>
-              {blocked ? <View style={styles.profileRow}>{summary}</View> : (
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={`View profile for ${otherName}`}
@@ -221,7 +229,6 @@ export default function RequestsScreen({ navigation }: Props) {
                   <Text style={styles.profileLabel}>View profile</Text>
                   <Ionicons name="chevron-forward" size={16} color={colors.primary} />
                 </Pressable>
-              )}
               <View style={styles.cardBody}>
                 {tab === 'incoming' && (
                   <View style={styles.actions}>
@@ -243,13 +250,14 @@ export default function RequestsScreen({ navigation }: Props) {
                   </View>
                 )}
                 {tab === 'outgoing' && item.status === 'pending' ? (
-                  <Button title="Cancel Request" variant="outline" onPress={() => confirmCancel(item, otherName)} loading={cancellingId === item.request_id} style={styles.cancelButton} />
+                  <Button title="Cancel request" variant="outline" onPress={() => confirmCancel(item, other?.display_name)} disabled={!!cancellingId} loading={cancellingId === item.request_id} style={styles.cancelButton} />
                 ) : null}
               </View>
             </View>
           );
         }}
       />
+      {dialog}
     </View>
   );
 }
@@ -257,10 +265,6 @@ export default function RequestsScreen({ navigation }: Props) {
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: colors.background, width: '100%', maxWidth: 880, alignSelf: 'center' },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  centered: { alignItems: 'center', justifyContent: 'center', padding: 28, backgroundColor: colors.card, borderRadius: 16, borderWidth: 1, borderColor: colors.border },
-  emptyIcon: { width: 56, height: 56, borderRadius: 18, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
-  emptyTitle: { color: colors.text, fontSize: 16, fontWeight: '700', marginBottom: 6 },
-  emptyText: { color: colors.textMuted, textAlign: 'center', lineHeight: 20, maxWidth: 280 },
   hero: { paddingHorizontal: 20, paddingBottom: 12 },
   tabRow: {
     flexDirection: 'row',
@@ -289,7 +293,6 @@ const styles = StyleSheet.create({
   outcomeHeading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   outcomeText: { flex: 1, minWidth: 0 },
   outcomeTitle: { color: colors.success, fontSize: 15, fontWeight: '800' },
-  outcomeSubtitle: { color: colors.text, fontSize: 13, marginTop: 2 },
   dismiss: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   openChat: { alignSelf: 'flex-start', marginLeft: 31, marginTop: 6, minHeight: 44 },
   list: { paddingHorizontal: 20, paddingBottom: 32, flexGrow: 1 },

@@ -1,10 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
 import { subscribeToSuspensions, restoreAccount } from '../../services/suspensionService';
 import { getUsersByIds } from '../../services/userService';
 import { Button } from '../../components/Button';
 import { LoadError } from '../../components/LoadError';
 import { ScreenHeading } from '../../components/ScreenHeading';
+import { Notice } from '../../components/Notice';
+import { EmptyState } from '../../components/EmptyState';
+import { useConfirmAction } from '../../components/ConfirmAction';
 import { colors } from '../../theme/colors';
 import type { AccountSuspension, PublicUserProfile } from '../../types';
 
@@ -15,6 +18,8 @@ export default function AdminAccountsScreen() {
   const [loadError, setLoadError] = useState(false);
   const [restoringId, setRestoringId] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
+  const [feedback, setFeedback] = useState<{ message: string; tone: 'error' | 'success' }>();
+  const { confirm, dialog } = useConfirmAction();
 
   useEffect(() => {
     setLoading(true);
@@ -32,18 +37,18 @@ export default function AdminAccountsScreen() {
   }, [suspensions]);
 
   const confirmRestore = (item: AccountSuspension, name: string) => {
-    Alert.alert(`Restore ${name}?`, 'This student will regain access to the app immediately.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Restore Account', onPress: () => { void handleRestore(item.user_id); } },
-    ]);
+    confirm({ title: `Restore ${name}?`, message: 'This will give the student access to the app again.',
+      confirmLabel: 'Restore account', onConfirm: () => { void handleRestore(item.user_id); } });
   };
 
   const handleRestore = async (userId: string) => {
     setRestoringId(userId);
+    setFeedback(undefined);
     try {
       await restoreAccount(userId);
+      setFeedback({ message: 'Account restored', tone: 'success' });
     } catch (error: any) {
-      Alert.alert('Could not restore account', error?.message ?? 'Please try again.');
+      setFeedback({ message: 'Could not restore this account. Please try again.', tone: 'error' });
     } finally {
       setRestoringId(null);
     }
@@ -53,26 +58,30 @@ export default function AdminAccountsScreen() {
   if (loadError) return <LoadError title="Could not load suspended accounts" onRetry={() => setRetryKey((key) => key + 1)} />;
 
   return (
+    <View style={styles.screen}>
+    {feedback ? <View style={styles.feedback}><Notice {...feedback} /></View> : null}
     <FlatList
       data={suspensions}
       keyExtractor={(item) => item.user_id}
       contentContainerStyle={styles.list}
       ListHeaderComponent={<View style={styles.header}><ScreenHeading title="Account Safety" icon="shield-checkmark-outline" /></View>}
-      ListEmptyComponent={<View style={styles.emptyCard}><Text style={styles.emptyTitle}>No suspended accounts</Text></View>}
+      ListEmptyComponent={<EmptyState icon="shield-checkmark-outline" title="No suspended accounts" />}
       renderItem={({ item }) => {
         const name = usersById[item.user_id]?.display_name ?? 'Student account';
         return <View style={styles.card}>
           <Text style={styles.name}>{name}</Text>
           <Text style={styles.reason} numberOfLines={3}>{item.reason}</Text>
           <Text style={styles.date}>Suspended {new Date(item.suspended_at).toLocaleDateString()}</Text>
-          <Button title="Restore Account" variant="outline" onPress={() => confirmRestore(item, name)} loading={restoringId === item.user_id} style={styles.button} />
+          <Button title="Restore account" variant="outline" onPress={() => confirmRestore(item, name)} disabled={!!restoringId} loading={restoringId === item.user_id} style={styles.button} />
         </View>;
       }}
-    />
+    />{dialog}</View>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  feedback: { width: '100%', maxWidth: 880, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 10 },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background },
   list: { flexGrow: 1, padding: 20, width: '100%', maxWidth: 880, alignSelf: 'center' },
   header: { paddingBottom: 20 },
@@ -81,6 +90,4 @@ const styles = StyleSheet.create({
   reason: { color: colors.text, fontSize: 13, lineHeight: 19, marginTop: 8 },
   date: { color: colors.textMuted, fontSize: 12, marginTop: 8 },
   button: { marginTop: 14, paddingVertical: 11 },
-  emptyCard: { padding: 24, alignItems: 'center', backgroundColor: colors.card, borderRadius: 16, borderWidth: 1, borderColor: colors.border },
-  emptyTitle: { color: colors.text, fontSize: 16, fontWeight: '700' },
 });

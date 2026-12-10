@@ -84,6 +84,6 @@ export async function sendMessage(
   await batch.commit();
 }
 
-export async function markChatRead(chatId: string, uid: string): Promise<void> {
-  await updateDoc(doc(chatsCol, chatId), new FieldPath('last_read_at', uid), Date.now());
+export async function markChatRead(chatId: string, uid: string, readThrough: number): Promise<void> {
+  await updateDoc(doc(chatsCol, chatId), new FieldPath('last_read_at', uid), readThrough);
 }

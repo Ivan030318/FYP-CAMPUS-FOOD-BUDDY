@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { useAuth } from '../../context/AuthContext';
@@ -17,14 +18,18 @@ export default function MatchListScreen({ navigation }: Props) {
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [retryKey, setRetryKey] = useState(0);
+  const requestVersion = useRef(0);
+  const hasLoaded = useRef(false);
   const load = useCallback(async () => {
-    if (!profile) return;
+    const version = ++requestVersion.current;
     setLoadError('');
     try {
+      if (!profile) return;
       const [others, myRequests] = await Promise.all([
         getAllOtherUsers(profile.user_id),
         getMyRequests(profile.user_id),
       ]);
+      if (version !== requestVersion.current) return;
       const unavailableUserIds = myRequests
         .filter((request) => request.status === 'pending' || request.status === 'accepted')
         .map((request) =>
@@ -32,20 +37,27 @@ export default function MatchListScreen({ navigation }: Props) {
         );
       setMatches(buildMatchList(profile, others, unavailableUserIds));
     } catch (error: any) {
+      if (version !== requestVersion.current) return;
       setMatches([]);
-      setLoadError(error?.message ?? 'Could not load matches. Pull down to try again.');
+      setLoadError('Could not load matches. Please try again.');
+    } finally {
+      if (version === requestVersion.current) {
+        hasLoaded.current = true;
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   }, [profile]);
 
-  useEffect(() => {
-    setLoading(true);
-    load().finally(() => setLoading(false));
-  }, [load, retryKey]);
+  useFocusEffect(useCallback(() => {
+    if (!hasLoaded.current) setLoading(true);
+    void load();
+    return () => { requestVersion.current++; };
+  }, [load, retryKey]));
 
   const onRefresh = async () => {
     setRefreshing(true);
     await load();
-    setRefreshing(false);
   };
 
   const profileIncomplete = !hasDiningPreferences(profile);

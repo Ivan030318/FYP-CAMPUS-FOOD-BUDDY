@@ -1,4 +1,4 @@
-import { collection, deleteDoc, doc, getDoc, onSnapshot, query, setDoc, type Unsubscribe } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDoc, onSnapshot, query, type Unsubscribe } from 'firebase/firestore';
 import { firestore } from '../config/firebase';
 import type { AccountSuspension } from '../types';
 
@@ -22,16 +22,6 @@ export function subscribeToSuspensions(
     ),
     onError
   );
-}
-
-export async function suspendAccount(adminUid: string, userId: string, reason: string): Promise<void> {
-  if (adminUid === userId) throw new Error('You cannot suspend your own administrator account.');
-  await setDoc(doc(suspensionsCol, userId), {
-    user_id: userId,
-    reason: reason.trim() || 'Account suspended after a moderation review.',
-    suspended_at: Date.now(),
-    suspended_by: adminUid,
-  });
 }
 
 export async function restoreAccount(userId: string): Promise<void> {

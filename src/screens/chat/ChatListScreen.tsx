@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, FlatList, Pressable, ActivityIndicator, RefreshControl } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { useAuth } from '../../context/AuthContext';
 import { hasUnreadMessage, subscribeToMyChats } from '../../services/chatService';
 import { getUsersByIds } from '../../services/userService';
@@ -9,8 +10,9 @@ import { colors } from '../../theme/colors';
 import { Ionicons } from '@expo/vector-icons';
 import { LoadError } from '../../components/LoadError';
 import { ScreenHeading } from '../../components/ScreenHeading';
+import { EmptyState } from '../../components/EmptyState';
 import type { Chat, PublicUserProfile } from '../../types';
-import type { ChatsStackParamList } from '../../navigation/MainTabs';
+import type { ChatsStackParamList, MainTabParamList } from '../../navigation/MainTabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 type Props = NativeStackScreenProps<ChatsStackParamList, 'ChatList'>;
@@ -107,11 +109,8 @@ export default function ChatListScreen({ navigation }: Props) {
         </View>
       }
       ListEmptyComponent={
-        <View style={styles.empty}>
-          <View style={styles.emptyIcon}><Ionicons name="chatbubbles-outline" color={colors.primary} size={23} /></View>
-          <Text style={styles.emptyTitle}>{unreadOnly ? 'No unread messages' : 'No conversations yet'}</Text>
-          {!unreadOnly ? <Text style={styles.emptyText}>Accepted buddy requests turn into chats.</Text> : null}
-        </View>
+        <EmptyState icon="chatbubbles-outline" title={unreadOnly ? 'No unread messages' : 'No conversations yet'}
+          action={unreadOnly ? undefined : { label: 'View requests', onPress: () => navigation.getParent<BottomTabNavigationProp<MainTabParamList>>()?.navigate('RequestsTab') }} />
       }
       renderItem={({ item }) => {
         const otherId = item.user_ids.find((id) => id !== firebaseUser?.uid);
@@ -151,10 +150,6 @@ export default function ChatListScreen({ navigation }: Props) {
 
 const styles = StyleSheet.create({
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 },
-  emptyIcon: { width: 56, height: 56, borderRadius: 18, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
-  emptyTitle: { color: colors.text, fontSize: 16, fontWeight: '700', marginBottom: 6 },
-  emptyText: { color: colors.textMuted, lineHeight: 20 },
-  empty: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, padding: 24, borderRadius: 16, alignItems: 'center' },
   list: { paddingHorizontal: 20, paddingBottom: 32, flexGrow: 1, width: '100%', maxWidth: 880, alignSelf: 'center' },
   intro: { paddingBottom: 16 },
   filters: { flexDirection: 'row', gap: 8, marginTop: 12 },

@@ -26,7 +26,7 @@ export function LoadError({
 
 const styles = StyleSheet.create({
   container: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, backgroundColor: colors.background },
-  icon: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFEDEA', marginBottom: 14 },
+  icon: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.dangerSoft, marginBottom: 14 },
   iconText: { color: colors.danger, fontSize: 22, fontWeight: '700' },
   title: { color: colors.text, fontWeight: '700', fontSize: 17, textAlign: 'center' },
   message: { color: colors.textMuted, fontSize: 13, lineHeight: 19, textAlign: 'center', marginTop: 7, maxWidth: 270 },

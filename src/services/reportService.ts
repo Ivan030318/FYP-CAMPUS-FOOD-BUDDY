@@ -1,4 +1,4 @@
-import { collection, doc, getDoc, getDocFromServer, onSnapshot, query, setDoc, updateDoc, type Unsubscribe } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocFromServer, onSnapshot, query, setDoc, updateDoc, writeBatch, type Unsubscribe } from 'firebase/firestore';
 import { firestore } from '../config/firebase';
 import type { Report, ReportStatus } from '../types';
 
@@ -62,4 +62,23 @@ export async function resolveReport(reportId: string, adminUid: string): Promise
     resolved_at: Date.now(),
     resolved_by: adminUid,
   });
+}
+
+export async function suspendReportedAccount(report: Report, adminUid: string): Promise<void> {
+  const userId = report.reported_user_id;
+  if (adminUid === userId) throw new Error('You cannot suspend your own administrator account.');
+  const now = Date.now();
+  const batch = writeBatch(firestore);
+  batch.set(doc(firestore, 'accountSuspensions', userId), {
+    user_id: userId,
+    reason: report.reason.trim() || 'Account suspended after a moderation review.',
+    suspended_at: now,
+    suspended_by: adminUid,
+  });
+  batch.update(doc(reportsCol, report.report_id), {
+    status: 'resolved' as ReportStatus,
+    resolved_at: now,
+    resolved_by: adminUid,
+  });
+  await batch.commit();
 }

@@ -7,17 +7,23 @@ import { updateUserProfile } from '../../services/userService';
 import { Avatar } from '../../components/Avatar';
 import { TextField } from '../../components/TextField';
 import { Button } from '../../components/Button';
+import { Notice } from '../../components/Notice';
 import { colors } from '../../theme/colors';
 import { FOOD_PREFERENCES, MEAL_TIMES, formatMealTime } from '../../types';
 import { NearbyRestaurants } from '../../components/NearbyRestaurants';
 import type { ProfileStackParamList } from '../../navigation/MainTabs';
+
+const NO_PREFERENCE = 'No Specific Preference';
 
 export default function EditProfileScreen({ route, navigation }: NativeStackScreenProps<ProfileStackParamList, 'EditProfile'>) {
   const { profile, firebaseUser, refreshProfile } = useAuth();
   const wide = useWindowDimensions().width >= 850;
   const [showSpot, setShowSpot] = useState(false);
   const [foodPreferences, setFoodPreferences] = useState<string[]>(
-    profile?.food_preferences ?? []
+    () => {
+      const saved = profile?.food_preferences ?? [];
+      return saved.length > 1 ? saved.filter(food => food !== NO_PREFERENCE) : saved;
+    }
   );
   const [mealTimes, setMealTimes] = useState<string[]>(profile?.available_meal_times ?? []);
   const [diningLocation, setDiningLocation] = useState(profile?.dining_location ?? '');
@@ -27,6 +33,7 @@ export default function EditProfileScreen({ route, navigation }: NativeStackScre
   const [bio, setBio] = useState(profile?.bio ?? '');
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState('');
+  const [spotPicked, setSpotPicked] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const selectedRestaurant = route.params?.selectedRestaurant;
 
@@ -34,7 +41,8 @@ export default function EditProfileScreen({ route, navigation }: NativeStackScre
     setShowSpot(true);
     setDiningLocation(name.trim().slice(0, 100));
     setSaveFailed(false);
-    setSaveMessage('Restaurant selected. Save to keep it.');
+    setSaveMessage('');
+    setSpotPicked(true);
   }, []);
 
   useEffect(() => {
@@ -74,7 +82,8 @@ export default function EditProfileScreen({ route, navigation }: NativeStackScre
         } : {}),
       });
       await refreshProfile();
-      setSaveMessage('Profile saved successfully.');
+      setSpotPicked(false);
+      setSaveMessage('Profile saved');
     } catch (err: any) {
       setSaveFailed(true);
       setSaveMessage(err?.code === 'permission-denied' ? 'Could not save. The latest Firestore rules may need to be published.' : 'Could not save your profile. Check your connection and try again.');
@@ -88,12 +97,11 @@ export default function EditProfileScreen({ route, navigation }: NativeStackScre
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         {profile ? <View style={styles.identity}>
           <Avatar name={profile.display_name} uri={profile.profile_photo_url} size={46} />
-          <View style={styles.identityText}><Text style={styles.name}>{profile.display_name}</Text><Text style={styles.hint}>Student profile</Text></View>
+          <View style={styles.identityText}><Text style={styles.name}>{profile.display_name}</Text></View>
         </View> : null}
         <View style={[styles.columns, wide && styles.columnsWide]}>
           <View style={[styles.panel, wide && styles.panelWide]}>
             <Text accessibilityRole="header" style={styles.panelTitle}>Dining preferences</Text>
-            <Text style={styles.hint}>Used to match you with a food buddy.</Text>
             <View style={styles.fieldGroup}>
               <Text style={styles.fieldTitle}>When can you eat?</Text>
               <View style={styles.options}>
@@ -104,8 +112,10 @@ export default function EditProfileScreen({ route, navigation }: NativeStackScre
             <View style={styles.fieldGroup}>
               <Text style={styles.fieldTitle}>What do you like to eat?</Text>
               <View style={styles.options}>
-                {FOOD_PREFERENCES.map(food => <Choice key={food} label={food === 'No Specific Preference' ? 'No preference' : food}
-                  selected={foodPreferences.includes(food)} onPress={() => toggle(foodPreferences, setFoodPreferences, food)} />)}
+                {FOOD_PREFERENCES.map(food => <Choice key={food} label={food === NO_PREFERENCE ? 'No preference' : food}
+                  selected={foodPreferences.includes(food)} onPress={() => setFoodPreferences(current => current.includes(food)
+                    ? current.filter(value => value !== food)
+                    : food === NO_PREFERENCE ? [food] : [...current.filter(value => value !== NO_PREFERENCE), food])} />)}
               </View>
             </View>
             <Pressable accessibilityRole="button" accessibilityLabel="Usual dining spot" accessibilityState={{ expanded: showSpot }} onPress={() => setShowSpot(value => !value)} style={styles.spotRow}>
@@ -138,7 +148,7 @@ export default function EditProfileScreen({ route, navigation }: NativeStackScre
         </View>
       </ScrollView>
       <View style={styles.footer}><View style={[styles.footerInner, wide && styles.footerWide]}>
-        {saveMessage ? <Text accessibilityRole="alert" style={[styles.saveMessage, wide && styles.saveMessageWide, saveFailed && styles.saveError]}>{saveMessage}</Text> : null}
+        {saveMessage || spotPicked ? <Notice message={saveMessage || 'Restaurant selected · Save to keep it'} tone={saveFailed ? 'error' : spotPicked ? 'info' : 'success'} style={wide ? styles.saveMessageWide : styles.saveMessage} /> : null}
         <Button title="Save changes" onPress={handleSave} loading={saving} style={wide ? styles.saveWide : undefined} />
       </View></View>
     </KeyboardAvoidingView>
@@ -190,9 +200,8 @@ const styles = StyleSheet.create({
   footerInner: { paddingVertical: 9, paddingHorizontal: 18, width: '100%', maxWidth: 1030, alignSelf: 'center' },
   footerWide: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 15 },
   saveWide: { minWidth: 155, paddingHorizontal: 18 },
-  saveMessage: { color: colors.primary, marginBottom: 5, fontSize: 13, lineHeight: 19 },
-  saveMessageWide: { flex: 1, marginBottom: 0 },
-  saveError: { color: colors.danger },
+  saveMessage: { marginBottom: 6 },
+  saveMessageWide: { flex: 1 },
 });
 
 

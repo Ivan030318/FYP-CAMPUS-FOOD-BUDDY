@@ -8,7 +8,6 @@ import {
   StyleSheet,
   KeyboardAvoidingView,
   Platform,
-  Alert,
   ActivityIndicator,
 } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -17,6 +16,9 @@ import { markChatRead, subscribeToMessages, sendMessage } from '../../services/c
 import { submitReport } from '../../services/reportService';
 import { blockUser } from '../../services/userService';
 import { LoadError } from '../../components/LoadError';
+import { Notice } from '../../components/Notice';
+import { useConfirmAction } from '../../components/ConfirmAction';
+import { Button } from '../../components/Button';
 import { colors } from '../../theme/colors';
 import type { Message } from '../../types';
 import type { ChatsStackParamList } from '../../navigation/MainTabs';
@@ -50,27 +52,32 @@ export default function ChatRoomScreen({ route, navigation }: Props) {
   const isFocused = useIsFocused();
   const { firebaseUser, profile, refreshProfile } = useAuth();
   const [messages, setMessages] = useState<Message[]>([]);
-  const [messagesReady, setMessagesReady] = useState(false);
+  const [readyChatId, setReadyChatId] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const [composerFocused, setComposerFocused] = useState(false);
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState('');
   const [loadError, setLoadError] = useState('');
   const [retryKey, setRetryKey] = useState(0);
-  const [showSafety, setShowSafety] = useState(false);
+  const [safety, setSafety] = useState<'menu' | 'report' | null>(null);
+  const [reportSent, setReportSent] = useState(false);
   const [reportReason, setReportReason] = useState('');
   const [reporting, setReporting] = useState(false);
   const [blocking, setBlocking] = useState(false);
   const [safetyError, setSafetyError] = useState('');
+  const { confirm, dialog } = useConfirmAction();
   const listRef = useRef<FlatList<Message>>(null);
   const composerRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const isBlocked = profile?.blocked_users.includes(otherUserId) ?? false;
   const canSend = !!draft.trim() && !sending && !isBlocked;
   const greeting = `Hi ${otherUserName.trim().split(/\s+/)[0] || 'there'}!`;
+  const messagesReady = readyChatId === chatId;
+  const latestMessage = messagesReady ? messages[messages.length - 1] : undefined;
+  const uid = firebaseUser?.uid;
 
   useEffect(() => {
     navigation.setOptions({
-      headerRight: () => <Pressable onPress={() => setShowSafety(visible => !visible)} accessibilityRole="button" accessibilityLabel="Chat safety options" style={styles.menuButton}>
+      headerRight: () => <Pressable onPress={() => { setSafetyError(''); setSafety(current => current ? null : 'menu'); }} accessibilityRole="button" accessibilityLabel="Chat safety options" style={styles.menuButton}>
         <Ionicons name="ellipsis-horizontal" size={23} color={colors.primaryDark} />
       </Pressable>,
     });
@@ -78,16 +85,23 @@ export default function ChatRoomScreen({ route, navigation }: Props) {
 
   useEffect(() => {
     setLoadError('');
-    setMessagesReady(false);
+    setReadyChatId(null);
     const unsubscribe = subscribeToMessages(chatId, (nextMessages) => {
       setMessages(nextMessages);
-      setMessagesReady(true);
-      if (firebaseUser) markChatRead(chatId, firebaseUser.uid).catch(() => undefined);
+      setReadyChatId(chatId);
     }, () => {
       setLoadError('Could not load messages. Check your connection and try again.');
     });
     return unsubscribe;
-  }, [chatId, firebaseUser, retryKey]);
+  }, [chatId, uid, retryKey]);
+
+  const readThrough = latestMessage?.sent_at;
+  const latestSender = latestMessage?.sender_id;
+  useEffect(() => {
+    if (isFocused && !isBlocked && !loadError && uid && readThrough !== undefined && latestSender !== uid) {
+      void markChatRead(chatId, uid, readThrough).catch(() => undefined);
+    }
+  }, [chatId, uid, isFocused, isBlocked, loadError, readThrough, latestSender]);
 
   if (loadError) {
     return <LoadError title="Could not load messages" message={loadError} onRetry={() => setRetryKey((key) => key + 1)} />;
@@ -119,8 +133,8 @@ export default function ChatRoomScreen({ route, navigation }: Props) {
     try {
       await submitReport(firebaseUser.uid, otherUserId, reportReason.trim());
       setReportReason('');
-      setShowSafety(false);
-      Alert.alert('Report submitted', 'Thank you. An administrator will review this report.');
+      setSafety(null);
+      setReportSent(true);
     } catch (error: any) {
       setSafetyError(error?.code === 'permission-denied' ? 'Could not submit. Confirm the latest Firestore Rules are published.' : error?.message ?? 'Could not submit this report.');
     } finally {
@@ -129,10 +143,8 @@ export default function ChatRoomScreen({ route, navigation }: Props) {
   };
 
   const confirmBlock = () => {
-    Alert.alert(`Block ${otherUserName}?`, 'They will be hidden from Matches and you will no longer be able to message them from this chat.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Block User', style: 'destructive', onPress: () => { void handleBlock(); } },
-    ]);
+    confirm({ title: `Block ${otherUserName}?`, message: 'This conversation will be hidden and you won’t be able to message each other.',
+      confirmLabel: 'Block user', danger: true, onConfirm: () => { void handleBlock(); } });
   };
 
   const handleBlock = async () => {
@@ -142,7 +154,7 @@ export default function ChatRoomScreen({ route, navigation }: Props) {
     try {
       await blockUser(firebaseUser.uid, otherUserId);
       await refreshProfile();
-      setShowSafety(false);
+      setSafety(null);
       navigation.goBack();
     } catch (error: any) {
       setSafetyError(error?.code === 'permission-denied' ? 'Could not block. Confirm the latest Firestore Rules are published.' : error?.message ?? 'Could not block this user.');
@@ -160,7 +172,7 @@ export default function ChatRoomScreen({ route, navigation }: Props) {
       {firebaseUser && otherUserId && !isBlocked && isFocused ? <LiveArrival key={chatId} chatId={chatId} uid={firebaseUser.uid} otherUid={otherUserId} otherName={otherUserName} /> : null}
       <FlatList
         ref={listRef}
-        data={messages}
+        data={messagesReady ? messages : []}
         keyExtractor={(item) => item.message_id}
         contentContainerStyle={styles.list}
         keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
@@ -203,11 +215,17 @@ export default function ChatRoomScreen({ route, navigation }: Props) {
           );
         }}
       />
-      {showSafety ? <View style={styles.safetyPanel}>
-        <View style={styles.safetyHeader}><View><Text style={styles.safetyTitle}>Chat safety</Text><Text style={styles.safetyText}>Report or block {otherUserName}.</Text></View><Pressable onPress={() => setShowSafety(false)}><Text style={styles.closeSafety}>Close</Text></Pressable></View>
-        <TextInput value={reportReason} onChangeText={setReportReason} placeholder="Why are you reporting this user?" placeholderTextColor={colors.textMuted} style={styles.reportInput} multiline maxLength={1000} editable={!reporting && !blocking} />
-        {safetyError ? <Text style={styles.safetyError}>{safetyError}</Text> : null}
-        <View style={styles.safetyActions}><Pressable onPress={handleReport} disabled={reporting || blocking} style={styles.reportButton}><Text style={styles.reportButtonText}>{reporting ? 'Sending…' : 'Report'}</Text></Pressable><Pressable onPress={confirmBlock} disabled={reporting || blocking} style={styles.blockButton}><Text style={styles.blockButtonText}>{blocking ? 'Blocking…' : 'Block'}</Text></Pressable></View>
+      {reportSent ? <Notice message="Report submitted" style={styles.reportNotice} /> : null}
+      {safety ? <View style={styles.safetyPanel}>
+        <View style={styles.safetyHeader}><Text style={styles.safetyTitle}>{safety === 'report' ? 'Report user' : 'Chat safety'}</Text><Pressable accessibilityRole="button" onPress={() => setSafety(null)} style={styles.closeControl}><Text style={styles.closeSafety}>Close</Text></Pressable></View>
+        {safety === 'report' ? <TextInput accessibilityLabel="Report reason" value={reportReason} onChangeText={setReportReason} placeholder="Describe the issue…" placeholderTextColor={colors.textMuted} style={styles.reportInput} multiline maxLength={1000} editable={!reporting} /> : null}
+        {safetyError ? <Notice message={safetyError} tone="error" /> : null}
+        <View style={styles.safetyActions}>
+          {safety === 'report' ? <Button title="Submit report" onPress={handleReport} loading={reporting} /> : <>
+            {!reportSent ? <Button title="Report user" variant="outline" onPress={() => { setSafetyError(''); setSafety('report'); }} disabled={blocking} /> : null}
+            <Button title="Block user" variant="danger" onPress={confirmBlock} loading={blocking} />
+          </>}
+        </View>
       </View> : null}
       {isBlocked ? <View style={styles.blockedNotice}><Text style={styles.blockedText}>You blocked {otherUserName}. You can no longer send messages in this chat.</Text></View> : null}
       {sendError ? <Text style={styles.errorText}>{sendError}</Text> : null}
@@ -235,6 +253,7 @@ export default function ChatRoomScreen({ route, navigation }: Props) {
         </View>
         {draft.length >= 800 ? <Text style={styles.counter}>{draft.length}/1000</Text> : null}
       </View>
+      {dialog}
     </KeyboardAvoidingView>
   );
 }
@@ -306,17 +325,13 @@ const styles = StyleSheet.create({
   counter: { textAlign: 'right', color: colors.textMuted, fontSize: 10, marginTop: 4, marginRight: 6 },
   menuButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   safetyPanel: { margin: 12, padding: 14, borderRadius: 14, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
-  safetyHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
+  safetyHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   safetyTitle: { color: colors.text, fontSize: 15, fontWeight: '700' },
-  safetyText: { color: colors.textMuted, fontSize: 12, marginTop: 3 },
+  closeControl: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 6 },
+  reportNotice: { marginHorizontal: 12, marginBottom: 8 },
   closeSafety: { color: colors.primary, fontSize: 13, fontWeight: '600' },
   reportInput: { minHeight: 68, maxHeight: 120, borderWidth: 1, borderColor: colors.border, borderRadius: 10, color: colors.text, padding: 10, marginTop: 12, textAlignVertical: 'top' },
-  safetyActions: { flexDirection: 'row', marginTop: 10, gap: 8 },
-  reportButton: { flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 10, backgroundColor: colors.surface },
-  reportButtonText: { color: colors.text, fontWeight: '700', fontSize: 13 },
-  blockButton: { flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 10, backgroundColor: colors.dangerSoft },
-  blockButtonText: { color: colors.danger, fontWeight: '700', fontSize: 13 },
-  safetyError: { color: colors.danger, fontSize: 12, marginTop: 8 },
+  safetyActions: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 8, gap: 8 },
   blockedNotice: { backgroundColor: colors.warningSoft, padding: 10, borderTopWidth: 1, borderTopColor: colors.border },
   blockedText: { color: colors.text, fontSize: 12, textAlign: 'center' },
 });

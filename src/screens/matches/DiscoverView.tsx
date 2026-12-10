@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { EmptyState } from '../../components/EmptyState';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar } from '../../components/Avatar';
 import { CampusBrand, TableGraphic } from '../../components/CampusBrand';
@@ -96,14 +97,11 @@ export function DiscoverView({ profile, incomplete, matches, loading, refreshing
         </View>
       </> : null}
     </View>}
-    ListEmptyComponent={loading ? <ActivityIndicator accessibilityLabel="Loading matches" color={colors.primary} style={styles.loader} /> : <View style={styles.empty}>
-      <View style={styles.preferencesIcon}><Ionicons name={error ? 'wifi-outline' : 'people-outline'} size={22} color={colors.primary} /></View>
-      <Text style={styles.emptyTitle}>{incomplete ? 'Finish your dining profile' : error ? 'Could not load matches' : activeFilters.length ? 'No matches for these filters' : 'No matches yet'}</Text>
-      <Pressable accessibilityRole="button" onPress={incomplete ? onEdit : error ? onRetry : activeFilters.length ? () => setActive([]) : onEdit} style={styles.emptyAction}>
-        <Text style={styles.edit}>{incomplete ? 'Complete profile' : error ? 'Try again' : activeFilters.length ? 'Clear filters' : 'Edit preferences'}</Text>
-        <Ionicons name="arrow-forward" size={15} color={colors.primary} />
-      </Pressable>
-    </View>}
+    ListEmptyComponent={loading ? <ActivityIndicator accessibilityLabel="Loading matches" color={colors.primary} style={styles.loader} /> :
+      <EmptyState icon={error ? 'wifi-outline' : 'people-outline'}
+        title={error ? 'Could not load matches' : incomplete ? 'Finish your dining profile' : activeFilters.length ? 'No matches for these filters' : 'No matches yet'}
+        action={error ? { label: 'Try again', onPress: onRetry } : incomplete ? { label: 'Complete profile', onPress: onEdit }
+          : activeFilters.length ? { label: 'Clear filters', onPress: () => setActive([]) } : { label: 'Edit preferences', onPress: onEdit }} />}
     renderItem={({ item }) => <CandidateCard item={item} onPress={() => onSelect(item)} />}
   />;
 }
@@ -177,9 +175,6 @@ const styles = StyleSheet.create({
   locationText: { flex: 1 },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 5 },
   tag: { color: colors.success, backgroundColor: colors.secondarySoft, fontSize: 11, fontWeight: '700', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6 },
-  empty: { alignItems: 'center', gap: 8, marginTop: 6, padding: 23, borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
-  emptyTitle: { color: colors.text, fontSize: 16, fontWeight: '800', textAlign: 'center' },
-  emptyAction: { flexDirection: 'row', minHeight: 38, alignItems: 'center', gap: 6 },
   loader: { marginTop: 26 },
   pressed: { opacity: 0.73 },
 });

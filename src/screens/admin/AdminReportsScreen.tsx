@@ -1,12 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
-import { resolveReport, subscribeToReports } from '../../services/reportService';
-import { suspendAccount } from '../../services/suspensionService';
+import { resolveReport, subscribeToReports, suspendReportedAccount } from '../../services/reportService';
 import { getUsersByIds } from '../../services/userService';
 import { Button } from '../../components/Button';
 import { LoadError } from '../../components/LoadError';
 import { ScreenHeading } from '../../components/ScreenHeading';
+import { Notice } from '../../components/Notice';
+import { EmptyState } from '../../components/EmptyState';
+import { useConfirmAction } from '../../components/ConfirmAction';
 import { colors } from '../../theme/colors';
 import type { PublicUserProfile, Report } from '../../types';
 
@@ -22,6 +24,8 @@ export default function AdminReportsScreen() {
   const [usersById, setUsersById] = useState<Record<string, PublicUserProfile>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [outcome, setOutcome] = useState('');
+  const { confirm, dialog } = useConfirmAction();
   const [resolvingId, setResolvingId] = useState<string | null>(null);
   const [suspendingId, setSuspendingId] = useState<string | null>(null);
   const [filter, setFilter] = useState<'pending' | 'resolved' | 'all'>('pending');
@@ -59,12 +63,13 @@ export default function AdminReportsScreen() {
     if (!firebaseUser) return;
     setResolvingId(reportId);
     setError('');
+    setOutcome('');
     try {
       await resolveReport(reportId, firebaseUser.uid);
+      setOutcome('Report marked as resolved');
     } catch (err: any) {
       const message = err?.message ?? 'Could not update this report.';
       setError(message);
-      Alert.alert('Could not resolve report', message);
     } finally {
       setResolvingId(null);
     }
@@ -72,30 +77,21 @@ export default function AdminReportsScreen() {
 
   const confirmSuspend = (report: Report, studentName: string) => {
     if (!firebaseUser) return;
-    Alert.alert(
-      `Suspend ${studentName}?`,
-      'The student will no longer be able to use matching, requests, or chats until an admin restores the account.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Suspend Account', style: 'destructive',
-          onPress: () => { void handleSuspend(report); },
-        },
-      ]
-    );
+    confirm({ title: `Suspend ${studentName}?`, message: 'They won’t be able to use Discover, requests, or chats until an admin restores access.',
+      confirmLabel: 'Suspend account', danger: true, onConfirm: () => { void handleSuspend(report); } });
   };
 
   const handleSuspend = async (report: Report) => {
     if (!firebaseUser) return;
     setSuspendingId(report.report_id);
     setError('');
+    setOutcome('');
     try {
-      await suspendAccount(firebaseUser.uid, report.reported_user_id, `Report: ${report.reason}`);
-      await resolveReport(report.report_id, firebaseUser.uid);
+      await suspendReportedAccount(report, firebaseUser.uid);
+      setOutcome('Account suspended and report resolved');
     } catch (err: any) {
       const message = err?.message ?? 'Could not suspend this account.';
       setError(message);
-      Alert.alert('Could not suspend account', message);
     } finally {
       setSuspendingId(null);
     }
@@ -106,6 +102,8 @@ export default function AdminReportsScreen() {
   if (loadError) return <LoadError title="Could not load reports" onRetry={() => setRetryKey((key) => key + 1)} />;
 
   return (
+    <View style={styles.screen}>
+    {error || outcome ? <View style={styles.feedback}><Notice message={error || outcome} tone={error ? 'error' : 'success'} /></View> : null}
     <FlatList
       data={visibleReports}
       keyExtractor={(item) => item.report_id}
@@ -113,7 +111,6 @@ export default function AdminReportsScreen() {
       ListHeaderComponent={
         <View style={styles.intro}>
           <ScreenHeading title="Reports" icon="flag-outline" />
-          {error ? <Text style={styles.error}>{error}</Text> : null}
           <View style={styles.filters}>
             {(['pending', 'resolved', 'all'] as const).map((option) => (
               <Pressable
@@ -131,7 +128,7 @@ export default function AdminReportsScreen() {
           </View>
         </View>
       }
-      ListEmptyComponent={<View style={styles.centered}><Text style={styles.empty}>No {filter === 'all' ? '' : filter} reports to show.</Text></View>}
+      ListEmptyComponent={<EmptyState icon="flag-outline" title={filter === 'all' ? 'No reports' : `No ${filter} reports`} />}
       renderItem={({ item }) => {
         const reporter = usersById[item.reporter_id]?.display_name ?? 'Unknown student';
         const reported = usersById[item.reported_user_id]?.display_name ?? 'Unknown student';
@@ -144,17 +141,19 @@ export default function AdminReportsScreen() {
             <Text style={styles.label}>Reason</Text><Text style={styles.reason}>{item.reason}</Text>
             {!pending && item.resolved_at ? <Text style={styles.resolvedNote}>Resolved {formatDate(item.resolved_at)}</Text> : null}
             {pending ? <>
-              <Button title="Suspend Account" variant="danger" onPress={() => confirmSuspend(item, reported)} loading={suspendingId === item.report_id} style={styles.button} />
-              <Button title="Mark as Resolved" variant="outline" onPress={() => handleResolve(item.report_id)} loading={resolvingId === item.report_id} style={styles.secondaryButton} />
+              <Button title="Suspend account" variant="danger" onPress={() => confirmSuspend(item, reported)} disabled={!!(suspendingId || resolvingId)} loading={suspendingId === item.report_id} style={styles.button} />
+              <Button title="Mark as resolved" variant="outline" onPress={() => handleResolve(item.report_id)} disabled={!!(suspendingId || resolvingId)} loading={resolvingId === item.report_id} style={styles.secondaryButton} />
             </> : null}
           </View>
         );
       }}
-    />
+    />{dialog}</View>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  feedback: { width: '100%', maxWidth: 880, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 10 },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 },
   list: { padding: 20, flexGrow: 1, width: '100%', maxWidth: 880, alignSelf: 'center' },
   intro: { paddingBottom: 20 },
@@ -163,8 +162,6 @@ const styles = StyleSheet.create({
   filterActive: { backgroundColor: colors.primarySoft, borderColor: '#BCC8FA' },
   filterText: { color: colors.textMuted, fontSize: 12, fontWeight: '700' },
   filterTextActive: { color: colors.primaryDark },
-  error: { color: colors.danger, marginTop: 10, fontSize: 13 },
-  empty: { color: colors.textMuted, textAlign: 'center' },
   card: { backgroundColor: colors.card, borderRadius: 16, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: colors.border },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
   status: { fontSize: 12, fontWeight: '800', color: colors.warning, backgroundColor: colors.warningSoft, paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8 },

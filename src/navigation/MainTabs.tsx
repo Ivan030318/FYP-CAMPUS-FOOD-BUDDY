@@ -37,7 +37,7 @@ export type ChatsStackParamList = {
 };
 
 export type RequestsStackParamList = {
-  RequestsList: undefined;
+  RequestsList: { tab?: 'incoming' | 'outgoing' } | undefined;
   RequestProfile: { userId: string };
 };
 
@@ -51,7 +51,7 @@ export type ProfileStackParamList = {
 
 export type MainTabParamList = {
   MatchesTab: undefined;
-  RequestsTab: undefined;
+  RequestsTab: NavigatorScreenParams<RequestsStackParamList> | undefined;
   ChatsTab: NavigatorScreenParams<ChatsStackParamList> | undefined;
   UpdatesTab: undefined;
   ProfileTab: NavigatorScreenParams<ProfileStackParamList> | undefined;
@@ -95,6 +95,7 @@ function ChatsStack() {
       <ChatsStackNav.Screen
         name="ChatRoom"
         component={ChatRoomScreen}
+        getId={({ params }) => params.chatId}
         options={({ route }) => ({ title: route.params.otherUserName })}
       />
     </ChatsStackNav.Navigator>
@@ -200,8 +201,9 @@ export default function MainTabs() {
   }, [firebaseUser]);
 
   const pendingIncomingCount = useMemo(
-    () => requests.filter((request) => request.recipient_id === firebaseUser?.uid && request.status === 'pending').length,
-    [requests, firebaseUser]
+    () => requests.filter((request) => request.recipient_id === firebaseUser?.uid && request.status === 'pending'
+      && !profile?.blocked_users.includes(request.requester_id)).length,
+    [requests, firebaseUser, profile]
   );
   const unreadChatCount = useMemo(
     () => firebaseUser ? chats.filter((chat) => {
@@ -216,6 +218,7 @@ export default function MainTabs() {
       tabBar={props => desktop ? <DesktopRail {...props} /> : <BottomTabBar {...props} />}
       screenOptions={({ route }) => ({
         headerShown: false,
+        tabBarAccessibilityLabel: tabLabels[route.name],
         tabBarPosition: desktop ? 'left' : 'bottom',
         tabBarLabelPosition: 'below-icon',
         tabBarActiveTintColor: colors.primary,
@@ -242,6 +245,7 @@ export default function MainTabs() {
         component={ChatsStack}
         options={{
           title: 'Chats',
+          tabBarAccessibilityLabel: unreadChatCount ? `Chats, ${unreadChatCount} unread` : 'Chats',
           tabBarBadge: unreadChatCount || undefined,
           tabBarBadgeStyle: { backgroundColor: colors.primary, color: '#fff', fontSize: 10, minWidth: 17, height: 17 },
         }}
@@ -251,6 +255,7 @@ export default function MainTabs() {
         component={UpdatesScreen}
         options={{
           title: 'Updates',
+          tabBarAccessibilityLabel: pendingIncomingCount ? `Updates, ${pendingIncomingCount} new` : 'Updates',
           tabBarBadge: pendingIncomingCount || undefined,
           tabBarBadgeStyle: { backgroundColor: colors.primary, color: '#fff', fontSize: 10, minWidth: 17, height: 17 },
         }}

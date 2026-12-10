@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Alert, TextInput, Pressable } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TextInput, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAuth } from '../../context/AuthContext';
@@ -9,6 +9,8 @@ import { blockUser } from '../../services/userService';
 import { BuddyProfileDetails } from '../../components/BuddyProfileDetails';
 import { Tag } from '../../components/Tag';
 import { Button } from '../../components/Button';
+import { Notice } from '../../components/Notice';
+import { useConfirmAction } from '../../components/ConfirmAction';
 import { colors } from '../../theme/colors';
 import type { MatchesStackParamList } from '../../navigation/MainTabs';
 import { formatMealTime, type FoodBuddyRequest } from '../../types';
@@ -33,6 +35,8 @@ export default function UserDetailScreen({ route, navigation }: Props) {
   const [requestError, setRequestError] = useState('');
   const [blocking, setBlocking] = useState(false);
   const [blockError, setBlockError] = useState('');
+  const [reportSent, setReportSent] = useState(false);
+  const { confirm, dialog } = useConfirmAction();
 
   useEffect(() => {
     if (!firebaseUser) return;
@@ -47,19 +51,18 @@ export default function UserDetailScreen({ route, navigation }: Props) {
 
   const handleSendRequest = async () => {
     if (!firebaseUser) return;
+    setRequestError('');
     setSending(true);
     try {
-      await sendBuddyRequest(firebaseUser.uid, candidateProfile.user_id);
+      const requestId = await sendBuddyRequest(firebaseUser.uid, candidateProfile.user_id);
       setExistingRequest({
-        request_id: '',
+        request_id: requestId,
         participant_ids: [firebaseUser.uid, candidateProfile.user_id].sort(),
         requester_id: firebaseUser.uid,
         recipient_id: candidateProfile.user_id,
         status: 'pending',
         created_at: Date.now(),
       });
-      Alert.alert('Request sent!', `Check Updates when ${candidateProfile.display_name} responds.`);
-      navigation.goBack();
     } catch (err: any) {
       setRequestError(err?.message ?? 'Could not send the request. Please try again.');
     } finally {
@@ -70,7 +73,7 @@ export default function UserDetailScreen({ route, navigation }: Props) {
   const handleReport = async () => {
     if (!firebaseUser) return;
     if (!reportReason.trim()) {
-      Alert.alert('Reason required', 'Please describe why you are reporting this user.');
+      setReportError('Enter a reason before submitting.');
       return;
     }
     setReportError('');
@@ -79,7 +82,7 @@ export default function UserDetailScreen({ route, navigation }: Props) {
       await submitReport(firebaseUser.uid, candidateProfile.user_id, reportReason.trim());
       setShowReport(false);
       setReportReason('');
-      Alert.alert('Report submitted', 'Thank you, our admin team will review this report.');
+      setReportSent(true);
     } catch (err: any) {
       setReportError(err?.message ?? 'Could not submit this report. Please try again.');
     } finally {
@@ -107,14 +110,8 @@ export default function UserDetailScreen({ route, navigation }: Props) {
   };
 
   const confirmBlock = () => {
-    Alert.alert(
-      `Block ${candidateProfile.display_name}?`,
-      'They will be hidden from Matches and neither of you can send a new buddy request.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Block User', style: 'destructive', onPress: () => { void handleBlock(); } },
-      ]
-    );
+    confirm({ title: `Block ${candidateProfile.display_name}?`, message: 'You’ll no longer see them in Discover or be able to send each other requests.',
+      confirmLabel: 'Block user', danger: true, onConfirm: () => { void handleBlock(); } });
   };
 
   return (
@@ -134,35 +131,28 @@ export default function UserDetailScreen({ route, navigation }: Props) {
         <Text style={styles.safetyText}>Privacy and safety</Text>
         <Ionicons name={showSafety ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textMuted} />
       </Pressable>
+      {reportSent ? <Notice message="Report submitted" /> : null}
       {showSafety ? <View>
         {showReport ? <View style={styles.reportBox}>
           <TextInput placeholder="Describe the issue…" placeholderTextColor={colors.textMuted} value={reportReason} onChangeText={setReportReason} style={styles.reportInput} multiline maxLength={1000} editable={!reportSubmitting} />
           <Text style={styles.counter}>{reportReason.length}/1000</Text>
           {reportError ? <Text style={styles.requestError}>{reportError}</Text> : null}
           <Button title="Submit report" variant="outline" onPress={handleReport} loading={reportSubmitting} style={styles.button} />
-        </View> : <Button title="Report user" variant="outline" onPress={() => setShowReport(true)} style={styles.button} />}
+        </View> : !reportSent ? <Button title="Report user" variant="outline" onPress={() => setShowReport(true)} style={styles.button} /> : null}
         <Button title="Block user" variant="danger" onPress={confirmBlock} loading={blocking} style={styles.button} />
         {blockError ? <Text style={styles.requestError}>{blockError}</Text> : null}
       </View> : null}
     </ScrollView>
 
     <View style={styles.footer}><View style={styles.footerInner}>
-      <Button
-        title={
-          existingRequest?.status === 'accepted'
-            ? 'Already Connected'
-            : existingRequest?.status === 'rejected'
-              ? 'Request Declined'
-              : existingRequest?.status === 'pending'
-                ? existingRequest.requester_id === firebaseUser?.uid
-                  ? 'Request Sent'
-                  : 'Request Received'
-                : 'Send buddy request'
-        }
+      {existingRequest ? <Notice tone={existingRequest.status === 'rejected' ? 'info' : 'success'} message={existingRequest.status === 'accepted' ? 'Already connected'
+        : existingRequest.status === 'rejected' ? 'Request declined'
+          : existingRequest.requester_id === firebaseUser?.uid ? 'Request sent' : 'Request received'} /> : <Button
+        title="Send buddy request"
         onPress={handleSendRequest}
         loading={sending || loadingRequest}
-        disabled={!!existingRequest || loadingRequest || !!requestLoadError}
-      />
+        disabled={loadingRequest || !!requestLoadError}
+      />}
       {requestLoadError ? (
         <View style={styles.requestCheckError}>
           <Text style={styles.requestError}>{requestLoadError}</Text>
@@ -172,6 +162,7 @@ export default function UserDetailScreen({ route, navigation }: Props) {
       {requestError ? <Text style={styles.requestError}>{requestError}</Text> : null}
 
     </View></View>
+    {dialog}
     </View>
   );
 }
