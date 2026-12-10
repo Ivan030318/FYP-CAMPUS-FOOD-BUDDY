@@ -21,10 +21,29 @@ import { colors } from '../../theme/colors';
 import type { Message } from '../../types';
 import type { ChatsStackParamList } from '../../navigation/MainTabs';
 import { LiveArrival } from '../../components/LiveArrival';
+import { Avatar } from '../../components/Avatar';
 import { useIsFocused } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 
 type Props = NativeStackScreenProps<ChatsStackParamList, 'ChatRoom'>;
+
+function sameDay(a: number, b: number): boolean {
+  return new Date(a).toDateString() === new Date(b).toDateString();
+}
+
+function conversationDay(timestamp: number): string {
+  const now = new Date();
+  if (sameDay(timestamp, now.getTime())) return 'Today';
+  const yesterday = new Date(now);
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (sameDay(timestamp, yesterday.getTime())) return 'Yesterday';
+  const date = new Date(timestamp);
+  return date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', ...(date.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }) });
+}
+
+function sameMessageGroup(a?: Message, b?: Message): boolean {
+  return !!a && !!b && a.sender_id === b.sender_id && sameDay(a.sent_at, b.sent_at) && b.sent_at - a.sent_at < 5 * 60_000;
+}
 
 export default function ChatRoomScreen({ route, navigation }: Props) {
   const { chatId, otherUserId, otherUserName } = route.params;
@@ -33,6 +52,7 @@ export default function ChatRoomScreen({ route, navigation }: Props) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [messagesReady, setMessagesReady] = useState(false);
   const [draft, setDraft] = useState('');
+  const [composerFocused, setComposerFocused] = useState(false);
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState('');
   const [loadError, setLoadError] = useState('');
@@ -43,11 +63,16 @@ export default function ChatRoomScreen({ route, navigation }: Props) {
   const [blocking, setBlocking] = useState(false);
   const [safetyError, setSafetyError] = useState('');
   const listRef = useRef<FlatList<Message>>(null);
+  const composerRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const isBlocked = profile?.blocked_users.includes(otherUserId) ?? false;
+  const canSend = !!draft.trim() && !sending && !isBlocked;
+  const greeting = `Hi ${otherUserName.trim().split(/\s+/)[0] || 'there'}!`;
 
   useEffect(() => {
     navigation.setOptions({
-      headerRight: () => <Pressable onPress={() => setShowSafety((visible) => !visible)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Chat safety options"><Text style={styles.menuButton}>•••</Text></Pressable>,
+      headerRight: () => <Pressable onPress={() => setShowSafety(visible => !visible)} accessibilityRole="button" accessibilityLabel="Chat safety options" style={styles.menuButton}>
+        <Ionicons name="ellipsis-horizontal" size={23} color={colors.primaryDark} />
+      </Pressable>,
     });
   }, [navigation]);
 
@@ -142,21 +167,37 @@ export default function ChatRoomScreen({ route, navigation }: Props) {
         keyboardShouldPersistTaps="handled"
         onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
         ListEmptyComponent={messagesReady ? <View style={styles.empty}>
-          <View style={styles.emptyMark}><Ionicons name="chatbubble-outline" size={22} color={colors.primary} /></View>
-          <Text style={styles.emptyTitle}>No messages yet</Text>
-          {!isBlocked ? <Text style={styles.emptyText}>Say hi to {otherUserName}.</Text> : null}
+          {!isBlocked ? <>
+            <View style={styles.emptyAvatar}><Avatar name={otherUserName} size={47} /></View>
+            <Text style={styles.emptyTitle}>Say hi to {otherUserName}</Text>
+            {!draft.trim() ? <Pressable accessibilityRole="button" accessibilityLabel="Add a greeting to the message"
+              onPress={() => { setDraft(greeting); composerRef.current?.focus(); }}
+              style={({ pressed }) => [styles.greeting, pressed && styles.greetingPressed]}>
+              <Ionicons name="chatbubble-outline" size={15} color={colors.primaryDark} />
+              <Text style={styles.greetingText}>{greeting}</Text>
+            </Pressable> : null}
+          </> : <Text style={styles.emptyTitle}>No messages yet</Text>}
         </View> : <ActivityIndicator accessibilityLabel="Loading messages" color={colors.primary} style={styles.empty} />}
-        renderItem={({ item }) => {
+        renderItem={({ item, index }) => {
           const mine = item.sender_id === firebaseUser?.uid;
+          const previous = messages[index - 1];
+          const dayBreak = !previous || !sameDay(previous.sent_at, item.sent_at);
+          const joinsNext = sameMessageGroup(item, messages[index + 1]);
           return (
-            <View style={[styles.bubbleRow, mine && styles.bubbleRowMine]}>
-              <View style={[styles.bubble, mine ? styles.bubbleMine : styles.bubbleTheirs]}>
-                <Text style={[styles.bubbleText, mine && styles.bubbleTextMine]}>
-                  {item.text_content}
-                </Text>
-                <Text style={[styles.time, mine && styles.timeMine]}>
-                  {new Date(item.sent_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                </Text>
+            <View>
+              {dayBreak ? <View style={styles.day}>
+                <View style={styles.dayLine} /><Text style={styles.dayText}>{conversationDay(item.sent_at)}</Text><View style={styles.dayLine} />
+              </View> : null}
+              <View style={[styles.bubbleRow, mine && styles.bubbleRowMine, joinsNext && styles.bubbleRowClose]}>
+                <View style={styles.message}>
+                  <View style={[styles.bubble, mine ? styles.bubbleMine : styles.bubbleTheirs,
+                    joinsNext && (mine ? styles.joinMine : styles.joinTheirs)]}>
+                    <Text style={[styles.bubbleText, mine && styles.bubbleTextMine]}>{item.text_content}</Text>
+                  </View>
+                  {!joinsNext ? <Text style={[styles.time, mine && styles.timeMine]}>
+                    {new Date(item.sent_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  </Text> : null}
+                </View>
               </View>
             </View>
           );
@@ -170,88 +211,100 @@ export default function ChatRoomScreen({ route, navigation }: Props) {
       </View> : null}
       {isBlocked ? <View style={styles.blockedNotice}><Text style={styles.blockedText}>You blocked {otherUserName}. You can no longer send messages in this chat.</Text></View> : null}
       {sendError ? <Text style={styles.errorText}>{sendError}</Text> : null}
-      <View style={styles.inputRow}>
-        <TextInput
-          value={draft}
-          onChangeText={setDraft}
-          placeholder="Type a message..."
-          placeholderTextColor={colors.textMuted}
-          style={styles.input}
-          multiline
-          maxLength={1000}
-          editable={!sending && !isBlocked}
-        />
-        <Pressable onPress={handleSend} accessibilityRole="button" accessibilityLabel={sending ? 'Sending message' : 'Send message'} disabled={!draft.trim() || sending || isBlocked} style={[styles.sendButton, (!draft.trim() || sending || isBlocked) && styles.sendButtonDisabled]}>
-          <Ionicons name={sending ? 'time-outline' : 'arrow-up'} size={21} color="#fff" />
-        </Pressable>
+      <View style={styles.composer}>
+        <View style={[styles.inputRow, composerFocused && styles.inputFocused]}>
+          <TextInput
+            ref={composerRef}
+            accessibilityLabel="Message"
+            value={draft}
+            onChangeText={setDraft}
+            onFocus={() => setComposerFocused(true)}
+            onBlur={() => setComposerFocused(false)}
+            placeholder="Message…"
+            placeholderTextColor={colors.textMuted}
+            style={styles.input}
+            multiline
+            numberOfLines={Platform.OS === 'web' ? Math.min(4, draft.split('\n').length) : undefined}
+            maxLength={1000}
+            editable={!sending && !isBlocked}
+          />
+          <Pressable onPress={handleSend} accessibilityRole="button" accessibilityLabel={sending ? 'Sending message' : 'Send message'}
+            accessibilityState={{ disabled: !canSend, busy: sending }} disabled={!canSend} style={[styles.sendButton, !canSend && styles.sendButtonDisabled]}>
+            {sending ? <ActivityIndicator size="small" color={colors.primaryDark} /> : <Ionicons name="arrow-up" size={20} color={canSend ? colors.card : colors.textMuted} />}
+          </Pressable>
+        </View>
+        {draft.length >= 800 ? <Text style={styles.counter}>{draft.length}/1000</Text> : null}
       </View>
-      {draft.length >= 800 ? <Text style={styles.counter}>{draft.length}/1000</Text> : null}
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: colors.background, width: '100%', maxWidth: 980, alignSelf: 'center' },
-  list: { padding: 16, paddingTop: 22, flexGrow: 1 },
-  empty: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 16 },
-  emptyMark: { width: 43, height: 43, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primarySoft },
-  emptyTitle: { fontSize: 16, fontWeight: '800', color: colors.text, marginTop: 8 },
-  emptyText: { fontSize: 13, color: colors.textMuted, marginTop: 4, textAlign: 'center' },
-  bubbleRow: { flexDirection: 'row', marginBottom: 10 },
+  flex: { flex: 1, backgroundColor: colors.card, width: '100%', maxWidth: 860, alignSelf: 'center' },
+  list: { paddingHorizontal: 16, paddingVertical: 12, flexGrow: 1 },
+  empty: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 12, gap: 8 },
+  emptyAvatar: { padding: 4, borderRadius: 32, borderWidth: 1, borderColor: colors.border, marginTop: 4 },
+  emptyTitle: { fontSize: 17, letterSpacing: -0.25, fontWeight: '800', color: colors.text, textAlign: 'center' },
+  greeting: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 11, minHeight: 44, borderRadius: 13, backgroundColor: colors.primarySoft },
+  greetingPressed: { opacity: 0.7 },
+  greetingText: { fontSize: 13, fontWeight: '700', color: colors.primaryDark },
+  day: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginVertical: 10 },
+  dayLine: { width: 28, borderTopWidth: 1, borderColor: colors.border },
+  dayText: { fontSize: 11, color: colors.textMuted, fontWeight: '600' },
+  bubbleRow: { flexDirection: 'row', marginBottom: 11 },
+  bubbleRowClose: { marginBottom: 3 },
   bubbleRowMine: { justifyContent: 'flex-end' },
+  message: { maxWidth: '80%', minWidth: 0 },
   bubble: {
-    maxWidth: '78%',
-    borderRadius: 18,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    borderRadius: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
   },
   bubbleTheirs: {
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderBottomLeftRadius: 5,
+    backgroundColor: colors.surface,
   },
   bubbleMine: {
     backgroundColor: colors.primary,
-    borderBottomRightRadius: 5,
   },
-  bubbleText: { fontSize: 15, color: colors.text },
-  bubbleTextMine: { color: '#fff' },
-  time: { color: colors.textMuted, fontSize: 10, marginTop: 4, alignSelf: 'flex-end' },
-  timeMine: { color: colors.heroInk },
+  joinMine: { borderBottomRightRadius: 5 },
+  joinTheirs: { borderBottomLeftRadius: 5 },
+  bubbleText: { fontSize: 15, lineHeight: 21, color: colors.text },
+  bubbleTextMine: { color: colors.card },
+  time: { color: colors.textMuted, fontSize: 10, marginTop: 4, marginHorizontal: 3, alignSelf: 'flex-start' },
+  timeMine: { alignSelf: 'flex-end' },
   errorText: { color: colors.danger, backgroundColor: colors.dangerSoft, padding: 9, fontSize: 12, textAlign: 'center' },
+  composer: { paddingHorizontal: 14, paddingTop: 7, paddingBottom: 9, backgroundColor: colors.card },
   inputRow: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    padding: 14,
-    borderTopWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.card,
-  },
-  input: {
-    flex: 1,
-    maxHeight: 100,
+    padding: 3,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 18,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    marginRight: 8,
-    color: colors.text,
+    borderRadius: 16,
     backgroundColor: colors.background,
+  },
+  inputFocused: { borderColor: colors.primary },
+  input: {
+    flex: 1,
+    minHeight: 44,
+    maxHeight: 106,
+    paddingHorizontal: 11,
+    paddingVertical: 11,
+    color: colors.text,
+    fontSize: 15,
+    lineHeight: 21,
   },
   sendButton: {
     backgroundColor: colors.primary,
     width: 44,
     height: 44,
-    borderRadius: 22,
+    borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  sendButtonDisabled: { opacity: 0.55 },
-  sendText: { color: '#fff', fontWeight: '600' },
-  counter: { backgroundColor: colors.card, textAlign: 'right', color: colors.textMuted, fontSize: 10, paddingRight: 16, paddingBottom: 8 },
-  menuButton: { color: colors.primary, fontSize: 21, fontWeight: '800', paddingHorizontal: 4, paddingBottom: 6 },
+  sendButtonDisabled: { backgroundColor: colors.surface },
+  counter: { textAlign: 'right', color: colors.textMuted, fontSize: 10, marginTop: 4, marginRight: 6 },
+  menuButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   safetyPanel: { margin: 12, padding: 14, borderRadius: 14, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
   safetyHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   safetyTitle: { color: colors.text, fontSize: 15, fontWeight: '700' },

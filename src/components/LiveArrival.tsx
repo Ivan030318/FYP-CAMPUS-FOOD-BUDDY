@@ -24,6 +24,10 @@ const labels = {
   not_sharing: 'Not sharing',
   checking: 'Checking…',
 };
+const shortLabels: Record<VisibleStatus, string> = {
+  nearby: 'Nearby', away: 'Not nearby', uncertain: 'GPS uncertain',
+  unavailable: 'Unavailable', not_sharing: 'Not sharing', checking: 'Checking…',
+};
 
 export function LiveArrival({ chatId, uid, otherUid, otherName }: { chatId: string; uid: string; otherUid: string; otherName: string }) {
   const [plan, setPlan] = useState<MealPlan | null>(null);
@@ -203,7 +207,7 @@ export function LiveArrival({ chatId, uid, otherUid, otherName }: { chatId: stri
     : planReady ? 'checking' : 'unavailable';
   const myStatus: VisibleStatus = sharing === 'starting' ? 'checking'
     : sharing === 'live' && confirmedId ? getBuddyArrival(confirmedId, ownArrival, planReady, now) : 'not_sharing';
-  const subtitle = confirmedId ? 'Restaurant confirmed' : awaitingMe ? `From ${otherName}` : pending ? `Waiting for ${otherName} to confirm` :
+  const subtitle = confirmedId ? 'Confirmed restaurant' : awaitingMe ? `From ${otherName}` : pending ? `Waiting for ${otherName} to confirm` :
     plan?.status === 'declined' ? 'Proposal declined' : 'Meal plan';
   const title = plan?.restaurant?.name ?? (pending ? (plan.options.length === 1 ? plan.options[0].name : `${plan.options.length} restaurant options`) : 'Choose a restaurant');
   const shownError = planError || actionError;
@@ -212,16 +216,17 @@ export function LiveArrival({ chatId, uid, otherUid, otherName }: { chatId: stri
 
   return <View style={styles.card}>
     <View style={styles.row}>
-      <View style={[styles.pin, confirmedId && styles.confirmedPin]}>
-        <Ionicons name={confirmedId ? 'checkmark' : 'restaurant-outline'} size={20} color={confirmedId ? colors.success : colors.primary} />
+      <View style={styles.pin}>
+        <Ionicons name={confirmedId ? 'location' : 'restaurant-outline'} size={19} color={colors.primaryDark} />
       </View>
       <View style={styles.titleWrap}>
-        <Text style={[styles.subtitle, confirmedId && styles.confirmedText]}>{subtitle}</Text>
+        <Text style={styles.subtitle}>{subtitle}</Text>
         <Text style={styles.title} numberOfLines={2}>{title}</Text>
       </View>
       {hasDetails ? <Pressable onPress={() => setExpanded(value => !value)} accessibilityRole="button"
-        accessibilityState={{ expanded }} style={[styles.quick, awaitingMe && !expanded && styles.quickPrimary]}>
-        <Text style={[styles.quickText, awaitingMe && !expanded && styles.quickTextPrimary]}>{expanded ? 'Hide' : confirmedId ? 'Plan details' : awaitingMe ? 'Review' : 'View options'}</Text>
+        accessibilityLabel={confirmedId ? (expanded ? 'Hide plan details' : 'Plan details') : undefined}
+        accessibilityState={{ expanded }} style={({ pressed }) => [styles.quick, awaitingMe && !expanded && styles.quickPrimary, pressed && styles.pressed]}>
+        <Text style={[styles.quickText, awaitingMe && !expanded && styles.quickTextPrimary]}>{expanded ? 'Hide' : confirmedId ? 'Details' : awaitingMe ? 'Review' : 'View options'}</Text>
         <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={14} color={awaitingMe && !expanded ? colors.card : colors.primaryDark} />
       </Pressable> : null}
     </View>
@@ -230,11 +235,17 @@ export function LiveArrival({ chatId, uid, otherUid, otherName }: { chatId: stri
         <ArrivalItem name={otherName} status={buddyStatus} />
         <ArrivalItem name="You" status={myStatus} />
       </View>
-      <Text style={styles.note}>Only arrival status is shared, not your exact location.</Text>
-      <Button title={sharing === 'live' ? 'Stop sharing' : sharing === 'starting' ? 'Cancel location check' : 'Share my arrival status'}
-        variant={sharing === 'off' ? 'primary' : 'outline'}
-        onPress={sharing === 'off' ? () => { void start(); } : () => { stop(); setActionError(''); }}
-        disabled={sharing === 'off' && (!planReady || saving)} style={styles.share} />
+      <View style={styles.sharingRow}>
+        <View style={styles.privacy}>
+          <Ionicons name="lock-closed-outline" size={13} color={colors.textMuted} />
+          <Text style={styles.privacyText}>Shares arrival only</Text>
+        </View>
+        <Button title={sharing === 'live' ? 'Stop sharing' : sharing === 'starting' ? 'Cancel check' : 'Share arrival'}
+          accessibilityLabel={sharing === 'live' ? 'Stop sharing' : sharing === 'starting' ? 'Cancel location check' : 'Share my arrival status'}
+          variant={sharing === 'off' ? 'primary' : 'quiet'}
+          onPress={sharing === 'off' ? () => { void start(); } : () => { stop(); setActionError(''); }}
+          disabled={sharing === 'off' && (!planReady || saving)} style={styles.share} />
+      </View>
     </View> : null}
     {showChooser ? <View style={styles.details}>
       {pending ? <View style={styles.options}>
@@ -253,9 +264,13 @@ export function LiveArrival({ chatId, uid, otherUid, otherName }: { chatId: stri
         <Button title="Decline" variant="outline" onPress={() => { void changePlan({ type: 'decide', index: null }); }} disabled={saving || !planReady} />
       </View> : null}
       {planReady && !saving ? <NearbyRestaurants key={`${plan?.venueId ?? 'new'}:${plan?.status ?? ''}`}
-        autoLocate buttonTitle={hasDetails ? 'Suggest different restaurants' : 'Suggest restaurants'}
+        autoLocate renderTrigger={open => <Button title={hasDetails ? 'Suggest different restaurants' : 'Suggest restaurants'}
+          variant="outline" style={styles.suggest} onPress={open} />}
         onSelectMany={places => { void changePlan({ type: 'propose', places }); }} /> : null}
-      {confirmedId ? <Text style={styles.note}>Arrival is checked within {ARRIVAL_RADIUS_METERS} m. Sharing stops when you leave this chat.</Text> : null}
+      {confirmedId ? <Text style={styles.note}>Arrival is checked within {ARRIVAL_RADIUS_METERS} m. Your exact location isn’t shared, and sharing stops when you leave this chat.</Text> : null}
+      {confirmedId && (buddyStatus === 'uncertain' || myStatus === 'uncertain') ? <Text style={styles.note}>
+        GPS uncertain means the location reading can’t confirm whether someone is nearby.
+      </Text> : null}
       {saving ? <Text accessibilityLiveRegion="polite" style={styles.note}>Saving meal plan…</Text>
         : !planReady && !planError ? <Text style={styles.note}>Connecting to the meal plan…</Text> : null}
     </View> : null}
@@ -266,36 +281,41 @@ export function LiveArrival({ chatId, uid, otherUid, otherName }: { chatId: stri
 function ArrivalItem({ name, status }: { name: string; status: VisibleStatus }) {
   const positive = status === 'nearby';
   const warning = status === 'uncertain' || status === 'unavailable';
-  return <View style={[styles.personStatus, positive && styles.near, warning && styles.caution]}>
+  return <View style={styles.personStatus}>
     <Text numberOfLines={1} style={styles.personName}>{name}</Text>
-    <View style={styles.personState}>
+    <View style={[styles.personState, positive && styles.near, warning && styles.caution]}>
       <Ionicons name={positive ? 'checkmark-circle' : status === 'away' ? 'walk-outline' : warning ? 'alert-circle-outline' : status === 'checking' ? 'time-outline' : 'pause-circle-outline'}
-        size={15} color={positive ? colors.success : warning ? colors.warning : colors.textMuted} />
-      <Text accessibilityLiveRegion="polite" style={[styles.status, positive && styles.confirmedText, warning && styles.warningText]}>{labels[status]}</Text>
+        size={13} color={positive ? colors.success : warning ? colors.warning : colors.textMuted} />
+      <Text accessibilityLabel={`${name}: ${labels[status]}`} accessibilityLiveRegion="polite"
+        style={[styles.status, positive && styles.confirmedText, warning && styles.warningText]}>{shortLabels[status]}</Text>
     </View>
   </View>;
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, marginHorizontal: 16, marginTop: 12, borderRadius: 16 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12 }, titleWrap: { flex: 1, minWidth: 0 },
-  pin: { width: 36, height: 36, borderRadius: 9, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
-  confirmedPin: { backgroundColor: colors.secondarySoft },
+  card: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, marginHorizontal: 14, marginTop: 10, borderRadius: 16 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 9, padding: 10 }, titleWrap: { flex: 1, minWidth: 0 },
+  pin: { width: 35, height: 35, borderRadius: 10, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
   confirmedText: { color: colors.success },
-  title: { color: colors.text, fontSize: 15, fontWeight: '700' }, subtitle: { color: colors.textMuted, fontSize: 11, fontWeight: '700', marginBottom: 4 },
-  quick: { minHeight: 44, borderRadius: 9, paddingHorizontal: 8, gap: 3, alignItems: 'center', flexDirection: 'row', backgroundColor: colors.primarySoft },
+  title: { color: colors.text, fontSize: 16, fontWeight: '800', letterSpacing: -0.25 }, subtitle: { color: colors.textMuted, fontSize: 11, fontWeight: '700', marginBottom: 2 },
+  quick: { minHeight: 44, borderRadius: 9, paddingHorizontal: 8, gap: 3, alignItems: 'center', flexDirection: 'row' },
   quickPrimary: { backgroundColor: colors.primary },
   quickText: { color: colors.primaryDark, fontSize: 12, fontWeight: '800' },
   quickTextPrimary: { color: colors.card },
-  arrival: { paddingHorizontal: 12, paddingBottom: 12 },
-  statuses: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  personStatus: { flex: 1, minWidth: 112, padding: 8, borderRadius: 9, backgroundColor: colors.surface },
+  arrival: { paddingHorizontal: 11, paddingBottom: 4 },
+  statuses: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 10, rowGap: 4, paddingVertical: 6,
+    borderTopWidth: 1, borderColor: colors.border },
+  personStatus: { flexGrow: 1, flexBasis: 112, minWidth: 94, alignItems: 'flex-start', paddingVertical: 2 },
   near: { backgroundColor: colors.secondarySoft },
   caution: { backgroundColor: colors.warningSoft },
-  personName: { color: colors.text, fontSize: 12, fontWeight: '800' },
-  personState: { flexDirection: 'row', gap: 4, alignItems: 'center', marginTop: 3 },
-  status: { flex: 1, color: colors.textMuted, fontSize: 12, fontWeight: '700' },
+  personName: { color: colors.text, fontSize: 12, fontWeight: '700' },
+  personState: { flexDirection: 'row', gap: 4, alignItems: 'center', marginTop: 4, paddingVertical: 3, paddingHorizontal: 7,
+    borderRadius: 20, backgroundColor: colors.surface, maxWidth: '100%' },
+  status: { flexShrink: 1, color: colors.textMuted, fontSize: 11, fontWeight: '800' },
   warningText: { color: colors.warning },
+  sharingRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 3 },
+  privacy: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 5, flexShrink: 1 },
+  privacyText: { color: colors.textMuted, fontSize: 11, flexShrink: 1 },
   details: { marginHorizontal: 12, paddingBottom: 12, borderTopWidth: 1, borderColor: colors.border },
   options: { paddingTop: 10, gap: 6 },
   option: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: colors.border, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
@@ -303,7 +323,9 @@ const styles = StyleSheet.create({
   optionName: { flex: 1, color: colors.text, fontSize: 14, fontWeight: '600' },
   confirmGroup: { paddingTop: 10, gap: 8 },
   note: { color: colors.textMuted, fontSize: 12, lineHeight: 18, marginTop: 10 },
-  share: { alignSelf: 'flex-start', minHeight: 44, marginTop: 7 },
+  share: { minHeight: 44, paddingVertical: 7, paddingHorizontal: 11 },
+  suggest: { alignSelf: 'flex-start', minHeight: 44, paddingVertical: 8, marginTop: 8 },
+  pressed: { opacity: 0.68 },
   error: { color: colors.danger, fontSize: 12, paddingHorizontal: 12, paddingBottom: 10 },
 });
 
