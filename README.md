@@ -11,11 +11,14 @@ Built with **React Native (Expo)** and **Firebase** per the FYP1 system design
   across app restarts; new users receive an email-verification link and can resend or refresh
   their verification status from Profile. Users can also request a password-reset email from login.
 - **Profile** — set food preferences and available meal times; a usual dining spot is optional.
-  Profiles use a consistent name-initial avatar, so the app stays within Firebase's free plan.
+  Students can upload one photo or keep their initials. The app resizes and compresses photos before
+  saving them in Firestore; this feature does not need Cloud Storage or a separate billing plan.
 - **Accessibility** — reusable buttons, tags and avatars expose descriptive labels for screen readers.
 - **Matching** — shared meal times (50 points), food preferences (30 points), and a shared usual
   dining spot (20 points when both profiles specify one). With either spot blank, the score is
-  calculated out of 80 instead. Meal plans use the separately confirmed restaurant in chat.
+  calculated out of 80 instead. Swipe left to skip a candidate on this device; swipe right or tap
+  Interested to send a buddy request. Skipped buddies can be reviewed again. Meal plans use the
+  separately confirmed restaurant in chat.
 - **Food buddy requests** — one request per pair; only the recipient can accept/reject a
   pending request. Accepting atomically creates the pair's one chat and records the response time.
 - **Real-time chat** — one chat per accepted match. A message and its chat-list preview are saved
@@ -28,8 +31,10 @@ Built with **React Native (Expo)** and **Firebase** per the FYP1 system design
   do not count as arrivals.
 - **Updates** — a free in-app activity feed for buddy-request outcomes and chat activity, with a
   live badge for pending incoming requests.
-- **Buddy history** — list of all accepted food buddy connections (not a claim that students
-  actually dined together).
+- **Dining history and ratings** — both buddies confirm they finished the agreed meal. The app
+  records one completed meal for each student. Each can then leave one 1–5 star rating for the other,
+  either in that chat or in Dining history. Profiles show completed-meal totals and average ratings;
+  individual meal records are readable only by the participants.
 - **Report / Block** — report a user once per pair or block/unblock them. A block hides the user
   from matching and prevents new requests in either direction.
 - **Admin safety console** — a role-protected dashboard shows pending, resolved, and suspended-account
@@ -70,6 +75,10 @@ firestore.rules            Security rules matching the ERD (users/requests/chats
    firebase init firestore   # point it at this folder, keep firestore.rules as-is
    firebase deploy --only firestore:rules
    ```
+
+On an existing project, publish the latest rules before testing profile photos, meal confirmations,
+or ratings. The new collections are created on first use and do not require a data migration for this
+update. Past chat matches are not counted as completed meals.
 
 ### Phase 1 data migration (required for existing accounts)
 

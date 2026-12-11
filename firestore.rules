@@ -237,6 +237,95 @@ service cloud.firestore {
     }
 
     // An admin role is assigned manually in Firebase Console. Clients cannot create roles.
+    // Photos are separate from the profile collection so Discover does not download everyone's image.
+    match /profilePhotos/{uid} {
+      allow get: if isActiveUser();
+      allow create, update: if isSelf(uid) && isActiveUser()
+        && request.resource.data.keys().hasOnly(['image'])
+        && request.resource.data.image is string
+        && request.resource.data.image.size() <= 180000
+        && request.resource.data.image.matches('data:image/jpeg;base64,[A-Za-z0-9+/]+={0,2}');
+      allow delete: if isSelf(uid) && isActiveUser();
+    }
+
+    function statsChangedBy(uid, mealId, meals, ratings, stars) {
+      let path = /databases/$(database)/documents/diningStats/$(uid);
+      let previous = exists(path) ? get(path).data : {'meals': 0, 'ratings': 0, 'stars': 0};
+      let next = getAfter(path).data;
+      return next.keys().hasOnly(['meals', 'ratings', 'stars', 'last_meal']) && next.last_meal == mealId
+        && next.meals is int && next.ratings is int && next.stars is int
+        && next.meals == previous.meals + meals && next.ratings == previous.ratings + ratings
+        && next.stars == previous.stars + stars && next.ratings <= next.meals;
+    }
+
+    function isFinishingMeal(previous, next) {
+      return previous.completed_at == null && next.completed_at == request.time
+        && previous.finished_by.size() == 1 && previous.finished_by[0] != request.auth.uid
+        && next.finished_by == [previous.finished_by[0], request.auth.uid]
+        && next.diff(previous).affectedKeys().hasOnly(['finished_by', 'completed_at']);
+    }
+
+    function isRatingMeal(previous, next) {
+      let author = request.auth.uid;
+      return previous.completed_at is timestamp
+        && next.diff(previous).affectedKeys().hasOnly(['scores'])
+        && !(author in previous.scores)
+        && next.scores.diff(previous.scores).affectedKeys().hasOnly([author])
+        && next.scores[author] is int && next.scores[author] >= 1 && next.scores[author] <= 5;
+    }
+
+    match /diningStats/{uid} {
+      allow get: if isActiveUser();
+      allow create, update: if isActiveUser() && tiesToMeal();
+
+      function tiesToMeal() {
+        let id = request.resource.data.last_meal;
+        let path = /databases/$(database)/documents/mealResults/$(id);
+        let before = get(path).data;
+        let after = getAfter(path).data;
+        return request.auth.uid in before.participants && uid in before.participants
+          && ((isFinishingMeal(before, after) && statsChangedBy(uid, id, 1, 0, 0))
+            || (uid != request.auth.uid && isRatingMeal(before, after)
+              && statsChangedBy(uid, id, 0, 1, after.scores[request.auth.uid])));
+      }
+    }
+
+    match /mealResults/{mealId} {
+      allow get: if isActiveUser() && (resource == null || request.auth.uid in resource.data.participants);
+      allow list: if isActiveUser() && request.auth.uid in resource.data.participants;
+
+      function isCurrentMeal(data) {
+        let chat = get(/databases/$(database)/documents/chats/$(data.chat_id));
+        let plan = get(/databases/$(database)/documents/chats/$(data.chat_id)/meeting/current).data;
+        return isChatMember(chat) && !isChatBlocked(chat) && data.participants == chat.data.user_ids
+          && plan.venueId == mealId && plan.status == 'confirmed'
+          && data.restaurant == ('options' in plan ? plan.restaurant.name : plan.name);
+      }
+
+      allow create: if isActiveUser()
+        && request.resource.data.keys().hasOnly(['chat_id', 'participants', 'restaurant', 'finished_by', 'completed_at', 'scores'])
+        && request.resource.data.finished_by == [request.auth.uid]
+        && request.resource.data.completed_at == null && request.resource.data.scores == {}
+        && isCurrentMeal(request.resource.data);
+
+      allow update: if isActiveUser() && request.auth.uid in resource.data.participants
+        && (completing() || rating());
+
+      function completing() {
+        let old = resource.data;
+        return isFinishingMeal(old, request.resource.data) && isCurrentMeal(old)
+          && statsChangedBy(old.participants[0], mealId, 1, 0, 0)
+          && statsChangedBy(old.participants[1], mealId, 1, 0, 0);
+      }
+
+      function rating() {
+        let old = resource.data;
+        let other = old.participants[0] == request.auth.uid ? old.participants[1] : old.participants[0];
+        return isRatingMeal(old, request.resource.data) && !isBlockedBetween(request.auth.uid, other)
+          && statsChangedBy(other, mealId, 0, 1, request.resource.data.scores[request.auth.uid]);
+      }
+    }
+
     match /adminUsers/{uid} {
       allow read: if isSelf(uid);
       allow create, update, delete: if false;

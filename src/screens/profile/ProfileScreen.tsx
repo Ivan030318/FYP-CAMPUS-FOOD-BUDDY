@@ -3,7 +3,8 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Avatar } from '../../components/Avatar';
+import { ProfileAvatar } from '../../components/ProfilePhoto';
+import { DiningBadges } from '../../components/DiningBadges';
 import { ScreenHeading } from '../../components/ScreenHeading';
 import { useAuth } from '../../context/AuthContext';
 import type { ProfileStackParamList } from '../../navigation/MainTabs';
@@ -34,13 +35,14 @@ export default function ProfileScreen({ navigation }: Props) {
     <View style={styles.identity}>
       <View pointerEvents="none" style={styles.ring} />
       <View style={styles.identityRow}>
-        <Avatar name={profile.display_name} uri={profile.profile_photo_url} size={62} />
+        <ProfileAvatar uid={profile.user_id} name={profile.display_name} size={62} />
         <View style={styles.identityText}>
           <Text style={styles.name}>{profile.display_name}</Text>
           {about ? <Text style={styles.metadata}>{about}</Text> : null}
         </View>
       </View>
       {profile.bio?.trim() ? <Text style={styles.bio}>{profile.bio.trim()}</Text> : null}
+      <View style={styles.stats}><DiningBadges uid={profile.user_id} light /></View>
       <Pressable accessibilityRole="button" onPress={() => navigation.navigate('EditProfile')}
         style={({ pressed }) => [styles.edit, pressed && styles.pressed]}>
         <Ionicons name="pencil-outline" size={15} color={colors.navy} />
@@ -58,7 +60,7 @@ export default function ProfileScreen({ navigation }: Props) {
     <Pressable accessibilityRole="button" onPress={() => navigation.navigate('DiningHistory')}
       style={({ pressed }) => [styles.history, pressed && styles.pressed]}>
       <View style={styles.iconCell}><Ionicons name="calendar-outline" size={18} color={colors.primary} /></View>
-      <Text style={styles.historyLabel}>Buddy history</Text>
+      <Text style={styles.historyLabel}>Dining history</Text>
       <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
     </Pressable>
   </ScrollView>;
@@ -83,6 +85,7 @@ const styles = StyleSheet.create({
   name: { fontSize: 25, fontWeight: '800', letterSpacing: -0.7, color: colors.card },
   metadata: { fontSize: 13, lineHeight: 20, color: colors.heroInk, marginTop: 3 },
   bio: { fontSize: 14, lineHeight: 21, color: colors.card, marginTop: 11 },
+  stats: { marginTop: 12 },
   edit: { minHeight: 44, borderRadius: 10, flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start',
     gap: 6, paddingHorizontal: 12, marginTop: 13, backgroundColor: colors.highlight },
   editLabel: { fontSize: 13, fontWeight: '800', color: colors.navy },

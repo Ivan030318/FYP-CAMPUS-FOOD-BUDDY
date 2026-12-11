@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAuth } from '../../context/AuthContext';
 import { updateUserProfile } from '../../services/userService';
-import { Avatar } from '../../components/Avatar';
+import { ProfilePhotoEditor } from '../../components/ProfilePhotoEditor';
 import { TextField } from '../../components/TextField';
 import { Button } from '../../components/Button';
 import { Notice } from '../../components/Notice';
@@ -95,10 +95,7 @@ export default function EditProfileScreen({ route, navigation }: NativeStackScre
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-        {profile ? <View style={styles.identity}>
-          <Avatar name={profile.display_name} uri={profile.profile_photo_url} size={46} />
-          <View style={styles.identityText}><Text style={styles.name}>{profile.display_name}</Text></View>
-        </View> : null}
+        {profile ? <ProfilePhotoEditor uid={profile.user_id} name={profile.display_name} /> : null}
         <View style={[styles.columns, wide && styles.columnsWide]}>
           <View style={[styles.panel, wide && styles.panelWide]}>
             <Text accessibilityRole="header" style={styles.panelTitle}>Dining preferences</Text>
@@ -166,9 +163,6 @@ function Choice({ label, selected, onPress }: { label: string; selected: boolean
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   container: { paddingHorizontal: 18, paddingTop: 20, paddingBottom: 22, width: '100%', maxWidth: 1030, alignSelf: 'center' },
-  identity: { flexDirection: 'row', gap: 11, alignItems: 'center', marginBottom: 14, padding: 13, backgroundColor: colors.primarySoft, borderRadius: 16 },
-  identityText: { flex: 1, minWidth: 0 },
-  name: { color: colors.text, fontSize: 19, fontWeight: '800', marginBottom: 2 },
   columns: { gap: 15 },
   columnsWide: { flexDirection: 'row', alignItems: 'flex-start' },
   panel: { minWidth: 0, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 16, padding: 17 },

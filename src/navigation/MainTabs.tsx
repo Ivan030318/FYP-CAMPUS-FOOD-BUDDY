@@ -128,7 +128,7 @@ function ProfileStack() {
       <ProfileStackNav.Screen
         name="DiningHistory"
         component={DiningHistoryScreen}
-        options={{ title: 'Buddy History' }}
+        options={{ title: 'Dining History' }}
       />
       <ProfileStackNav.Screen name="BlockedUsers" component={BlockedUsersScreen} options={{ title: 'Blocked Users' }} />
     </ProfileStackNav.Navigator>

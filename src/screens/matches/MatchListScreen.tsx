@@ -81,6 +81,7 @@ export default function MatchListScreen({ navigation }: Props) {
       onEdit={() => editProfile()}
       onChooseRestaurant={editProfile}
       onSelect={(candidate) => navigation.navigate('UserDetail', { candidate })}
+      onInterested={(uid) => setMatches(current => current.filter(candidate => candidate.profile.user_id !== uid))}
     />
   );
 }

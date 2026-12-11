@@ -23,7 +23,8 @@
     },
     "plugins": [
       "expo-status-bar",
-      ["expo-location", { "locationWhenInUsePermission": "Allow Campus Food Buddy to find restaurants near you." }]
+      ["expo-location", { "locationWhenInUsePermission": "Allow Campus Food Buddy to find restaurants near you." }],
+      ["expo-image-picker", { "photosPermission": "Choose a profile photo for Campus Food Buddy.", "cameraPermission": false, "microphonePermission": false }]
     ]
   }
 }

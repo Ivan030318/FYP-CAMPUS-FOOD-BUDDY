@@ -1,13 +1,17 @@
-import React, { useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, ScrollView, Pressable, RefreshControl, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Avatar } from '../../components/Avatar';
+import { ProfileAvatar } from '../../components/ProfilePhoto';
 import { CampusBrand } from '../../components/CampusBrand';
 import { NearbyRestaurants } from '../../components/NearbyRestaurants';
 import { colors } from '../../theme/colors';
 import type { MatchCandidate } from '../../services/matchService';
 import { formatMealTime, type PublicUserProfile } from '../../types';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { sendBuddyRequest } from '../../services/requestService';
+import { Notice } from '../../components/Notice';
+import { BuddySwipeCard } from './BuddySwipeCard';
 
 const filters = [
   { id: 'meals', label: 'Meal time', hint: 'Same meal time', includes: (m: MatchCandidate) => m.sharedMealTimes.length > 0 },
@@ -27,44 +31,86 @@ type Props = {
   onEdit: () => void;
   onChooseRestaurant: (name: string) => void;
   onSelect: (match: MatchCandidate) => void;
+  onInterested: (uid: string) => void;
 };
 
-export function DiscoverView({ profile, incomplete, matches, loading, refreshing, error, onRefresh, onRetry, onEdit, onChooseRestaurant, onSelect }: Props) {
+export function DiscoverView({ profile, incomplete, matches, loading, refreshing, error, onRefresh, onRetry, onEdit, onChooseRestaurant, onSelect, onInterested }: Props) {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const desktop = width >= 1000;
-  const columns = width >= 810 ? 2 : 1;
   const [active, setActive] = useState<FilterId[]>([]);
+  const [passed, setPassed] = useState<{ key: string; ids: string[] }>();
+  const [sending, setSending] = useState(false);
+  const [feedback, setFeedback] = useState<{ message: string; tone: 'success' | 'error' }>();
+  const sendingRef = useRef(false);
+  const uid = profile?.user_id;
+  const storageKey = uid ? `buddy-skipped-v1:${uid}` : '';
+
+  useEffect(() => {
+    if (!storageKey) return;
+    let active = true;
+    void AsyncStorage.getItem(storageKey).then(raw => {
+      const ids: unknown = raw ? JSON.parse(raw) : [];
+      if (active) setPassed({ key: storageKey, ids: Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : [] });
+    }).catch(() => { if (active) setPassed({ key: storageKey, ids: [] }); });
+    return () => { active = false; };
+  }, [storageKey]);
+
+  useEffect(() => {
+    if (passed && passed.key === storageKey) void AsyncStorage.setItem(storageKey, JSON.stringify(passed.ids)).catch(() => undefined);
+  }, [passed, storageKey]);
+
   const location = profile?.dining_location.trim();
   const available = filters.filter(filter => filter.id !== 'spot' || location);
   const activeFilters = active.filter(id => available.some(filter => filter.id === id));
   const canBrowse = !incomplete && !error;
-  const items = canBrowse ? matches.filter(match => available.every(filter => !activeFilters.includes(filter.id) || filter.includes(match))) : [];
+  const eligible = canBrowse ? matches.filter(match => available.every(filter => !activeFilters.includes(filter.id) || filter.includes(match))) : [];
+  const skipped = passed?.key === storageKey ? passed.ids : [];
+  const isLoading = loading || (!!storageKey && passed?.key !== storageKey);
+  const items = eligible.filter(match => !skipped.includes(match.profile.user_id));
+  const current = items[0];
+  const canReview = eligible.length > items.length;
+
+  function skip() {
+    if (!current || sendingRef.current) return;
+    setFeedback(undefined);
+    setPassed({ key: storageKey, ids: [...skipped, current.profile.user_id].slice(-300) });
+  }
+
+  async function expressInterest() {
+    if (!uid || !current || sendingRef.current) return;
+    sendingRef.current = true;
+    setSending(true);
+    setFeedback(undefined);
+    try {
+      await sendBuddyRequest(uid, current.profile.user_id);
+      onInterested(current.profile.user_id);
+      setFeedback({ message: `Request sent to ${current.profile.display_name}`, tone: 'success' });
+    } catch (error) {
+      setFeedback({ message: error instanceof Error ? error.message : 'Could not send the request. Try again.', tone: 'error' });
+    } finally { sendingRef.current = false; setSending(false); }
+  }
   const meals = profile?.available_meal_times ?? [];
   const preferencesSummary = meals.length > 0
     ? `${formatMealTime(meals[0])}${meals.length > 1 ? ` +${meals.length - 1}` : ''}`
     : 'Set meal times';
 
-  return <FlatList
-    key={columns}
-    numColumns={columns}
+  return <ScrollView
     style={styles.screen}
     showsVerticalScrollIndicator={false}
     contentContainerStyle={[styles.content, { paddingTop: insets.top + (desktop ? 43 : 8) }, desktop && styles.contentWide]}
-    columnWrapperStyle={columns > 1 ? styles.gridRow : undefined}
-    data={items}
-    keyExtractor={item => item.profile.user_id}
     refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
-    ListHeaderComponent={<View>
+    >
+    <View>
       {!desktop ? <View style={styles.mobileHeader}>
         <CampusBrand />
         {profile ? <Pressable onPress={onEdit} accessibilityRole="button" accessibilityLabel="Edit your profile" style={styles.account}>
-          <Avatar name={profile.display_name} uri={profile.profile_photo_url} size={34} />
+          <ProfileAvatar uid={profile.user_id} name={profile.display_name} size={34} />
         </Pressable> : null}
       </View> : null}
       <View style={styles.pageHeading}>
         <Text accessibilityRole="header" style={[styles.pageTitle, desktop && styles.pageTitleWide]}>Food buddies</Text>
-        {canBrowse && !loading && items.length > 0 ? <Text style={styles.count}>{items.length} {items.length === 1 ? 'match' : 'matches'}</Text> : null}
+        {canBrowse && !isLoading && items.length > 0 ? <Text style={styles.count}>{items.length} {items.length === 1 ? 'buddy' : 'buddies'}</Text> : null}
       </View>
       {profile ? <View style={[styles.shortcuts, desktop && styles.shortcutsWide]}>
         <Pressable accessibilityRole="button" accessibilityLabel="Edit dining preferences" onPress={onEdit}
@@ -91,46 +137,28 @@ export function DiscoverView({ profile, incomplete, matches, loading, refreshing
               ? current.filter(id => id !== filter.id) : [...current, filter.id])} />)}
         </View>
       ) : null}
-    </View>}
-    ListEmptyComponent={loading ? <ActivityIndicator accessibilityLabel="Loading matches" color={colors.primary} style={styles.loader} /> :
+    </View>
+    {feedback ? <View style={styles.feedback}><Notice {...feedback} /></View> : null}
+    {isLoading ? <ActivityIndicator accessibilityLabel="Loading matches" color={colors.primary} style={styles.loader} /> : current ?
+      <BuddySwipeCard key={current.profile.user_id} candidate={current} busy={sending} onSkip={skip} onInterest={expressInterest} onProfile={() => onSelect(current)} /> :
       <View style={styles.empty}>
         <View style={styles.emptyIcon}><Ionicons name={error ? 'wifi-outline' : incomplete ? 'options-outline' : 'people-outline'} size={20} color={colors.textMuted} /></View>
         <View style={styles.emptyBody}>
-          <Text style={styles.emptyTitle}>{error ? 'Could not load matches' : incomplete ? 'Set your dining preferences' : activeFilters.length ? 'No matches with these filters' : 'No matches yet'}</Text>
+          <Text style={styles.emptyTitle}>{error ? 'Could not load matches' : incomplete ? 'Set your dining preferences' : canReview ? 'You’ve seen these buddies' : activeFilters.length ? 'No matches with these filters' : 'No matches yet'}</Text>
           <Pressable accessibilityRole="button" disabled={refreshing} accessibilityState={{ disabled: refreshing, busy: refreshing }}
-            onPress={error ? onRetry : incomplete ? onEdit : activeFilters.length ? () => setActive([]) : onRefresh}
+            onPress={error ? onRetry : incomplete ? onEdit : canReview ? () => setPassed({ key: storageKey, ids: [] }) : activeFilters.length ? () => setActive([]) : onRefresh}
             style={({ pressed }) => [styles.emptyAction, pressed && styles.pressed]}>
-            <Text style={styles.emptyActionLabel}>{refreshing ? 'Refreshing…' : error ? 'Try again' : incomplete ? 'Complete profile' : activeFilters.length ? 'Clear filters' : 'Refresh matches'}</Text>
+            <Text style={styles.emptyActionLabel}>{refreshing ? 'Refreshing…' : error ? 'Try again' : incomplete ? 'Complete profile' : canReview ? 'Review skipped buddies' : activeFilters.length ? 'Clear filters' : 'Refresh matches'}</Text>
           </Pressable>
         </View>
       </View>}
-    renderItem={({ item }) => <CandidateCard item={item} onPress={() => onSelect(item)} />}
-  />;
+  </ScrollView>;
 }
 
 function Filter({ label, hint, selected, onPress }: { label: string; hint?: string; selected: boolean; onPress: () => void }) {
   return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={hint ?? label} accessibilityState={{ selected }}
     style={({ pressed }) => [styles.filter, selected && styles.filterActive, pressed && styles.pressed]}>
     <Text style={[styles.filterLabel, selected && styles.filterLabelActive]}>{label}</Text>
-  </Pressable>;
-}
-
-function CandidateCard({ item, onPress }: { item: MatchCandidate; onPress: () => void }) {
-  const { profile, sharedMealTimes, sharedFoodPreferences, sameDiningLocation } = item;
-  const shared = [...new Set([...sharedMealTimes.map(formatMealTime), ...sharedFoodPreferences, ...(sameDiningLocation ? ['Same spot'] : [])])].slice(0, 4);
-  return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`View ${profile.display_name}'s profile`}
-    style={({ pressed }) => [styles.person, pressed && styles.pressed]}>
-    <Avatar name={profile.display_name} uri={profile.profile_photo_url} size={46} />
-    <View style={styles.personMain}>
-      <Text numberOfLines={2} style={styles.personName}>{profile.display_name}{profile.age ? `, ${profile.age}` : ''}</Text>
-      {profile.course ? <Text numberOfLines={1} style={styles.muted}>{profile.course}</Text> : null}
-      {profile.dining_location?.trim() ? <View style={styles.personLocation}>
-        <Ionicons name="location-outline" size={14} color={colors.textMuted} />
-        <Text numberOfLines={1} style={[styles.muted, styles.locationText]}>{profile.dining_location}</Text>
-      </View> : null}
-      {shared.length ? <View style={styles.tags}>{shared.map(value => <Text key={value} style={styles.tag}>{value}</Text>)}</View> : null}
-    </View>
-    <Ionicons name="chevron-forward" size={16} color={colors.textMuted} style={styles.personArrow} />
   </Pressable>;
 }
 
@@ -162,16 +190,7 @@ const styles = StyleSheet.create({
   emptyTitle: { fontSize: 15, color: colors.text, fontWeight: '700', paddingTop: 2 },
   emptyAction: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
   emptyActionLabel: { color: colors.primaryDark, fontSize: 13, fontWeight: '600' },
-  muted: { color: colors.textMuted, fontSize: 13, lineHeight: 18 },
-  gridRow: { gap: 12 },
-  person: { flex: 1, minWidth: 0, flexDirection: 'row', gap: 10, alignItems: 'flex-start', padding: 13, marginBottom: 10, borderWidth: 1, borderColor: colors.border, borderRadius: 15 },
-  personMain: { flex: 1, minWidth: 0 },
-  personName: { color: colors.text, fontSize: 17, letterSpacing: -0.3, fontWeight: '700' },
-  personArrow: { marginTop: 5 },
-  personLocation: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 3 },
-  locationText: { flex: 1 },
-  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginTop: 7 },
-  tag: { color: colors.textMuted, backgroundColor: colors.background, fontSize: 11, fontWeight: '600', paddingHorizontal: 7, paddingVertical: 4, borderRadius: 6 },
+  feedback: { alignSelf: 'center', width: '100%', maxWidth: 490, marginBottom: 8 },
   loader: { marginTop: 26 },
   pressed: { opacity: 0.73 },
 });
