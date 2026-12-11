@@ -112,7 +112,7 @@ export function DiscoverView({ profile, incomplete, matches, loading, refreshing
         <Text accessibilityRole="header" style={[styles.pageTitle, desktop && styles.pageTitleWide]}>Food buddies</Text>
         {canBrowse && !isLoading && items.length > 0 ? <Text style={styles.count}>{items.length} {items.length === 1 ? 'buddy' : 'buddies'}</Text> : null}
       </View>
-      {profile ? <View style={[styles.shortcuts, desktop && styles.shortcutsWide]}>
+      {profile ? <View style={styles.shortcuts}>
         <Pressable accessibilityRole="button" accessibilityLabel="Edit dining preferences" onPress={onEdit}
           style={({ pressed }) => [styles.shortcut, pressed && styles.pressed]}>
           <Ionicons name="options-outline" size={19} color={colors.primaryDark} />
@@ -163,19 +163,18 @@ function Filter({ label, hint, selected, onPress }: { label: string; hint?: stri
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.card },
-  content: { width: '100%', maxWidth: 1100, alignSelf: 'center', paddingHorizontal: 18, paddingBottom: 30 },
-  contentWide: { paddingHorizontal: 32 },
-  mobileHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 18 },
+  screen: { flex: 1, backgroundColor: colors.background },
+  content: { width: '100%', maxWidth: 526, alignSelf: 'center', paddingHorizontal: 18, paddingBottom: 30 },
+  contentWide: { paddingHorizontal: 21 },
+  mobileHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 12 },
   account: { minWidth: 44, minHeight: 44, alignItems: 'flex-end', justifyContent: 'center' },
   pageHeading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', gap: 6 },
-  pageTitle: { color: colors.text, fontSize: 32, letterSpacing: -1.2, fontWeight: '800', flexShrink: 1 },
-  pageTitleWide: { fontSize: 41, letterSpacing: -1.65 },
+  pageTitle: { color: colors.text, fontSize: 27, letterSpacing: -0.8, fontWeight: '800', flexShrink: 1 },
+  pageTitleWide: { fontSize: 33, letterSpacing: -1 },
   count: { color: colors.textMuted, fontSize: 13, fontWeight: '600' },
-  shortcuts: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14, marginBottom: 9 },
-  shortcutsWide: { maxWidth: 440 },
-  shortcut: { flex: 1, minWidth: 122, minHeight: 56, flexDirection: 'row', gap: 8, paddingVertical: 8, paddingHorizontal: 10,
-    alignItems: 'center', borderRadius: 13, backgroundColor: colors.background },
+  shortcuts: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 11, marginBottom: 3 },
+  shortcut: { flex: 1, minWidth: 122, minHeight: 48, flexDirection: 'row', gap: 7, paddingVertical: 6, paddingHorizontal: 10,
+    alignItems: 'center', borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
   shortcutText: { flex: 1, minWidth: 0 },
   shortcutLabel: { color: colors.text, fontSize: 13, fontWeight: '700', lineHeight: 17 },
   shortcutHint: { color: colors.textMuted, fontSize: 12, lineHeight: 16, marginTop: 1 },
@@ -185,7 +184,7 @@ const styles = StyleSheet.create({
   filterLabel: { fontSize: 13, fontWeight: '600', color: colors.textMuted },
   filterLabelActive: { color: colors.primaryDark, fontWeight: '700' },
   empty: { flexDirection: 'row', gap: 11, alignItems: 'flex-start', paddingTop: 10, paddingBottom: 6 },
-  emptyIcon: { width: 39, height: 39, borderRadius: 12, backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center' },
+  emptyIcon: { width: 39, height: 39, borderRadius: 12, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
   emptyBody: { flex: 1, minWidth: 0 },
   emptyTitle: { fontSize: 15, color: colors.text, fontWeight: '700', paddingTop: 2 },
   emptyAction: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },

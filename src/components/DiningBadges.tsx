@@ -1,17 +1,17 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { firestore } from '../config/firebase';
 import { watchDiningStats, type DiningStats } from '../services/diningService';
 import { colors } from '../theme/colors';
 
-export function DiningBadges({ uid, light = false }: { uid: string; light?: boolean }) {
+export function DiningBadges({ uid, light = false, style }: { uid: string; light?: boolean; style?: StyleProp<ViewStyle> }) {
   const [data, setData] = useState<{ uid: string; stats: DiningStats | null }>();
   useEffect(() => watchDiningStats(firestore, uid, stats => setData({ uid, stats })), [uid]);
   const stats = data?.uid === uid ? data.stats : null;
   if (!stats) return null;
   const ink = light ? colors.card : colors.textMuted;
-  return <View style={styles.row}>
+  return <View style={[styles.row, style]}>
     <View style={styles.badge}>
       <Ionicons name="restaurant-outline" size={15} color={ink} />
       <Text style={[styles.label, { color: ink }]}>{stats.meals} {stats.meals === 1 ? 'meal' : 'meals'} completed</Text>
