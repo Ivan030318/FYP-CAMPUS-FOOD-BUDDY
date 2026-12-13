@@ -23,5 +23,93 @@ jobs:
         run: npm run typecheck
       - name: Build web bundle
         run: npm run build:web
+      - name: Preview Discover with synthetic profiles
+        run: |
+          set -e
+          mkdir -p "$RUNNER_TEMP/discover-preview" "$RUNNER_TEMP/pw"
+          npm install --no-audit --no-fund --ignore-scripts --prefix "$RUNNER_TEMP/pw" playwright-core@1.55.0
+          cp -R src assets app.json package.json tsconfig.json index.ts node_modules "$RUNNER_TEMP/discover-preview/"
+          cd "$RUNNER_TEMP/discover-preview"
+          echo 'export const firestore = {};' > src/config/firebase.ts
+          echo 'export const sendBuddyRequest = async (_, id) => { window.invites = [...(window.invites || []), id] };' > src/services/requestService.ts
+          echo 'export const watchDiningStats = (_, id, set) => { set({meals: 6, ratings: 5, stars: 24}); return () => {} };' > src/services/diningService.ts
+          echo 'export const NearbyRestaurants = ({renderTrigger}) => renderTrigger(() => {});' > src/components/NearbyRestaurants.tsx
+          cat > src/components/ProfilePhoto.tsx <<'MOCK'
+          export { Avatar as ProfileAvatar } from './Avatar';
+          export const useProfilePhoto = uid => uid === 'three' ? require('../../assets/icon.png').uri : null;
+          MOCK
+          cat > App.tsx <<'APP'
+          import React, {useState} from 'react';
+          import { View } from 'react-native';
+          import { SafeAreaProvider } from 'react-native-safe-area-context';
+          import { DiscoverView } from './src/screens/matches/DiscoverView';
+          const me = {user_id:'me', display_name:'Ivan', available_meal_times:['Lunch'], dining_location:'Central Plaza'};
+          const buddy = (user_id,display_name) => ({
+            profile: {user_id,display_name,age:21,course:'Creative Multimedia',dining_location:'MMU Food Court',
+              bio:'Always up for chicken rice and a good kopi after class.'},
+            sharedMealTimes:['Lunch'],sharedFoodPreferences:['Asian Food'],sameDiningLocation:false,score:85
+          });
+          export default function App(){
+            const [items,setItems]=useState([buddy('one','Aina Rahman'),buddy('two','Mei Lin'),buddy('three','Adam Lim')]);
+            return <SafeAreaProvider><View style={{flex:1,paddingBottom:70}}><DiscoverView profile={me}
+              matches={items} incomplete={false} loading={false} refreshing={false} error=""
+              onSelect={c=>{window.opened=c.profile.user_id}} onInterested={uid=>setItems(list=>list.filter(i=>i.profile.user_id!==uid))} />
+            </View></SafeAreaProvider>;
+          }
+          APP
+          npm run build:web
+          python3 -m http.server 8181 --bind 127.0.0.1 --directory dist > "$RUNNER_TEMP/preview-server.log" 2>&1 &
+          cd "$RUNNER_TEMP/pw"
+          cat > check.cjs <<'TEST'
+          const {chromium}=require('playwright-core');
+          const assert=require('node:assert/strict');
+          (async()=>{
+            const browser=await chromium.launch({channel:'chrome',headless:true});
+            try {
+              const page=await browser.newPage({viewport:{width:390,height:844}});
+              page.on('pageerror',e=>console.log('Discover render error',e.message));
+              page.setDefaultTimeout(6000);
+              await page.goto('http://127.0.0.1:8181/',{waitUntil:'networkidle'});
+              const invite=name=>page.getByRole('button',{name:'Send a buddy invite to '+name, exact:true});
+              await invite('Aina Rahman').waitFor();
+              await page.evaluate(()=>document.fonts.ready);
+              async function layout(w,h){
+                await page.setViewportSize({width:w,height:h});
+                await page.waitForTimeout(350);
+                const box=await invite('Aina Rahman').boundingBox();
+                console.log('Discover buttons',w,h,JSON.stringify(box));
+                assert(box.x+box.width<=w+1);
+                const screenshot=await page.screenshot({type:'jpeg', quality:85,clip:{x:0,y:0,width:w,height:h-70}});
+                for (const chunk of screenshot.toString('base64').match(/.{1,3000}/g)) console.log('PREVIEW'+w+'='+chunk);
+              }
+              await layout(390,844);
+              await layout(320,640);
+              await page.setViewportSize({width:390,height:844});
+              await page.waitForTimeout(400);
+              async function swipe(dx){
+                await page.mouse.move(190,240);
+                await page.mouse.down();
+                await page.mouse.move(190+dx,244,{steps:15});
+                await page.mouse.up();
+                await page.waitForTimeout(500);
+              }
+              await swipe(-48);
+              await invite('Aina Rahman').waitFor();
+              await swipe(-135);
+              await invite('Mei Lin').waitFor();
+              assert.equal(await page.evaluate(()=>window.opened),undefined);
+              await swipe(135);
+              await invite('Adam Lim').waitFor();
+              assert.deepEqual(await page.evaluate(()=>window.invites),['two']);
+              await page.getByRole('button',{name:'Skip Adam Lim'}).click();
+              await page.getByText('Review skipped buddies').click();
+              await invite('Aina Rahman').waitFor();
+              await page.getByRole('button',{name:/View Aina Rahman/}).click();
+              assert.equal(await page.evaluate(()=>window.opened),'one');
+              console.log('Discover browser checks passed');
+            } finally {await browser.close()}
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          TEST
+          node check.cjs
       - name: Check Expo project health
         run: npm run doctor
