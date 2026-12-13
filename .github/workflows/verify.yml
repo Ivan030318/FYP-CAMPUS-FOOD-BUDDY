@@ -36,7 +36,7 @@ jobs:
           echo 'export const NearbyRestaurants = ({renderTrigger}) => renderTrigger(() => {});' > src/components/NearbyRestaurants.tsx
           cat > src/components/ProfilePhoto.tsx <<'MOCK'
           export { Avatar as ProfileAvatar } from './Avatar';
-          export const useProfilePhoto = uid => uid === 'three' ? require('../../assets/icon.png').uri : null;
+          export const useProfilePhoto = uid => uid === 'three' ? '/favicon.ico' : null;
           MOCK
           cat > App.tsx <<'APP'
           import React, {useState} from 'react';
@@ -78,7 +78,7 @@ jobs:
                 await page.waitForTimeout(350);
                 const box=await invite('Aina Rahman').boundingBox();
                 console.log('Discover buttons',w,h,JSON.stringify(box));
-                assert(box.x+box.width<=w+1);
+                assert(box.x+box.width<=w+1 && box.y+box.height<=h-70);
                 const screenshot=await page.screenshot({type:'jpeg', quality:85,clip:{x:0,y:0,width:w,height:h-70}});
                 for (const chunk of screenshot.toString('base64').match(/.{1,3000}/g)) console.log('PREVIEW'+w+'='+chunk);
               }
@@ -95,15 +95,18 @@ jobs:
               }
               await swipe(-48);
               await invite('Aina Rahman').waitFor();
+              assert.equal(await page.evaluate(()=>window.opened),undefined);
               await swipe(-135);
               await invite('Mei Lin').waitFor();
               assert.equal(await page.evaluate(()=>window.opened),undefined);
               await swipe(135);
               await invite('Adam Lim').waitFor();
+              assert.equal(await page.evaluate(()=>window.opened),undefined);
               assert.deepEqual(await page.evaluate(()=>window.invites),['two']);
               await page.getByRole('button',{name:'Skip Adam Lim'}).click();
               await page.getByText('Review skipped buddies').click();
               await invite('Aina Rahman').waitFor();
+              await page.waitForTimeout(400);
               await page.getByRole('button',{name:/View Aina Rahman/}).click();
               assert.equal(await page.evaluate(()=>window.opened),'one');
               console.log('Discover browser checks passed');

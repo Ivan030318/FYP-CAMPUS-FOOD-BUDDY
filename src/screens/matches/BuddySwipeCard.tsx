@@ -12,13 +12,14 @@ type Props = {
   candidate: MatchCandidate;
   next?: MatchCandidate;
   coverHeight: number;
+  compact: boolean;
   busy: boolean;
   onSkip: () => void;
   onInterest: (animateOut: () => Promise<void>) => Promise<void>;
   onProfile: () => void;
 };
 
-export function BuddySwipeCard({ candidate, next, coverHeight, busy, onSkip, onInterest, onProfile }: Props) {
+export function BuddySwipeCard({ candidate, next, coverHeight, compact, busy, onSkip, onInterest, onProfile }: Props) {
   const { profile } = candidate;
   const { x, choose, panHandlers, width, canOpen } = useBuddySwipe({ uid: profile.user_id, busy, onSkip, onInterest });
   const rotate = x.interpolate({ inputRange: [-180, 0, 180], outputRange: ['-7deg', '0deg', '7deg'], extrapolate: 'clamp' });
@@ -39,7 +40,7 @@ export function BuddySwipeCard({ candidate, next, coverHeight, busy, onSkip, onI
             accessibilityHint="Tap for the full profile. Swipe left to skip or right to send a buddy invite."
             onPress={() => { if (canOpen()) onProfile(); }} style={styles.card}>
             <BuddyCover uid={item.profile.user_id} name={item.profile.display_name} height={coverHeight} score={item.score} />
-            <BuddyDetails candidate={item} />
+            <BuddyDetails candidate={item} compact={compact} />
           </Pressable>
           {!behind ? <>
             <SwipeCue x={x} invite={false} />
@@ -67,21 +68,21 @@ export function BuddySwipeCard({ candidate, next, coverHeight, busy, onSkip, onI
   </View>;
 }
 
-function BuddyDetails({ candidate }: { candidate: MatchCandidate }) {
+function BuddyDetails({ candidate, compact }: Pick<Props, 'candidate' | 'compact'>) {
   const { profile, sharedMealTimes, sharedFoodPreferences, sameDiningLocation } = candidate;
   const meal = sharedMealTimes[0];
   const food = sharedFoodPreferences.find(value => value !== 'No Specific Preference');
   const spot = profile.dining_location?.trim();
   const bio = profile.bio?.trim();
-  return <View style={styles.details}>
+  return <View style={[styles.details, compact && styles.compact]}>
     <View style={styles.identity}>
       <View style={styles.identityText}>
-        <Text style={styles.name} numberOfLines={2}>{profile.display_name}{profile.age ? `, ${profile.age}` : ''}</Text>
+        <Text style={[styles.name, compact && styles.compactName]} numberOfLines={2}>{profile.display_name}{profile.age ? `, ${profile.age}` : ''}</Text>
         {profile.course ? <Text style={styles.meta} numberOfLines={1}>{profile.course}</Text> : null}
       </View>
       <View style={styles.more}><Ionicons name="arrow-forward" size={20} color={colors.text} /></View>
     </View>
-    {bio ? <Text style={styles.bio} numberOfLines={2}>{bio}</Text> : null}
+    {bio ? <Text style={styles.bio} numberOfLines={compact ? 1 : 2}>{bio}</Text> : null}
     {meal || food || (sameDiningLocation && spot) ? <View style={styles.shared}>
       {meal ? <View style={[styles.pill, styles.meal]}>
         <Ionicons name="time-outline" size={15} color="#943B13" />
@@ -124,6 +125,8 @@ const styles = StyleSheet.create({
   card: { overflow: 'hidden', borderRadius: 28, backgroundColor: colors.card },
   details: { paddingHorizontal: 19, paddingTop: 15, paddingBottom: 19, gap: 10, marginTop: -16,
     borderTopLeftRadius: 22, borderTopRightRadius: 22, backgroundColor: colors.card },
+  compact: { paddingTop: 12, paddingBottom: 13, gap: 7, paddingHorizontal: 15 },
+  compactName: { fontSize: 23 },
   identity: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   identityText: { flex: 1, gap: 2 },
   name: { fontSize: 26, fontWeight: '800', letterSpacing: -0.8, color: colors.text },

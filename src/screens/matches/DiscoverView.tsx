@@ -37,8 +37,10 @@ export function DiscoverView({ profile, incomplete, matches, loading, refreshing
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const desktop = width >= 1000;
-  const usableHeight = height - insets.top - insets.bottom - (desktop ? 0 : 62);
-  const coverHeight = Math.round(Math.min(390, width - 32, Math.max(178, usableHeight * 0.45)));
+  const usableHeight = height - insets.top - (desktop ? 0 : 62 + Math.max(8, insets.bottom));
+  const compact = usableHeight < 680;
+  // Reserve space for the filters, profile summary and both actions above the tab bar.
+  const coverHeight = Math.round(Math.min(390, width - 32, Math.max(152, usableHeight - (compact ? 376 : 424))));
   const [active, setActive] = useState<FilterId[]>([]);
   const [passed, setPassed] = useState<{ key: string; ids: string[] }>();
   const [sending, setSending] = useState(false);
@@ -133,7 +135,7 @@ export function DiscoverView({ profile, incomplete, matches, loading, refreshing
     {feedback ? <View style={styles.feedback}><Notice {...feedback} /></View> : null}
     {isLoading ? <ActivityIndicator accessibilityLabel="Loading matches" color={colors.primary} style={styles.loader} /> : current ?
       <BuddySwipeCard candidate={current} next={items[1]} busy={sending}
-        coverHeight={coverHeight} onSkip={skip}
+        compact={compact} coverHeight={coverHeight} onSkip={skip}
         onInterest={expressInterest} onProfile={() => onSelect(current)} /> :
       <View style={styles.empty}>
         <View style={styles.emptyIcon}><Ionicons name={error ? 'wifi-outline' : incomplete ? 'options-outline' : 'people-outline'} size={20} color={colors.textMuted} /></View>
@@ -160,7 +162,8 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#FFF9F3' },
   content: { width: '100%', maxWidth: 504, alignSelf: 'center', paddingHorizontal: 16, paddingBottom: 24 },
   heading: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
-  count: { fontSize: 14, fontWeight: '700', color: '#746960', flexGrow: 1 },
+  count: { fontSize: 13, fontWeight: '700', color: '#943B13', paddingHorizontal: 8, paddingVertical: 4,
+    borderRadius: 14, overflow: 'hidden', backgroundColor: '#FFE9D7' },
   title: { flexShrink: 1, fontSize: 26, fontWeight: '800', letterSpacing: -0.9, color: colors.text },
   shortcut: { marginLeft: 'auto', width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22,
     backgroundColor: colors.card, borderWidth: 1, borderColor: '#EAE3DC' },

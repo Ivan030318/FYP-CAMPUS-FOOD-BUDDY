@@ -11,6 +11,8 @@ type SwipeOptions = {
 
 export function useBuddySwipe({ uid, busy, onSkip, onInterest }: SwipeOptions) {
   const width = useRef(340);
+  // Web emits a click on mouseup even if the pan responder claimed a short drag.
+  const ignoreClicksUntil = useRef(0);
   const reduceMotion = useRef(false);
   // A filter change can replace the visible student while an invite is in flight.
   const card = useMemo(() => ({ x: new Animated.Value(0), locked: false, active: true }), [uid]);
@@ -68,15 +70,22 @@ export function useBuddySwipe({ uid, busy, onSkip, onInterest }: SwipeOptions) {
   const pan = PanResponder.create({
     onMoveShouldSetPanResponder: (_, { dx, dy }) =>
       !busy && !card.locked && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.4,
-    onPanResponderGrant: () => x.stopAnimation(),
+    onPanResponderGrant: () => {
+      ignoreClicksUntil.current = Infinity;
+      x.stopAnimation();
+    },
     onPanResponderMove: (_, { dx }) => x.setValue(dx),
     onPanResponderRelease: (_, { dx, dy }) => {
+      ignoreClicksUntil.current = Date.now() + 300;
       const threshold = Math.max(64, Math.min(115, width.current * 0.25));
       if (Math.abs(dx) >= threshold && Math.abs(dx) > Math.abs(dy)) void choose(dx > 0 ? 1 : -1, true);
       else settle();
     },
-    onPanResponderTerminate: settle,
+    onPanResponderTerminate: () => {
+      ignoreClicksUntil.current = Date.now() + 300;
+      settle();
+    },
   });
 
-  return { x, choose, width, panHandlers: pan.panHandlers, canOpen: () => !busy && !card.locked };
+  return { x, choose, width, panHandlers: pan.panHandlers, canOpen: () => !busy && !card.locked && Date.now() >= ignoreClicksUntil.current };
 }
