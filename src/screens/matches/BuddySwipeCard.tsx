@@ -1,121 +1,158 @@
-import React, { useMemo, useRef } from 'react';
-import { ActivityIndicator, Animated, Image, PanResponder, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import React from 'react';
+import { ActivityIndicator, Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Avatar } from '../../components/Avatar';
 import { DiningBadges } from '../../components/DiningBadges';
-import { useProfilePhoto } from '../../components/ProfilePhoto';
+import type { MatchCandidate } from '../../services/matchService';
 import { colors } from '../../theme/colors';
 import { formatMealTime } from '../../types';
-import type { MatchCandidate } from '../../services/matchService';
+import { BuddyCover } from './BuddyCover';
+import { useBuddySwipe } from './useBuddySwipe';
 
-export function BuddySwipeCard({ candidate, busy, onSkip, onInterest, onProfile }: {
+type Props = {
   candidate: MatchCandidate;
+  next?: MatchCandidate;
+  coverHeight: number;
   busy: boolean;
   onSkip: () => void;
-  onInterest: () => void;
+  onInterest: (animateOut: () => Promise<void>) => Promise<void>;
   onProfile: () => void;
-}) {
-  const { profile, sharedMealTimes, sharedFoodPreferences } = candidate;
-  const photo = useProfilePhoto(profile.user_id);
-  const x = useRef(new Animated.Value(0)).current;
-  const { width, height } = useWindowDimensions();
-  const threshold = Math.min(110, Math.max(65, width * 0.22));
-  const gestures = useMemo(() => {
-    const settle = () => Animated.spring(x, { toValue: 0, useNativeDriver: true, speed: 24, bounciness: 3 }).start();
-    return PanResponder.create({
-      onMoveShouldSetPanResponder: (_, { dx, dy }) => !busy && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.3,
-      onPanResponderGrant: () => x.stopAnimation(),
-      onPanResponderMove: (_, { dx }) => x.setValue(dx * 0.6),
-      onPanResponderRelease: (_, { dx }) => {
-        settle();
-        if (!busy && dx >= threshold) onInterest();
-        else if (!busy && dx <= -threshold) onSkip();
-      },
-      onPanResponderTerminate: settle,
-    });
-  }, [x, busy, threshold, onInterest, onSkip]);
-  const tags = [...new Set([...sharedMealTimes.map(formatMealTime), ...sharedFoodPreferences])].slice(0, 3);
-  const photoHeight = Math.max(155, Math.min(290, Math.round(height * 0.3)));
+};
 
-  return <View style={styles.deck}>
-    <View style={styles.rail}>
-      <Animated.View {...gestures.panHandlers} style={[styles.card, { transform: [{ translateX: x }, { rotate: x.interpolate({ inputRange: [-120, 120], outputRange: ['-6deg', '6deg'], extrapolate: 'clamp' }) }] }]}>
-        <Pressable accessibilityRole="button" accessibilityLabel={`View ${profile.display_name}'s profile`}
-          accessibilityHint="Swipe left to skip or right to send a request." disabled={busy} onPress={onProfile}>
-          {photo ? <View style={[styles.photo, { height: photoHeight }]} pointerEvents="none">
-            <Image source={{ uri: photo }} resizeMode="cover" style={styles.image} accessible={false} />
-          </View> : null}
-          <View style={styles.details}>
-            <View style={styles.identity}>
-              {!photo ? <Avatar name={profile.display_name} size={56} /> : null}
-              <View style={styles.identityText}>
-                <Text style={styles.name} numberOfLines={2}>{profile.display_name}{profile.age ? `, ${profile.age}` : ''}</Text>
-                {profile.course ? <Text style={styles.note} numberOfLines={1}>{profile.course}</Text> : null}
-              </View>
-              <Ionicons name="chevron-forward" size={17} color={colors.textMuted} />
-            </View>
-            {profile.dining_location?.trim() ? <View style={styles.location}>
-              <Ionicons name="location-outline" size={15} color={colors.textMuted} />
-              <Text style={styles.locationLabel} numberOfLines={1}>{profile.dining_location}</Text>
-            </View> : null}
-            {tags.length ? <View style={styles.tags}>{tags.map(tag => <Text key={tag} style={styles.tag}>{tag}</Text>)}</View> : null}
-            <DiningBadges uid={profile.user_id} style={styles.dining} />
-          </View>
-        </Pressable>
-        <Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden
-          style={[styles.badge, styles.passBadge, { opacity: x.interpolate({ inputRange: [-68, -24], outputRange: [1, 0], extrapolate: 'clamp' }) }]}>
-          <Ionicons name="close" size={16} color={colors.danger} /><Text style={styles.passText}>Skip</Text>
-        </Animated.View>
-        <Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden
-          style={[styles.badge, styles.interestBadge, { opacity: x.interpolate({ inputRange: [24, 68], outputRange: [0, 1], extrapolate: 'clamp' }) }]}>
-          <Ionicons name="heart" size={15} color={colors.success} /><Text style={styles.interestText}>Interested</Text>
-        </Animated.View>
-      </Animated.View>
+export function BuddySwipeCard({ candidate, next, coverHeight, busy, onSkip, onInterest, onProfile }: Props) {
+  const { profile } = candidate;
+  const { x, choose, panHandlers, width, canOpen } = useBuddySwipe({ uid: profile.user_id, busy, onSkip, onInterest });
+  const rotate = x.interpolate({ inputRange: [-180, 0, 180], outputRange: ['-7deg', '0deg', '7deg'], extrapolate: 'clamp' });
+  const peek = x.interpolate({ inputRange: [-170, 0, 170], outputRange: [1, 0.94, 1], extrapolate: 'clamp' });
+
+  return <View>
+    <View onLayout={e => { width.current = e.nativeEvent.layout.width; }} {...panHandlers} style={styles.deck}>
+      {/* Keep the next cover mounted as it comes to the front, without a second tap target. */}
+      {(next ? [next, candidate] : [candidate]).map(item => {
+        const behind = item !== candidate;
+        return <Animated.View key={item.profile.user_id}
+          pointerEvents={behind ? 'none' : 'auto'} accessibilityElementsHidden={behind}
+          importantForAccessibility={behind ? 'no-hide-descendants' : 'auto'} aria-hidden={behind}
+          style={behind ? [styles.back, { transform: [{ scale: peek }] }]
+            : [styles.front, { transform: [{ translateX: x }, { rotate }] }]}>
+          <Pressable disabled={behind || busy} accessibilityRole="button"
+            accessibilityLabel={`View ${item.profile.display_name}'s profile, ${item.score}% match. ${[...item.sharedMealTimes, ...item.sharedFoodPreferences].join(', ')}`}
+            accessibilityHint="Tap for the full profile. Swipe left to skip or right to send a buddy invite."
+            onPress={() => { if (canOpen()) onProfile(); }} style={styles.card}>
+            <BuddyCover uid={item.profile.user_id} name={item.profile.display_name} height={coverHeight} score={item.score} />
+            <BuddyDetails candidate={item} />
+          </Pressable>
+          {!behind ? <>
+            <SwipeCue x={x} invite={false} />
+            <SwipeCue x={x} invite />
+          </> : null}
+        </Animated.View>;
+      })}
     </View>
+
     <View style={styles.actions}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Skip this buddy" disabled={busy} onPress={onSkip}
-        style={({ pressed }) => [styles.action, styles.skip, pressed && styles.pressed, busy && styles.disabled]}>
-        <Ionicons name="close-outline" size={19} color={colors.textMuted} />
-        <Text style={styles.skipLabel}>Skip</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Skip ${profile.display_name}`}
+        disabled={busy} onPress={() => void choose(-1)}
+        style={({ pressed }) => [styles.button, styles.skip, pressed && styles.pressed, busy && styles.disabled]}>
+        <Ionicons name="close" size={22} color={colors.text} />
+        <Text style={styles.buttonLabel}>Skip</Text>
       </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel="Interested: send buddy request" disabled={busy} onPress={onInterest}
-        accessibilityState={{ busy, disabled: busy }} style={({ pressed }) => [styles.action, styles.interested, pressed && styles.pressed]}>
-        {busy ? <ActivityIndicator size="small" color={colors.card} /> : <Ionicons name="heart-outline" size={18} color={colors.card} />}
-        <Text style={styles.interestedLabel}>{busy ? 'Sending…' : 'Interested'}</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Send a buddy invite to ${profile.display_name}`}
+        accessibilityState={{ busy, disabled: busy }} disabled={busy} onPress={() => void choose(1)}
+        style={({ pressed }) => [styles.button, styles.invite, pressed && styles.pressed, busy && styles.disabled]}>
+        {busy ? <ActivityIndicator size="small" color={colors.card} /> :
+          <Ionicons name="restaurant" size={19} color={colors.card} />}
+        <Text style={[styles.buttonLabel, styles.inviteLabel]}>{busy ? 'Sending…' : 'Send invite'}</Text>
       </Pressable>
     </View>
   </View>;
 }
 
+function BuddyDetails({ candidate }: { candidate: MatchCandidate }) {
+  const { profile, sharedMealTimes, sharedFoodPreferences, sameDiningLocation } = candidate;
+  const meal = sharedMealTimes[0];
+  const food = sharedFoodPreferences.find(value => value !== 'No Specific Preference');
+  const spot = profile.dining_location?.trim();
+  const bio = profile.bio?.trim();
+  return <View style={styles.details}>
+    <View style={styles.identity}>
+      <View style={styles.identityText}>
+        <Text style={styles.name} numberOfLines={2}>{profile.display_name}{profile.age ? `, ${profile.age}` : ''}</Text>
+        {profile.course ? <Text style={styles.meta} numberOfLines={1}>{profile.course}</Text> : null}
+      </View>
+      <View style={styles.more}><Ionicons name="arrow-forward" size={20} color={colors.text} /></View>
+    </View>
+    {bio ? <Text style={styles.bio} numberOfLines={2}>{bio}</Text> : null}
+    {meal || food || (sameDiningLocation && spot) ? <View style={styles.shared}>
+      {meal ? <View style={[styles.pill, styles.meal]}>
+        <Ionicons name="time-outline" size={15} color="#943B13" />
+        <Text numberOfLines={1} style={[styles.pillText, styles.mealText]}>{formatMealTime(meal)}</Text>
+      </View> : null}
+      {food ? <View style={[styles.pill, styles.food]}>
+        <Ionicons name="restaurant-outline" size={15} color={colors.success} />
+        <Text numberOfLines={1} style={[styles.pillText, styles.foodText]}>{food}</Text>
+      </View> : null}
+      {sameDiningLocation && spot ? <View style={[styles.pill, styles.place]}>
+        <Ionicons name="location-outline" size={15} color={colors.primaryDark} />
+        <Text numberOfLines={1} style={[styles.pillText, styles.placeText]}>{spot}</Text>
+      </View> : null}
+    </View> : null}
+    {spot && !sameDiningLocation ? <View style={styles.location}>
+      <Ionicons name="location-outline" size={16} color={colors.textMuted} />
+      <Text style={styles.meta} numberOfLines={1}>{spot}</Text>
+    </View> : null}
+    <DiningBadges uid={profile.user_id} hideEmpty />
+  </View>;
+}
+
+function SwipeCue({ x, invite }: { x: Animated.Value; invite: boolean }) {
+  const opacity = x.interpolate({
+    inputRange: invite ? [18, 75] : [-75, -18], outputRange: invite ? [0, 1] : [1, 0], extrapolate: 'clamp',
+  });
+  return <Animated.View pointerEvents="none" accessibilityElementsHidden aria-hidden
+    importantForAccessibility="no-hide-descendants"
+    style={[styles.cue, invite ? styles.sendCue : styles.skipCue, { opacity }]}>
+    <Ionicons name={invite ? 'restaurant' : 'close'} size={20} color={colors.card} />
+    <Text style={styles.cueText}>{invite ? 'Invite' : 'Skip'}</Text>
+  </Animated.View>;
+}
+
 const styles = StyleSheet.create({
-  deck: { width: '100%', maxWidth: 490, alignSelf: 'center' },
-  rail: { overflow: 'hidden', borderRadius: 21 },
-  card: { borderRadius: 21, overflow: 'hidden', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
-  photo: { backgroundColor: colors.surface, width: '100%' },
-  image: { height: '100%', width: '100%' },
-  details: { gap: 10, padding: 16 },
-  identity: { flexDirection: 'row', alignItems: 'center', gap: 11 },
-  identityText: { flex: 1, minWidth: 0 },
-  name: { color: colors.text, fontSize: 22, letterSpacing: -0.65, fontWeight: '800' },
-  note: { color: colors.textMuted, fontSize: 13, lineHeight: 18, marginTop: 2 },
-  location: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  locationLabel: { color: colors.textMuted, fontSize: 13, flex: 1 },
-  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  tag: { color: colors.primaryDark, backgroundColor: colors.primarySoft, paddingVertical: 5, paddingHorizontal: 9, borderRadius: 12, fontSize: 12 },
-  dining: { borderTopWidth: 1, borderTopColor: colors.surface, paddingTop: 10 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 9, marginTop: 11 },
-  action: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 48, minWidth: 110,
-    borderRadius: 24, paddingHorizontal: 12, paddingVertical: 9 },
-  skip: { flex: 1, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
-  interested: { flex: 1.3, backgroundColor: colors.navy },
-  skipLabel: { color: colors.text, fontSize: 14, fontWeight: '700' },
-  interestedLabel: { color: colors.card, fontSize: 14, fontWeight: '700' },
-  disabled: { opacity: 0.55 },
-  pressed: { opacity: 0.76 },
-  badge: { position: 'absolute', top: 15, flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 14,
-    borderWidth: 1, paddingHorizontal: 10, paddingVertical: 6, backgroundColor: colors.card },
-  passBadge: { right: 13, borderColor: colors.danger },
-  interestBadge: { left: 13, borderColor: colors.success },
-  passText: { color: colors.danger, fontWeight: '800' },
-  interestText: { color: colors.success, fontWeight: '800' },
+  deck: { width: '100%', ...(Platform.OS === 'web' ? { touchAction: 'pan-y' as const } : {}) },
+  front: { backgroundColor: colors.card, borderRadius: 28, shadowColor: '#653C29', shadowRadius: 15,
+    shadowOffset: { width: 0, height: 7 }, shadowOpacity: 0.13, elevation: 5 },
+  back: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: colors.card, overflow: 'hidden', borderRadius: 28 },
+  card: { overflow: 'hidden', borderRadius: 28, backgroundColor: colors.card },
+  details: { paddingHorizontal: 19, paddingTop: 15, paddingBottom: 19, gap: 10, marginTop: -16,
+    borderTopLeftRadius: 22, borderTopRightRadius: 22, backgroundColor: colors.card },
+  identity: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  identityText: { flex: 1, gap: 2 },
+  name: { fontSize: 26, fontWeight: '800', letterSpacing: -0.8, color: colors.text },
+  meta: { flexShrink: 1, fontSize: 14, lineHeight: 19, color: colors.textMuted },
+  more: { transform: [{ rotate: '-45deg' }], width: 36, height: 36, backgroundColor: '#F6F3F0', borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  bio: { fontSize: 15, lineHeight: 21, color: '#394056' },
+  shared: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
+  pill: { maxWidth: '100%', flexDirection: 'row', gap: 5, alignItems: 'center',
+    borderRadius: 16, paddingVertical: 7, paddingHorizontal: 11 },
+  pillText: { flexShrink: 1, fontSize: 13, fontWeight: '600' },
+  meal: { backgroundColor: '#FFE9D7' },
+  mealText: { color: '#943B13' },
+  food: { backgroundColor: colors.secondarySoft },
+  foodText: { color: colors.success },
+  place: { backgroundColor: colors.primarySoft },
+  placeText: { color: colors.primaryDark },
+  location: { flexDirection: 'row', gap: 5, alignItems: 'center' },
+  actions: { flexDirection: 'row', gap: 12, marginTop: 18 },
+  button: { minHeight: 54, borderRadius: 27, flexDirection: 'row', gap: 7, alignItems: 'center',
+    justifyContent: 'center', paddingVertical: 10, paddingHorizontal: 12 },
+  skip: { flex: 1, backgroundColor: colors.card, borderWidth: 1, borderColor: '#E7DED5' },
+  invite: { flex: 1.65, backgroundColor: '#C8411A' },
+  buttonLabel: { fontSize: 16, flexShrink: 1, fontWeight: '700', color: colors.text, textAlign: 'center' },
+  inviteLabel: { color: colors.card },
+  pressed: { opacity: 0.8, transform: [{ scale: 0.97 }] },
+  disabled: { opacity: 0.65 },
+  cue: { position: 'absolute', top: '28%', flexDirection: 'row', gap: 6, alignItems: 'center',
+    borderRadius: 22, borderWidth: 2, borderColor: colors.card, paddingHorizontal: 16, paddingVertical: 9 },
+  skipCue: { right: 22, backgroundColor: colors.navy, transform: [{ rotate: '9deg' }] },
+  sendCue: { left: 22, backgroundColor: colors.success, transform: [{ rotate: '-9deg' }] },
+  cueText: { fontSize: 18, fontWeight: '800', color: colors.card },
 });
