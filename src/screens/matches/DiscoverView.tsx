@@ -108,7 +108,7 @@ export function DiscoverView({ profile, incomplete, matches, loading, refreshing
     refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} enabled={!sending} />}
   >
     <View style={styles.heading}>
-      <Text accessibilityRole="header" style={styles.title}>Food buddies</Text>
+      <Text accessibilityRole="header" style={[styles.title, width < 360 && styles.narrowTitle]}>Food buddies</Text>
       {current && !isLoading ? <Text style={styles.count} accessibilityLabel={`${items.length} remaining`}>{items.length}</Text> : null}
       {profile ? <>
         <NearbyRestaurants autoLocate onSelect={onChooseRestaurant} renderTrigger={open => (
@@ -165,6 +165,7 @@ const styles = StyleSheet.create({
   count: { fontSize: 13, fontWeight: '700', color: '#943B13', paddingHorizontal: 8, paddingVertical: 4,
     borderRadius: 14, overflow: 'hidden', backgroundColor: '#FFE9D7' },
   title: { flexShrink: 1, fontSize: 26, fontWeight: '800', letterSpacing: -0.9, color: colors.text },
+  narrowTitle: { fontSize: 22, letterSpacing: -0.6 },
   shortcut: { marginLeft: 'auto', width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22,
     backgroundColor: colors.card, borderWidth: 1, borderColor: '#EAE3DC' },
   account: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
