@@ -16,14 +16,15 @@ export function useBuddySwipe({ uid, busy, onSkip, onInterest }: Options) {
   const ignoreClicksUntil = useRef(0);
   const reduced = useRef(false);
   const card = useMemo(() => ({
-    x: new Animated.Value(0), y: new Animated.Value(0), locked: false, active: true,
+    x: new Animated.Value(0), y: new Animated.Value(0), locked: false, active: true, dragging: false,
   }), [uid]);
   const { x, y } = card;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     card.active = true;
     return () => {
       card.active = false;
+      if (card.dragging) ignoreClicksUntil.current = Date.now() + 280;
       card.x.stopAnimation();
       card.y.stopAnimation();
     };
@@ -60,7 +61,7 @@ export function useBuddySwipe({ uid, busy, onSkip, onInterest }: Options) {
   }
 
   async function choose(direction: Direction, distance = 0) {
-    if (busy || !card.active || card.locked) return;
+    if (busy || !card.active || card.locked || card.dragging) return;
     card.locked = true;
     try {
       const animation = exit(direction, distance);
@@ -83,15 +84,20 @@ export function useBuddySwipe({ uid, busy, onSkip, onInterest }: Options) {
     onMoveShouldSetPanResponder: (_, { dx, dy }) =>
       !latest.current.busy && !card.locked && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.35,
     onPanResponderGrant: () => {
+      card.dragging = true;
       ignoreClicksUntil.current = Infinity;
       x.stopAnimation();
       y.stopAnimation();
     },
     onPanResponderMove: (_, { dx, dy }) => {
+      if (!card.dragging || !card.active) return;
       x.setValue(dx);
       y.setValue(reduced.current ? 0 : Math.max(-52, Math.min(52, dy * 0.45)));
     },
     onPanResponderRelease: (_, { dx, dy, vx }) => {
+      // An async refresh may replace the profile between the press and release.
+      if (!card.dragging || !card.active) return;
+      card.dragging = false;
       // Web may emit a click on release even after a drag.
       ignoreClicksUntil.current = Date.now() + 280;
       const direction = swipeDecision(width.current, dx, dy, vx);
@@ -99,6 +105,8 @@ export function useBuddySwipe({ uid, busy, onSkip, onInterest }: Options) {
       else latest.current.settle();
     },
     onPanResponderTerminate: () => {
+      if (!card.dragging || !card.active) return;
+      card.dragging = false;
       ignoreClicksUntil.current = Date.now() + 280;
       latest.current.settle();
     },

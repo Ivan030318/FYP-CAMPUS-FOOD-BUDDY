@@ -17,15 +17,16 @@ function sceneFor(uid: string) {
   return scenes[seed % scenes.length];
 }
 
-export function BuddyCover({ candidate, height, small }: {
+export function BuddyCover({ candidate, small }: {
   candidate: MatchCandidate;
-  height: number;
   small: boolean;
 }) {
   const { profile, score } = candidate;
   const size = small ? 72 : 94;
-  return <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-    <Image source={sceneFor(profile.user_id)} resizeMode="cover" style={[styles.scene, { height }]} fadeDuration={0} />
+  return <View style={styles.cover} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <View style={[styles.scene, small && styles.smallScene]}>
+      <Image source={sceneFor(profile.user_id)} resizeMode="cover" style={styles.image} fadeDuration={0} />
+    </View>
     <View style={[styles.header, { paddingHorizontal: small ? 16 : 22 }]}>
       <View style={[styles.frame, { marginTop: -Math.round(size * 0.54) }]}>
         <ProfileAvatar uid={profile.user_id} name={profile.display_name} size={size} />
@@ -39,7 +40,10 @@ export function BuddyCover({ candidate, height, small }: {
 }
 
 const styles = StyleSheet.create({
-  scene: { width: '100%', backgroundColor: '#E8EEF4' },
+  cover: { flexGrow: 1 },
+  scene: { flexGrow: 1, minHeight: 110, overflow: 'hidden', backgroundColor: '#E8EEF4' },
+  image: { position: 'absolute', width: '100%', height: '100%' },
+  smallScene: { minHeight: 72 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   frame: { padding: 4, borderRadius: 60, backgroundColor: '#FFFFFF' },
   match: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 4 },
