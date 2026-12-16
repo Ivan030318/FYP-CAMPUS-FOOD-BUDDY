@@ -14,6 +14,7 @@ type SwipeProps = {
 };
 
 type Props = SwipeProps & {
+  height: number;
   candidate: MatchCandidate;
   next?: MatchCandidate;
   remaining: number;
@@ -21,7 +22,7 @@ type Props = SwipeProps & {
   onProfile: () => void;
 };
 
-export function BuddySwipeCard({ candidate, next, compact, busy, remaining, showCount, swipe, onProfile }: Props) {
+export function BuddySwipeCard({ candidate, next, height, compact, busy, remaining, showCount, swipe, onProfile }: Props) {
   const { x, y, pan, setWidth, threshold, canOpen } = swipe;
   const rotate = x.interpolate({ inputRange: [-260, 0, 260], outputRange: ['-7deg', '0deg', '7deg'], extrapolate: 'clamp' });
   const movement = (rest: number, revealed: number) => x.interpolate({
@@ -33,24 +34,24 @@ export function BuddySwipeCard({ candidate, next, compact, busy, remaining, show
   };
   const front = { transform: [{ translateX: x }, { translateY: y }, { rotate }] };
 
-  const deck = <View onLayout={e => setWidth(e.nativeEvent.layout.width)} style={styles.deck}>
+  const deck = <View onLayout={e => setWidth(e.nativeEvent.layout.width)} style={[styles.deck, { minHeight: height }]}>
     {(next ? [next, candidate] : [candidate]).map(item => {
       const behind = item !== candidate;
-      const { profile, sharedMealTimes, sharedFoodPreferences } = item;
+      const { profile } = item;
+      const highlights = getHighlights(item);
       return <Animated.View key={profile.user_id}
         pointerEvents={behind ? 'none' : 'auto'} accessibilityElementsHidden={behind}
         importantForAccessibility={behind ? 'no-hide-descendants' : 'auto'} aria-hidden={behind}
         style={[styles.shell, behind ? [styles.back, back] : front]}>
         <Pressable disabled={behind || busy} accessibilityRole="button"
-          accessibilityLabel={[`View ${profile.display_name}'s profile`, profile.course, profile.bio, profile.dining_location,
-            sharedMealTimes.length ? 'Meals in common: ' + sharedMealTimes.map(formatMealTime).join(', ') : '',
-            sharedFoodPreferences.length ? 'Food in common: ' + sharedFoodPreferences.join(', ') : '',
+          accessibilityLabel={[`View ${profile.display_name}'s profile`, profile.age, profile.dining_location,
+            highlights.meal?.label, highlights.food,
             `${item.score}% match`, `${remaining} remaining`].filter(Boolean).join('. ')}
           accessibilityHint="Tap for the full profile. Swipe left to skip or right to send an invite."
           onPress={event => { if (canOpen(event)) onProfile(); }}
           style={styles.card}>
           <BuddyCover candidate={item} small={compact} />
-          <BuddyDetails candidate={item} compact={compact} />
+          <BuddyDetails candidate={item} compact={compact} highlights={highlights} />
         </Pressable>
         {!behind ? <>
           {showCount ? <Animated.View pointerEvents="none" accessibilityElementsHidden aria-hidden
@@ -89,43 +90,41 @@ function mealIcon(meal: string): IconName {
   }
 }
 
-function BuddyDetails({ candidate, compact }: Pick<Props, 'candidate' | 'compact'>) {
-  const { profile, sharedMealTimes, sharedFoodPreferences, sameDiningLocation } = candidate;
-  const shared = [...new Set(sharedMealTimes)];
-  const foods = sharedFoodPreferences.filter(food => food !== 'No Specific Preference');
-  const meals = shared.length || foods.length ? shared : profile.available_meal_times ?? [];
+function getHighlights({ profile, sharedMealTimes, sharedFoodPreferences }: MatchCandidate) {
+  const food = sharedFoodPreferences.find(value => value !== 'No Specific Preference');
+  const times = sharedMealTimes.length ? sharedMealTimes : profile.available_meal_times ?? [];
+  const meals = [...new Set(times)].slice(0, food ? 1 : 2);
+  const meal = meals.length ? { icon: mealIcon(meals[0]), label: meals.map(formatMealTime).join(' · ') } : undefined;
+  return { meal, food };
+}
+
+function BuddyDetails({ candidate, compact, highlights }: Pick<Props, 'candidate' | 'compact'> & {
+  highlights: ReturnType<typeof getHighlights>;
+}) {
+  const { profile, sameDiningLocation } = candidate;
+  const { meal, food } = highlights;
   const spot = profile.dining_location?.trim();
-  const bio = profile.bio?.trim();
-  const about = profile.food_preferences?.filter(food => food !== 'No Specific Preference' && !foods.includes(food)).join(' · ');
   return <View style={[styles.details, compact && styles.compactDetails]}>
     <View style={styles.identity}>
-      <Text numberOfLines={2} style={[styles.name, compact && styles.smallName]}>
+      <Text numberOfLines={1} style={[styles.name, compact && styles.smallName]}>
         {profile.display_name}{profile.age ? <Text style={styles.age}>, {profile.age}</Text> : null}
       </Text>
       <Ionicons name="chevron-forward" size={19} color="#828691" />
     </View>
-    {profile.course ? <Text style={styles.course} numberOfLines={1}>{profile.course}</Text> : null}
-    {bio || (about && meals.length) ? <Text style={[styles.bio, compact && styles.smallBio]}
-      numberOfLines={compact ? 2 : 3}>{bio || about}</Text> : null}
-    {spot ? <View style={[styles.location, compact && styles.tight]}>
-      <Ionicons name="location-outline" size={16} color="#656B79" />
+    {spot ? <View style={styles.location}>
+      <Ionicons name="location-outline" size={15} color="#656B79" />
       <Text numberOfLines={1} style={styles.spot}>{sameDiningLocation ? 'Same spot · ' : ''}{spot}</Text>
     </View> : null}
-    {meals.length || foods.length ? <View style={[styles.meals, compact && styles.smallMeals]}>
-      <Text style={[styles.section, compact && styles.smallSection]}>{shared.length || foods.length ? 'In common' : 'Usual meal times'}</Text>
-      {meals.length ? <PreferenceRow values={meals.map(formatMealTime)} icon={mealIcon(meals[0])} compact={compact} /> : null}
-      {foods.length ? <PreferenceRow values={foods} icon="restaurant-outline" compact={compact} food /> : null}
+    {meal || food ? <View style={[styles.highlights, compact && styles.tight]}>
+      {meal ? <View style={styles.meal}>
+        <Ionicons name={meal.icon} size={15} color="#A64918" />
+        <Text style={styles.mealText} numberOfLines={1}>{meal.label}</Text>
+      </View> : null}
+      {food ? <View style={[styles.meal, styles.food]}>
+        <Ionicons name="restaurant-outline" size={14} color="#006256" />
+        <Text style={[styles.mealText, styles.foodText]} numberOfLines={1}>{food}</Text>
+      </View> : null}
     </View> : null}
-  </View>;
-}
-
-function PreferenceRow({ values, icon, compact, food }: { values: string[]; icon: IconName; compact: boolean; food?: boolean }) {
-  return <View style={[styles.preference, compact && styles.smallPreference]}>
-    <View style={[styles.symbol, food && styles.foodSymbol, compact && styles.smallSymbol]}>
-      <Ionicons name={icon} size={compact ? 15 : 17} color={food ? '#006256' : '#B34A18'} />
-    </View>
-    <Text style={styles.preferenceText} numberOfLines={1}>{values.slice(0, 2).join('  ·  ')}</Text>
-    {values.length > 2 ? <Text style={styles.extra}>+{values.length - 2}</Text> : null}
   </View>;
 }
 
@@ -163,38 +162,29 @@ function SwipeCue({ x, threshold, invite }: { x: Animated.Value; threshold: numb
 }
 
 const styles = StyleSheet.create({
-  deck: { width: '100%', flexGrow: 1, ...(Platform.OS === 'web' ? { touchAction: 'pan-y' as const } : {}) },
-  shell: { flexGrow: 1, backgroundColor: '#FFFFFF', borderRadius: 26, shadowColor: '#1C2033', shadowRadius: 14,
+  deck: { width: '90%', maxWidth: 308, alignSelf: 'center', ...(Platform.OS === 'web' ? { touchAction: 'pan-y' as const } : {}) },
+  shell: { flexGrow: 1, backgroundColor: '#FFFFFF', borderRadius: 22, shadowColor: '#1C2033', shadowRadius: 14,
     shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.10, elevation: 4 },
   back: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, overflow: 'hidden', elevation: 1 },
-  card: { flexGrow: 1, overflow: 'hidden', borderRadius: 26, backgroundColor: '#FFFFFF' },
-  counter: { position: 'absolute', right: 14, top: 14, flexDirection: 'row', gap: 5, alignItems: 'center',
-    paddingVertical: 6, paddingHorizontal: 11, borderRadius: 16, backgroundColor: '#171C2CC9' },
+  card: { flexGrow: 1, overflow: 'hidden', borderRadius: 22, backgroundColor: '#FFFFFF' },
+  counter: { position: 'absolute', right: 12, top: 12, flexDirection: 'row', gap: 5, alignItems: 'center',
+    paddingVertical: 5, paddingHorizontal: 10, borderRadius: 16, backgroundColor: '#171C2CC9' },
   count: { fontSize: 12, fontWeight: '600', color: '#FFFFFF' },
-  details: { paddingHorizontal: 22, paddingTop: 10, paddingBottom: 22 },
-  compactDetails: { paddingHorizontal: 16, paddingTop: 5, paddingBottom: 14 },
+  details: { paddingHorizontal: 18, paddingTop: 5, paddingBottom: 16 },
+  compactDetails: { paddingHorizontal: 15, paddingTop: 3, paddingBottom: 12 },
   identity: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  name: { flex: 1, color: '#191B22', fontSize: 27, fontWeight: '800', letterSpacing: -0.75 },
-  smallName: { fontSize: 23 },
+  name: { flex: 1, color: '#191B22', fontSize: 22, fontWeight: '800', letterSpacing: -0.5 },
+  smallName: { fontSize: 20 },
   age: { fontWeight: '500' },
-  course: { color: '#626875', fontSize: 14, lineHeight: 19, marginTop: 3 },
-  bio: { fontSize: 16, lineHeight: 23, marginTop: 15, color: '#282B33' },
-  smallBio: { fontSize: 15, lineHeight: 20, marginTop: 8 },
-  location: { flexDirection: 'row', gap: 5, alignItems: 'center', marginTop: 12 },
-  tight: { marginTop: 6 },
+  location: { flexDirection: 'row', gap: 4, alignItems: 'center', marginTop: 4 },
   spot: { fontSize: 13, color: '#656B79', flexShrink: 1, lineHeight: 18 },
-  meals: { paddingTop: 18 },
-  smallMeals: { paddingTop: 10 },
-  section: { color: '#22242D', fontWeight: '700', fontSize: 15, letterSpacing: -0.15,
-    paddingTop: 13, borderTopWidth: 1, borderTopColor: '#EEEFF3' },
-  smallSection: { paddingTop: 8, fontSize: 14 },
-  preference: { flexDirection: 'row', gap: 10, alignItems: 'center', marginTop: 8 },
-  smallPreference: { marginTop: 5, gap: 7 },
-  symbol: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFF0E5' },
-  foodSymbol: { backgroundColor: '#DFF6EE' },
-  smallSymbol: { width: 24, height: 24 },
-  preferenceText: { color: '#363B48', fontSize: 14, fontWeight: '500', flexShrink: 1 },
-  extra: { fontSize: 13, fontWeight: '600', color: '#646B76' },
+  highlights: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 },
+  tight: { marginTop: 8 },
+  meal: { flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 1, backgroundColor: '#FFF0E5',
+    paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14 },
+  mealText: { fontSize: 13, lineHeight: 16, fontWeight: '600', color: '#934112', flexShrink: 1 },
+  food: { backgroundColor: '#E1F5EF' },
+  foodText: { color: '#006256' },
   actions: { flexDirection: 'row', justifyContent: 'center', gap: 20, alignItems: 'flex-end', paddingTop: 4, paddingBottom: 16 },
   compactActions: { paddingTop: 0, paddingBottom: 10, gap: 10 },
   control: { width: 78, alignItems: 'center', gap: 6 },

@@ -44,7 +44,7 @@ export function DiscoverView({ profile, incomplete, matches, loading, refreshing
   const top = insets.top + (desktop ? 24 : 6);
   const compact = height - top - (desktop ? 0 : 62 + Math.max(8, insets.bottom)) < 680;
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  const [smallCard, setSmallCard] = useState(compact);
+  const cardHeight = Math.max(196, Math.min(280, Math.round(height / 3)));
   const [active, setActive] = useState<FilterId[]>([]);
   const [passed, setPassed] = useState<{ key: string; ids: string[]; restored?: string }>();
   const [inviting, setInviting] = useState<string>();
@@ -161,33 +161,36 @@ export function DiscoverView({ profile, incomplete, matches, loading, refreshing
               ? activeFilters.filter(id => id !== filter.id) : [...activeFilters, filter.id])} />)}
         </View>
       ) : null}
-      <ScrollView
-        ref={scroll}
-        directionalLockEnabled
-        onLayout={event => setSmallCard(event.nativeEvent.layout.height < 530)}
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} enabled={!sending} />}
-      >
-        {feedback?.tone === 'error' ? <View style={styles.feedback}><Notice {...feedback} /></View> : null}
-        {isLoading ? <ActivityIndicator accessibilityLabel="Loading matches" color={colors.primary} style={styles.loader} /> : current ?
-          <BuddySwipeCard candidate={current} next={items[1]} busy={sending} remaining={items.length}
-            compact={smallCard} showCount={!sending && feedback?.tone !== 'success'} swipe={swipe} onProfile={() => onSelect(current)} /> :
-          <EmptyDeck error={error} incomplete={incomplete} refreshing={refreshing}
-            onEdit={onEdit} onRetry={onRetry} onRefresh={onRefresh}
-            onClear={activeFilters.length ? () => changeFilters([]) : undefined}
-            skippedCount={skippedCount} onUndo={undoSkip}
-            onReview={() => setPassed({ key: storageKey, ids: review() })} />}
-        {feedback?.tone === 'success' || sending ? <Animated.View pointerEvents="none"
-          style={[styles.toast, !sending && { opacity: swipe.restingOpacity }]}>
-          {sending ? <ActivityIndicator color="#FFFFFF" size="small" /> : <Ionicons name="checkmark-circle" color="#FFFFFF" size={18} />}
-          <Text numberOfLines={1} accessibilityLiveRegion="polite" style={styles.sent}>
-            {sending ? `Inviting ${inviting}…` : feedback?.message}
-          </Text>
-        </Animated.View> : null}
-      </ScrollView>
-      {current && !isLoading ? <BuddyActions name={current.profile.display_name} busy={sending}
-        compact={compact} swipe={swipe} onUndo={lastSkipped ? undoSkip : undefined} /> : null}
+      <View style={styles.stage}>
+        <ScrollView
+          ref={scroll}
+          directionalLockEnabled
+          style={current && !isLoading && styles.cardScroll}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.content}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} enabled={!sending} />}
+        >
+          {feedback?.tone === 'error' ? <View style={styles.feedback}><Notice {...feedback} /></View> : null}
+          {isLoading ? <ActivityIndicator accessibilityLabel="Loading matches" color={colors.primary} style={styles.loader} /> : current ?
+            <BuddySwipeCard candidate={current} next={items[1]} busy={sending} remaining={items.length}
+              height={cardHeight} compact={cardHeight < 230} showCount={!sending && feedback?.tone !== 'success'}
+              swipe={swipe} onProfile={() => onSelect(current)} /> :
+            <EmptyDeck error={error} incomplete={incomplete} refreshing={refreshing}
+              onEdit={onEdit} onRetry={onRetry} onRefresh={onRefresh}
+              onClear={activeFilters.length ? () => changeFilters([]) : undefined}
+              skippedCount={skippedCount} onUndo={undoSkip}
+              onReview={() => setPassed({ key: storageKey, ids: review() })} />}
+          {feedback?.tone === 'success' || sending ? <Animated.View pointerEvents="none"
+            style={[styles.toast, !sending && { opacity: swipe.restingOpacity }]}>
+            {sending ? <ActivityIndicator color="#FFFFFF" size="small" /> : <Ionicons name="checkmark-circle" color="#FFFFFF" size={18} />}
+            <Text numberOfLines={1} accessibilityLiveRegion="polite" style={styles.sent}>
+              {sending ? `Inviting ${inviting}…` : feedback?.message}
+            </Text>
+          </Animated.View> : null}
+        </ScrollView>
+        {current && !isLoading ? <BuddyActions name={current.profile.display_name} busy={sending}
+          compact={compact} swipe={swipe} onUndo={lastSkipped ? undoSkip : undefined} /> : null}
+      </View>
     </View>
   </GestureHandlerRootView>;
 }
@@ -245,6 +248,8 @@ function Filter({ label, hint, selected, disabled, onPress }: { label: string; h
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#F7F8FA' },
   panel: { flex: 1, maxHeight: 770 },
+  stage: { flex: 1, justifyContent: 'center' },
+  cardScroll: { flexGrow: 0 },
   content: { flexGrow: 1, width: '100%', maxWidth: 496, alignSelf: 'center', paddingHorizontal: 16,
     paddingTop: 12, paddingBottom: 18 },
   heading: { width: '100%', maxWidth: 496, alignSelf: 'center', paddingHorizontal: 16,
