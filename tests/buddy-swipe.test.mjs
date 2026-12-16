@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { buddyDeck } from '../src/screens/matches/buddyDeck.ts';
-import { swipeDecision } from '../src/screens/matches/swipeDecision.ts';
+import { swipeDecision, swipeThreshold } from '../src/screens/matches/swipeDecision.ts';
 
 test('swiping left skips, swiping right invites', () => {
   assert.equal(swipeDecision(360, -100, 8, 0), -1);
@@ -9,25 +9,29 @@ test('swiping left skips, swiping right invites', () => {
 });
 
 test('brief touches, vertical scrolls and diagonal ties do not choose a buddy', () => {
-  assert.equal(swipeDecision(360, 22, 0, 2), 0);
-  assert.equal(swipeDecision(360, 125, -168, 1), 0);
-  assert.equal(swipeDecision(360, -120, 120, -1), 0);
+  assert.equal(swipeDecision(360, 22, 0, 2000), 0);
+  assert.equal(swipeDecision(360, 125, -168, 1000), 0);
+  assert.equal(swipeDecision(360, -120, 120, -1000), 0);
   assert.equal(swipeDecision(0, 120, 0, 0), 0);
 });
 
-test('a deliberate flick commits only in its direction of travel', () => {
-  assert.equal(swipeDecision(360, 67, 3, 0.8), 1);
-  assert.equal(swipeDecision(360, -67, 3, -0.8), -1);
-  assert.equal(swipeDecision(360, 67, 3, 0.2), 0);
-  assert.equal(swipeDecision(360, 140, 3, -1), 0);
-  assert.equal(swipeDecision(360, -140, 3, 1), 0);
+test('a short, deliberate flick needs both travel and speed in the chosen direction', () => {
+  for (const sign of [-1, 1]) {
+    assert.equal(swipeDecision(360, 31 * sign, 3, 1800 * sign), 0);
+    assert.equal(swipeDecision(360, 32 * sign, 3, 600 * sign), sign);
+    assert.equal(swipeDecision(360, 40 * sign, 3, 599 * sign), 0);
+    assert.equal(swipeDecision(360, 40 * sign, 3, -800 * sign), 0);
+    assert.equal(swipeDecision(360, 140 * sign, 3, -1000 * sign), 0);
+  }
 });
 
-test('distance respects card width and stays usable at both extremes', () => {
-  assert.equal(swipeDecision(200, 63, 0, 0), 0);
-  assert.equal(swipeDecision(280, 73, 0, 0), 1);
-  assert.equal(swipeDecision(440, 73, 0, 0), 0);
-  assert.equal(swipeDecision(600, -116, 0, 0), -1);
+test('a slow swipe commits when the cue is fully visible, including on narrow and wide cards', () => {
+  for (const [width, threshold] of [[200, 44], [320, 48], [360, 54], [440, 66], [600, 68]]) {
+    assert.equal(swipeThreshold(width), threshold);
+    assert.equal(swipeDecision(width, threshold - 1, 5, 0), 0);
+    assert.equal(swipeDecision(width, threshold, -12, 0), 1);
+    assert.equal(swipeDecision(width, -threshold, 12, 0), -1);
+  }
 });
 
 const matches = ['a', 'b', 'c'].map(user_id => ({ profile: { user_id } }));

@@ -1,11 +1,14 @@
-/** Keep vertical scrolling and short, accidental flicks from sending an invitation. */
-export function swipeDecision(width: number, dx: number, dy: number, vx: number): -1 | 0 | 1 {
+export function swipeThreshold(width: number) {
+  return Math.max(44, Math.min(68, width * 0.15));
+}
+
+/** Distances are in points, velocity in points per second (Gesture Handler units). */
+export function swipeDecision(width: number, dx: number, dy: number, velocityX: number): -1 | 0 | 1 {
   const distance = Math.abs(dx);
   if (width <= 0 || distance <= Math.abs(dy)) return 0;
-  const outwardSpeed = vx * Math.sign(dx);
-  if (outwardSpeed <= -0.75) return 0;
-  const threshold = Math.max(64, Math.min(116, width * 0.26));
-  const flick = distance >= Math.max(52, width * 0.17) && outwardSpeed >= 0.75;
-  if (distance < threshold && !flick) return 0;
+  const outwardSpeed = velocityX * Math.sign(dx);
+  if (outwardSpeed <= -600) return 0;
+  const flick = distance >= 32 && outwardSpeed >= 600;
+  if (distance < swipeThreshold(width) && !flick) return 0;
   return dx > 0 ? 1 : -1;
 }

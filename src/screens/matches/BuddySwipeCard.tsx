@@ -1,6 +1,7 @@
 import React from 'react';
 import { ActivityIndicator, Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { GestureDetector } from 'react-native-gesture-handler';
 import type { MatchCandidate } from '../../services/matchService';
 import { formatMealTime } from '../../types';
 import { BuddyCover } from './BuddyCover';
@@ -21,19 +22,18 @@ type Props = SwipeProps & {
 };
 
 export function BuddySwipeCard({ candidate, next, compact, busy, remaining, showCount, swipe, onProfile }: Props) {
-  const { x, y, panHandlers, width, canOpen } = swipe;
-  const rotate = x.interpolate({ inputRange: [-260, 0, 260], outputRange: ['-11deg', '0deg', '11deg'], extrapolate: 'clamp' });
+  const { x, y, pan, setWidth, threshold, canOpen } = swipe;
+  const rotate = x.interpolate({ inputRange: [-260, 0, 260], outputRange: ['-7deg', '0deg', '7deg'], extrapolate: 'clamp' });
   const movement = (rest: number, revealed: number) => x.interpolate({
-    inputRange: [-220, 0, 220], outputRange: [revealed, rest, revealed], extrapolate: 'clamp',
+    inputRange: [-threshold * 2, 0, threshold * 2], outputRange: [revealed, rest, revealed], extrapolate: 'clamp',
   });
   const back = {
     transform: [{ translateY: movement(10, 0) }, { scale: movement(0.94, 1) }],
     opacity: movement(0.65, 1),
   };
   const front = { transform: [{ translateX: x }, { translateY: y }, { rotate }] };
-  const counterOpacity = x.interpolate({ inputRange: [-24, 0, 24], outputRange: [0, 1, 0], extrapolate: 'clamp' });
 
-  return <View onLayout={e => { width.current = e.nativeEvent.layout.width; }} {...panHandlers} style={styles.deck}>
+  const deck = <View onLayout={e => setWidth(e.nativeEvent.layout.width)} style={styles.deck}>
     {(next ? [next, candidate] : [candidate]).map(item => {
       const behind = item !== candidate;
       const { profile, sharedMealTimes, sharedFoodPreferences } = item;
@@ -47,30 +47,31 @@ export function BuddySwipeCard({ candidate, next, compact, busy, remaining, show
             sharedFoodPreferences.length ? 'Food in common: ' + sharedFoodPreferences.join(', ') : '',
             `${item.score}% match`, `${remaining} remaining`].filter(Boolean).join('. ')}
           accessibilityHint="Tap for the full profile. Swipe left to skip or right to send an invite."
-          onPress={() => { if (canOpen()) onProfile(); }}
+          onPress={event => { if (canOpen(event)) onProfile(); }}
           style={styles.card}>
           <BuddyCover candidate={item} small={compact} />
           <BuddyDetails candidate={item} compact={compact} />
         </Pressable>
         {!behind ? <>
           {showCount ? <Animated.View pointerEvents="none" accessibilityElementsHidden aria-hidden
-            importantForAccessibility="no-hide-descendants" style={[styles.counter, { opacity: counterOpacity }]}>
+            importantForAccessibility="no-hide-descendants" style={[styles.counter, { opacity: swipe.restingOpacity }]}>
             <Ionicons name="layers-outline" size={14} color="#FFFFFF" />
             <Text style={styles.count}>{remaining} left</Text>
           </Animated.View> : null}
-          <SwipeCue x={x} invite={false} />
-          <SwipeCue x={x} invite />
+          <SwipeCue x={x} threshold={threshold} invite={false} />
+          <SwipeCue x={x} threshold={threshold} invite />
         </> : null}
       </Animated.View>;
     })}
   </View>;
+  return <GestureDetector gesture={pan} touchAction="pan-y">{deck}</GestureDetector>;
 }
 
 export function BuddyActions({ name, busy, compact, swipe, onUndo }: SwipeProps & { name: string; onUndo?: () => void }) {
-  const { choose, canOpen } = swipe;
+  const { choose, canAct } = swipe;
   return <View style={[styles.actions, compact && styles.compactActions]}>
     <Action label="Skip" hint={`Skip ${name}`} icon="close" onPress={() => void choose(-1)} disabled={busy} compact={compact} />
-    <Action label="Undo" hint="Undo last skip" icon="arrow-undo-outline" onPress={() => { if (canOpen()) onUndo?.(); }}
+    <Action label="Undo" hint="Undo last skip" icon="arrow-undo-outline" onPress={() => { if (canAct()) onUndo?.(); }}
       disabled={busy || !onUndo} compact={compact} secondary />
     <Action label={busy ? 'Sending…' : 'Invite'} hint={`Send a buddy invite to ${name}`} icon="paper-plane"
       onPress={() => void choose(1)} disabled={busy} compact={compact} primary busy={busy} />
@@ -149,9 +150,9 @@ function Action({ icon, label, hint, onPress, disabled, compact, primary, second
   </Pressable>;
 }
 
-function SwipeCue({ x, invite }: { x: Animated.Value; invite: boolean }) {
+function SwipeCue({ x, threshold, invite }: { x: Animated.Value; threshold: number; invite: boolean }) {
   const opacity = x.interpolate({
-    inputRange: invite ? [15, 92] : [-92, -15], outputRange: invite ? [0, 1] : [1, 0], extrapolate: 'clamp',
+    inputRange: invite ? [6, threshold] : [-threshold, -6], outputRange: invite ? [0, 1] : [1, 0], extrapolate: 'clamp',
   });
   return <Animated.View pointerEvents="none" accessibilityElementsHidden aria-hidden
     importantForAccessibility="no-hide-descendants"

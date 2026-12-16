@@ -1,7 +1,9 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { AccessibilityInfo, Animated, Easing, PanResponder, Platform, useWindowDimensions } from 'react-native';
-import { swipeDecision } from './swipeDecision';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { AccessibilityInfo, Animated, Easing, type GestureResponderEvent, Platform, useWindowDimensions } from 'react-native';
+import { usePanGesture, type PanGestureEvent } from 'react-native-gesture-handler';
+import { swipeDecision, swipeThreshold } from './swipeDecision';
 
+const scrollSlop = 10;
 type Direction = -1 | 1;
 type Options = {
   uid: string;
@@ -12,19 +14,20 @@ type Options = {
 
 export function useBuddySwipe({ uid, busy, onSkip, onInterest }: Options) {
   const { width: windowWidth } = useWindowDimensions();
-  const width = useRef(340);
-  const ignoreClicksUntil = useRef(0);
+  const [width, setWidth] = useState(340);
+  const dragged = useRef(false);
   const reduced = useRef(false);
   const card = useMemo(() => ({
     x: new Animated.Value(0), y: new Animated.Value(0), locked: false, active: true, dragging: false,
+    origin: undefined as PanGestureEvent | undefined,
   }), [uid]);
   const { x, y } = card;
+  const restingOpacity = x.interpolate({ inputRange: [-24, 0, 24], outputRange: [0, 1, 0], extrapolate: 'clamp' });
 
   useLayoutEffect(() => {
     card.active = true;
     return () => {
       card.active = false;
-      if (card.dragging) ignoreClicksUntil.current = Date.now() + 280;
       card.x.stopAnimation();
       card.y.stopAnimation();
     };
@@ -43,25 +46,27 @@ export function useBuddySwipe({ uid, busy, onSkip, onInterest }: Options) {
       y.setValue(0);
       return;
     }
-    const spring = { toValue: 0, stiffness: 260, damping: 26, mass: 0.82, useNativeDriver: Platform.OS !== 'web' };
+    const spring = { toValue: 0, stiffness: 340, damping: 30, mass: 0.82, useNativeDriver: Platform.OS !== 'web' };
     Animated.parallel([Animated.spring(x, spring), Animated.spring(y, spring)]).start();
   }
 
   function exit(direction: Direction, distance: number): Promise<void> {
     if (reduced.current || !card.active) return Promise.resolve();
-    const offscreen = Math.max(width.current + 70, (windowWidth + width.current) / 2 + 60);
+    const offscreen = Math.max(width + 70, (windowWidth + width) / 2 + 60);
     // A drag already has momentum. Continue from its current position without snapping back.
     return new Promise(resolve => {
       Animated.timing(x, {
-        toValue: direction * offscreen, duration: distance ? 205 : 275,
+        toValue: direction * offscreen, duration: distance ? 165 : 230,
         easing: distance ? Easing.out(Easing.quad) : Easing.inOut(Easing.quad),
         useNativeDriver: Platform.OS !== 'web',
       }).start(() => resolve());
     });
   }
 
+  const canAct = () => card.active && !busy && !card.locked && !card.dragging;
+
   async function choose(direction: Direction, distance = 0) {
-    if (busy || !card.active || card.locked || card.dragging) return;
+    if (!canAct()) return;
     card.locked = true;
     try {
       const animation = exit(direction, distance);
@@ -77,43 +82,57 @@ export function useBuddySwipe({ uid, busy, onSkip, onInterest }: Options) {
     }
   }
 
-  // Keep the gesture state if a toast fades or the parent refreshes mid-drag.
-  const latest = useRef({ busy, choose, settle });
-  useLayoutEffect(() => { latest.current = { busy, choose, settle }; });
-  const pan = useMemo(() => PanResponder.create({
-    onMoveShouldSetPanResponder: (_, { dx, dy }) =>
-      !latest.current.busy && !card.locked && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.35,
-    onPanResponderGrant: () => {
+  // The recognizer resets translation at activation. Count travel from touch-down,
+  // including the first move of a quick flick, in stationary screen coordinates.
+  function move(event: PanGestureEvent) {
+    if (!card.active || !card.dragging || !card.origin) return;
+    const dx = event.absoluteX - card.origin.absoluteX;
+    const dy = event.absoluteY - card.origin.absoluteY;
+    x.setValue(dx);
+    y.setValue(reduced.current ? 0 : Math.max(-24, Math.min(24, dy * 0.2)));
+  }
+
+  const pan = usePanGesture({
+    enabled: !!uid && !busy,
+    activeOffsetX: [-6, 6],
+    failOffsetY: [-scrollSlop, scrollSlop],
+    maxPointers: 1,
+    onBegin: event => {
+      card.origin = canAct() ? event : undefined;
+      dragged.current = !card.origin;
+    },
+    onActivate: event => {
+      if (!canAct() || !card.origin) return;
       card.dragging = true;
-      ignoreClicksUntil.current = Infinity;
+      dragged.current = true;
       x.stopAnimation();
       y.stopAnimation();
+      move(event);
     },
-    onPanResponderMove: (_, { dx, dy }) => {
-      if (!card.dragging || !card.active) return;
-      x.setValue(dx);
-      y.setValue(reduced.current ? 0 : Math.max(-52, Math.min(52, dy * 0.45)));
-    },
-    onPanResponderRelease: (_, { dx, dy, vx }) => {
-      // An async refresh may replace the profile between the press and release.
-      if (!card.dragging || !card.active) return;
+    onUpdate: move,
+    onDeactivate: event => {
+      if (!card.active || !card.dragging || !card.origin) return;
       card.dragging = false;
-      // Web may emit a click on release even after a drag.
-      ignoreClicksUntil.current = Date.now() + 280;
-      const direction = swipeDecision(width.current, dx, dy, vx);
-      if (direction) void latest.current.choose(direction, dx);
-      else latest.current.settle();
+      const dx = event.absoluteX - card.origin.absoluteX;
+      const dy = event.absoluteY - card.origin.absoluteY;
+      const direction = event.canceled ? 0 : swipeDecision(width, dx, dy, event.velocityX);
+      if (direction && canAct()) void choose(direction, dx);
+      else settle();
     },
-    onPanResponderTerminate: () => {
-      if (!card.dragging || !card.active) return;
-      card.dragging = false;
-      ignoreClicksUntil.current = Date.now() + 280;
-      latest.current.settle();
+    onFinalize: event => {
+      // A vertical scroll can fail the pan before it activates, then emit a web click.
+      if (Platform.OS === 'web' && card.origin && Math.abs(event.absoluteY - card.origin.absoluteY) > scrollSlop) {
+        dragged.current = true;
+      }
+      card.origin = undefined;
     },
-  }), [card, x, y]);
+  });
 
-  return {
-    x, y, choose, width, panHandlers: pan.panHandlers,
-    canOpen: () => !busy && !card.locked && Date.now() >= ignoreClicksUntil.current,
-  };
+  function canOpen({ nativeEvent }: GestureResponderEvent) {
+    // Keyboard and screen-reader activation have no preceding pointer gesture.
+    const pointerClick = 'detail' in nativeEvent ? nativeEvent.detail !== 0 : 'touches' in nativeEvent;
+    return canAct() && !(pointerClick && dragged.current);
+  }
+
+  return { x, y, restingOpacity, choose, canAct, setWidth, pan, threshold: swipeThreshold(width), canOpen };
 }

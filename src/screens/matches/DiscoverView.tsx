@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, Pressable, RefreshControl, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Animated, ScrollView, Pressable, RefreshControl, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ProfileAvatar } from '../../components/ProfilePhoto';
 import { NearbyRestaurants } from '../../components/NearbyRestaurants';
@@ -129,7 +130,7 @@ export function DiscoverView({ profile, incomplete, matches, loading, refreshing
     setFeedback(undefined);
   }
 
-  return <View style={[styles.screen, { paddingTop: top }]}>
+  return <GestureHandlerRootView style={[styles.screen, { paddingTop: top }]}>
     <View style={styles.panel}>
       <View style={[styles.heading, compact && styles.tightHeading]}>
         <Text accessibilityRole="header" style={[styles.title, width < 360 && styles.narrowTitle]}>Food buddies</Text>
@@ -162,6 +163,7 @@ export function DiscoverView({ profile, incomplete, matches, loading, refreshing
       ) : null}
       <ScrollView
         ref={scroll}
+        directionalLockEnabled
         onLayout={event => setSmallCard(event.nativeEvent.layout.height < 530)}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.content}
@@ -176,17 +178,18 @@ export function DiscoverView({ profile, incomplete, matches, loading, refreshing
             onClear={activeFilters.length ? () => changeFilters([]) : undefined}
             skippedCount={skippedCount} onUndo={undoSkip}
             onReview={() => setPassed({ key: storageKey, ids: review() })} />}
-        {feedback?.tone === 'success' || sending ? <View pointerEvents="none" style={styles.toast}>
+        {feedback?.tone === 'success' || sending ? <Animated.View pointerEvents="none"
+          style={[styles.toast, !sending && { opacity: swipe.restingOpacity }]}>
           {sending ? <ActivityIndicator color="#FFFFFF" size="small" /> : <Ionicons name="checkmark-circle" color="#FFFFFF" size={18} />}
           <Text numberOfLines={1} accessibilityLiveRegion="polite" style={styles.sent}>
             {sending ? `Inviting ${inviting}…` : feedback?.message}
           </Text>
-        </View> : null}
+        </Animated.View> : null}
       </ScrollView>
       {current && !isLoading ? <BuddyActions name={current.profile.display_name} busy={sending}
         compact={compact} swipe={swipe} onUndo={lastSkipped ? undoSkip : undefined} /> : null}
     </View>
-  </View>;
+  </GestureHandlerRootView>;
 }
 
 type EmptyDeckProps = Pick<Props, 'error' | 'incomplete' | 'refreshing' | 'onRetry' | 'onEdit' | 'onRefresh'> & {
