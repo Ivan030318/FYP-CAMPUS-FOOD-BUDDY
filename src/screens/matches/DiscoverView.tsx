@@ -12,7 +12,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BuddyRequestError, sendBuddyRequest } from '../../services/requestService';
 import { Notice } from '../../components/Notice';
 import { BuddyActions, BuddySwipeCard } from './BuddySwipeCard';
-import { buddyDeck } from './buddyDeck';
+import { updateUserProfile } from '../../services/userService';
+import { buddyDeck, skipKey } from './buddyDeck';
 import { useBuddySwipe } from './useBuddySwipe';
 
 const filters = [
@@ -101,7 +102,7 @@ export function DiscoverView({ profile, incomplete, matches, loading, refreshing
   function skip() {
     if (!current || sendingRef.current) return;
     setFeedback(undefined);
-    setPassed({ key: storageKey, ids: [...skipped, current.profile.user_id] });
+    setPassed({ key: storageKey, ids: [...skipped, skipKey(current)] });
   }
 
   function undoSkip() {
@@ -184,6 +185,8 @@ export function DiscoverView({ profile, incomplete, matches, loading, refreshing
               ? activeFilters.filter(id => id !== filter.id) : [...activeFilters, filter.id])} />)}
         </View>
       ) : null}
+      {profile ? <Rediscover key={profile.user_id} profile={profile}
+        visible={canBrowse && (filtersOpen || (!current && !isLoading))} /> : null}
       <View style={styles.stage}>
         <ScrollView
           ref={scroll}
@@ -216,6 +219,49 @@ export function DiscoverView({ profile, incomplete, matches, loading, refreshing
       </View>
     </View>
   </GestureHandlerRootView>;
+}
+
+function Rediscover({ profile, visible }: { profile: PublicUserProfile; visible: boolean }) {
+  const [published, setPublished] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [now, setNow] = useState(Date.now);
+  const next = Math.max(published, profile.discover_again_at ?? 0) + 86_400_000;
+  const active = next > now;
+  useEffect(() => {
+    if (!active) return;
+    const timer = setTimeout(() => setNow(Date.now()), Math.max(0, next - Date.now()));
+    return () => clearTimeout(timer);
+  }, [active, next]);
+
+  async function publish() {
+    if (active || saving) return;
+    setSaving(true);
+    setError('');
+    const at = Date.now();
+    try {
+      await updateUserProfile(profile.user_id, { discover_again_at: at });
+      setPublished(at);
+    } catch (e) {
+      setError((e as { code?: string }).code === 'permission-denied'
+        ? 'Could not update visibility. Check the 24-hour limit or ask the admin to update Firestore rules.'
+        : 'Could not update visibility. Check your connection and try again.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (!visible) return null;
+  return <View style={styles.visibility}>
+    <Pressable accessibilityRole="button" disabled={active || saving} accessibilityState={{ disabled: active || saving, busy: saving }}
+      onPress={publish} style={({ pressed }) => [styles.visibilityButton, pressed && styles.pressed]}>
+      <Ionicons name={active ? 'checkmark-circle' : 'eye-outline'} size={19} color="#BC2544" />
+      <Text style={styles.visibilityLabel}>{saving ? 'Updating…' : active ? 'Profile refreshed' : 'Show me again'}</Text>
+    </Pressable>
+    <Text accessibilityLiveRegion="polite" style={styles.visibilityHint}>{error || (active
+      ? 'Eligible buddies can see you again when they refresh. Available again ' + new Date(next).toLocaleString() + '.'
+      : 'Reappear for past dining buddies and people who skipped you. Once every 24 hours.')}</Text>
+  </View>;
 }
 
 type EmptyDeckProps = Pick<Props, 'error' | 'incomplete' | 'refreshing' | 'onRetry' | 'onEdit' | 'onRefresh'> & {
@@ -271,6 +317,10 @@ function Filter({ label, hint, selected, disabled, onPress }: { label: string; h
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#F7F8FA' },
   panel: { flex: 1, maxHeight: 770 },
+  visibility: { alignSelf: 'center', width: '100%', maxWidth: 440, paddingHorizontal: 20, paddingVertical: 6 },
+  visibilityButton: { flexDirection: 'row', gap: 7, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFE7EC', borderRadius: 22, minHeight: 44 },
+  visibilityLabel: { fontSize: 15, fontWeight: '700', color: '#BC2544' },
+  visibilityHint: { color: colors.textMuted, textAlign: 'center', fontSize: 13, lineHeight: 18, marginTop: 5 },
   stage: { flex: 1, justifyContent: 'center' },
   cardScroll: { flexGrow: 0 },
   content: { flexGrow: 1, width: '100%', maxWidth: 496, alignSelf: 'center', paddingHorizontal: 16,

@@ -29,6 +29,7 @@ export const FOOD_PREFERENCES = [
 export type FoodPreference = (typeof FOOD_PREFERENCES)[number];
 
 export interface PublicUserProfile {
+  discover_again_at?: number;
   user_id: string;
   display_name: string;
   profile_photo_url: string | null;

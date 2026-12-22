@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buddyDeck } from '../src/screens/matches/buddyDeck.ts';
+import { buddyDeck, skipKey } from '../src/screens/matches/buddyDeck.ts';
 import { swipeDecision, swipeReadyAt, swipeThreshold } from '../src/screens/matches/swipeDecision.ts';
 
 test('swiping left skips, swiping right invites', () => {
@@ -61,6 +61,15 @@ test('dragging back, reversing or scrolling vertically cancels an armed swipe', 
 });
 
 const matches = ['a', 'b', 'c'].map(user_id => ({ profile: { user_id } }));
+
+test('a new opt-in resurfaces only that buddy and respects a subsequent skip', () => {
+  const again = { profile: { user_id: 'a', discover_again_at: 100 } };
+  const skips = ['a', 'b'];
+  assert.deepEqual(buddyDeck([again, matches[1]], skips).items, [again]);
+  skips.push(skipKey(again));
+  assert.deepEqual(buddyDeck([again, matches[1]], skips).items, []);
+  assert.deepEqual(buddyDeck([again], skips).review(), ['a', 'b']);
+});
 
 test('the final skipped buddy can be restored without clearing the entire deck', () => {
   const skipped = ['b', 'a', 'c'];

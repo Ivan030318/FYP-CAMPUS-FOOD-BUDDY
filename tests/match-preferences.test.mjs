@@ -14,6 +14,9 @@ test('cooldowns include the boundary and do not override pending, accepted or bl
   assert.equal(canRediscoverMeal(now - day + 1, now), false);
   assert.equal(canRediscoverMeal(now - day, now), true);
   assert.equal(canRediscoverMeal(undefined, now), false);
+  assert.equal(canRediscoverMeal(undefined, now, now), false);
+  assert.equal(canRediscoverMeal(now - 100, now, now - 101), false);
+  assert.equal(canRediscoverMeal(now - 100, now, now - 10), true);
   const old = { requester_id: 'two', recipient_id: 'one', status: 'rejected', responded_at: now - 7 * day };
   assert.equal(canRetryInvite(old, now - 1), false);
   assert.equal(canRetryInvite(old, now), true);

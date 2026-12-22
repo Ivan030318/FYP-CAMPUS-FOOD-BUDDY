@@ -7,7 +7,6 @@ import { firestore } from '../../config/firebase';
 import { getDiscoverDirectory, latestMealCompletion } from '../../services/discoverDirectory';
 import { buildMatchList, canRediscoverMeal, hasDiningPreferences, requestedBuddyIds, specificFoods, type MatchCandidate } from '../../services/matchService';
 import { getMyRequests } from '../../services/requestService';
-import type { PublicUserProfile } from '../../types';
 import { DiscoverView } from './DiscoverView';
 import type { MainTabParamList, MatchesStackParamList } from '../../navigation/MainTabs';
 
@@ -22,29 +21,22 @@ export default function MatchListScreen({ navigation }: Props) {
   const [retryKey, setRetryKey] = useState(0);
   const requestVersion = useRef(0);
   const hasLoaded = useRef(false);
-  // Reuse the public directory on short trips to a profile. Never cache request
-  // status or the active student's preferences, and always honor a manual refresh.
-  const directory = useRef<{ key: string; expires: number; users: PublicUserProfile[] } | null>(null);
-  const load = useCallback(async (force = false) => {
+  // A buddy can opt back in while this tab is out of focus.
+  const load = useCallback(async () => {
     const version = ++requestVersion.current;
     setLoadError('');
     try {
       if (!profile || !hasDiningPreferences(profile)) {
-        directory.current = null;
         setMatches([]);
         return;
       }
       const meals = profile.available_meal_times;
       const foods = specificFoods(profile);
-      const key = JSON.stringify([profile.user_id, meals, foods]);
-      const cached = directory.current;
-      const reuse = !force && cached !== null && cached.key === key && cached.expires > Date.now() && cached.users.length > 0;
       const [others, myRequests] = await Promise.all([
-        reuse ? cached.users : getDiscoverDirectory(firestore, profile.user_id, meals, foods),
+        getDiscoverDirectory(firestore, profile.user_id, meals, foods),
         getMyRequests(profile.user_id),
       ]);
       if (version !== requestVersion.current) return;
-      if (!reuse) directory.current = { key, expires: Date.now() + 30_000, users: others };
       const excluded = new Set(requestedBuddyIds(profile.user_id, myRequests));
       const accepted = new Map(myRequests.filter(r => r.status === 'accepted').map(r =>
         [r.requester_id === profile.user_id ? r.recipient_id : r.requester_id, r.request_id]));
@@ -53,14 +45,13 @@ export default function MatchListScreen({ navigation }: Props) {
         const id = candidate.profile.user_id;
         if (!excluded.has(id)) return candidate;
         const chat = accepted.get(id);
-        if (chat && canRediscoverMeal(await latestMealCompletion(firestore, chat))) {
+        if (chat && canRediscoverMeal(await latestMealCompletion(firestore, chat), Date.now(), candidate.profile.discover_again_at)) {
           return { ...candidate, previousChatId: chat };
         }
       }));
       if (version === requestVersion.current) setMatches(visible.filter((m): m is MatchCandidate => !!m));
     } catch (error: any) {
       if (version !== requestVersion.current) return;
-      directory.current = null;
       setMatches([]);
       setLoadError('Could not load matches. Please try again.');
     } finally {
@@ -80,7 +71,7 @@ export default function MatchListScreen({ navigation }: Props) {
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await load(true);
+    await load();
   };
 
   const removeCandidate = (uid: string) => {

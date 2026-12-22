@@ -54,8 +54,9 @@ export function canRetryInvite(request: FoodBuddyRequest, now = Date.now()) {
     && request.responded_at > 0 && now - request.responded_at >= 7 * DAY;
 }
 
-export function canRediscoverMeal(completedAt?: number, now = Date.now()) {
-  return typeof completedAt === 'number' && completedAt > 0 && now - completedAt >= DAY;
+export function canRediscoverMeal(completedAt?: number, now = Date.now(), requestedAt = 0) {
+  return typeof completedAt === 'number' && completedAt > 0 && completedAt <= now
+    && (now - completedAt >= DAY || requestedAt > completedAt);
 }
 
 export function requestedBuddyIds(uid: string, requests: FoodBuddyRequest[]): string[] {

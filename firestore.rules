@@ -52,11 +52,20 @@ service cloud.firestore {
           'available_meal_times', 'dining_location', 'created_at', 'age', 'gender', 'course', 'bio'
         ])
         && isValidPublicProfile(request.resource.data, uid);
+      function validRediscovery() {
+        let next = request.resource.data.get('discover_again_at', 0);
+        let previous = resource.data.get('discover_again_at', 0);
+        return next == previous || (next is int && next >= previous + 86400000
+          && next <= request.time.toMillis() + 60000 && next >= request.time.toMillis() - 60000);
+      }
+
       allow update: if isSelf(uid) && isActiveUser()
         && request.resource.data.keys().hasOnly([
           'user_id', 'display_name', 'profile_photo_url', 'food_preferences',
-          'available_meal_times', 'dining_location', 'created_at', 'age', 'gender', 'course', 'bio'
+          'available_meal_times', 'dining_location', 'created_at', 'age', 'gender', 'course', 'bio',
+          'discover_again_at'
         ])
+        && validRediscovery()
         && request.resource.data.user_id == resource.data.user_id
         && request.resource.data.created_at == resource.data.created_at
         && isValidPublicProfile(request.resource.data, uid);
