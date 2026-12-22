@@ -125,14 +125,10 @@ and private values. Delete the downloaded service-account JSON when you finish.
 
 ## 2. Configure the app
 
-The restaurant picker uses **Google Maps** on both iPhone and Android. Installed builds use
-their platform SDK keys. For iPhone Expo Go, configure the optional web preview in
-[Google Maps setup](docs/GOOGLE_MAPS.md). The same preview is available on Android Expo Go.
-Web map loads and optional place details can incur charges and are disabled by default.
-
-The separate nearby list uses OpenStreetMap vector data for areas viewed within 2 km.
-If Google Maps is unconfigured the list is still available. See the
-[vector tile policy](https://operations.osmfoundation.org/policies/vector/).
+The restaurant picker shares the OpenStreetMap standard basemap and restaurant pins across web,
+iOS and Android. Nearby restaurant search uses OpenStreetMap data via Overpass and loads separately
+from the basemap. If the list is unavailable, users can name a point on the map. The public map
+service is best-effort; see the [OpenStreetMap tile usage policy](https://operations.osmfoundation.org/policies/tiles/).
 
 ```bash
 cp .env.example .env
