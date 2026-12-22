@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, type GestureResponderEvent, Platform, useWindowDimensions } from 'react-native';
-import { usePanGesture, type PanGestureEvent } from 'react-native-gesture-handler';
+import { usePanGesture, type PanGestureActiveEvent, type PanGestureEvent } from 'react-native-gesture-handler';
 import { swipeDecision, swipeThreshold } from './swipeDecision';
 
 const scrollSlop = 10;
@@ -85,7 +85,7 @@ export function useBuddySwipe({ uid, busy, onSkip, onInterest }: Options) {
 
   // The recognizer resets translation at activation. Count travel from touch-down,
   // including the first move of a quick flick, in stationary screen coordinates.
-  function move(event: PanGestureEvent) {
+  function move(event: PanGestureActiveEvent) {
     if (!card.active || !card.dragging || !card.origin) return;
     const dx = event.absoluteX - card.origin.absoluteX;
     const dy = event.absoluteY - card.origin.absoluteY;
