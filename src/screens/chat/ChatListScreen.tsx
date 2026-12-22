@@ -160,7 +160,7 @@ const styles = StyleSheet.create({
     borderRadius: 15,
     marginBottom: 8,
     borderWidth: 1,
-    borderBottomColor: colors.border,
+    borderColor: colors.border,
   },
   cardUnread: { borderColor: '#BCC8FA', backgroundColor: '#F8F9FF' },
   pressed: { opacity: 0.7 },
