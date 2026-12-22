@@ -17,16 +17,16 @@ test('brief touches, vertical scrolls and diagonal ties do not choose a buddy', 
 
 test('a short, deliberate flick needs both travel and speed in the chosen direction', () => {
   for (const sign of [-1, 1]) {
-    assert.equal(swipeDecision(360, 31 * sign, 3, 1800 * sign), 0);
-    assert.equal(swipeDecision(360, 32 * sign, 3, 600 * sign), sign);
-    assert.equal(swipeDecision(360, 40 * sign, 3, 599 * sign), 0);
-    assert.equal(swipeDecision(360, 40 * sign, 3, -800 * sign), 0);
+    assert.equal(swipeDecision(360, 23 * sign, 3, 1800 * sign), 0);
+    assert.equal(swipeDecision(360, 24 * sign, 3, 500 * sign), sign);
+    assert.equal(swipeDecision(360, 24 * sign, 3, 499 * sign), 0);
+    assert.equal(swipeDecision(360, 24 * sign, 3, -800 * sign), 0);
     assert.equal(swipeDecision(360, 140 * sign, 3, -1000 * sign), 0);
   }
 });
 
 test('a slow swipe commits when the cue is fully visible, including on narrow and wide cards', () => {
-  for (const [width, threshold] of [[200, 44], [320, 48], [360, 54], [440, 66], [600, 68]]) {
+  for (const [width, threshold] of [[200, 30], [280, 30], [308, 31], [360, 36], [440, 40], [600, 40]]) {
     assert.equal(swipeThreshold(width), threshold);
     assert.equal(swipeDecision(width, threshold - 1, 5, 0), 0);
     assert.equal(swipeDecision(width, threshold, -12, 0), 1);

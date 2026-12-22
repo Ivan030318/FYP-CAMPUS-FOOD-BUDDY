@@ -45,7 +45,7 @@ export function BuddySwipeCard({ candidate, next, height, compact, busy, remaini
         style={[styles.shell, behind ? [styles.back, back] : front]}>
         <Pressable disabled={behind || busy} accessibilityRole="button"
           accessibilityLabel={[`View ${profile.display_name}'s profile`, profile.age, profile.dining_location,
-            highlights.meal?.label, highlights.food,
+            highlights.meal.label, highlights.food,
             `${item.score}% match`, `${remaining} remaining`].filter(Boolean).join('. ')}
           accessibilityHint="Tap for the full profile. Swipe left to skip or right to send an invite."
           onPress={event => { if (canOpen(event)) onProfile(); }}
@@ -59,8 +59,8 @@ export function BuddySwipeCard({ candidate, next, height, compact, busy, remaini
             <Ionicons name="layers-outline" size={14} color="#FFFFFF" />
             <Text style={styles.count}>{remaining} left</Text>
           </Animated.View> : null}
-          <SwipeCue x={x} threshold={threshold} invite={false} />
-          <SwipeCue x={x} threshold={threshold} invite />
+          <SwipeCue x={x} ready={swipe.ready} threshold={threshold} invite={false} />
+          <SwipeCue x={x} ready={swipe.ready} threshold={threshold} invite />
         </> : null}
       </Animated.View>;
     })}
@@ -90,11 +90,12 @@ function mealIcon(meal: string): IconName {
   }
 }
 
-function getHighlights({ profile, sharedMealTimes, sharedFoodPreferences }: MatchCandidate) {
-  const food = sharedFoodPreferences.find(value => value !== 'No Specific Preference');
-  const times = sharedMealTimes.length ? sharedMealTimes : profile.available_meal_times ?? [];
-  const meals = [...new Set(times)].slice(0, food ? 1 : 2);
-  const meal = meals.length ? { icon: mealIcon(meals[0]), label: meals.map(formatMealTime).join(' · ') } : undefined;
+function getHighlights({ sharedMealTimes, sharedFoodPreferences }: MatchCandidate) {
+  const food = sharedFoodPreferences[0];
+  const meals = [...new Set(sharedMealTimes)].slice(0, food ? 1 : 2);
+  const meal = meals.length
+    ? { icon: mealIcon(meals[0]), label: meals.map(formatMealTime).join(' · ') }
+    : { icon: 'time-outline' as const, label: 'Times differ' };
   return { meal, food };
 }
 
@@ -115,16 +116,16 @@ function BuddyDetails({ candidate, compact, highlights }: Pick<Props, 'candidate
       <Ionicons name="location-outline" size={15} color="#656B79" />
       <Text numberOfLines={1} style={styles.spot}>{sameDiningLocation ? 'Same spot · ' : ''}{spot}</Text>
     </View> : null}
-    {meal || food ? <View style={[styles.highlights, compact && styles.tight]}>
-      {meal ? <View style={styles.meal}>
+    <View style={[styles.highlights, compact && styles.tight]}>
+      <View style={styles.meal}>
         <Ionicons name={meal.icon} size={15} color="#A64918" />
         <Text style={styles.mealText} numberOfLines={1}>{meal.label}</Text>
-      </View> : null}
+      </View>
       {food ? <View style={[styles.meal, styles.food]}>
         <Ionicons name="restaurant-outline" size={14} color="#006256" />
         <Text style={[styles.mealText, styles.foodText]} numberOfLines={1}>{food}</Text>
       </View> : null}
-    </View> : null}
+    </View>
   </View>;
 }
 
@@ -149,7 +150,7 @@ function Action({ icon, label, hint, onPress, disabled, compact, primary, second
   </Pressable>;
 }
 
-function SwipeCue({ x, threshold, invite }: { x: Animated.Value; threshold: number; invite: boolean }) {
+function SwipeCue({ x, ready, threshold, invite }: { x: Animated.Value; ready: Animated.Value; threshold: number; invite: boolean }) {
   const opacity = x.interpolate({
     inputRange: invite ? [6, threshold] : [-threshold, -6], outputRange: invite ? [0, 1] : [1, 0], extrapolate: 'clamp',
   });
@@ -158,6 +159,9 @@ function SwipeCue({ x, threshold, invite }: { x: Animated.Value; threshold: numb
     style={[styles.cue, invite ? styles.sendCue : styles.skipCue, { opacity }]}>
     <Ionicons name={invite ? 'paper-plane' : 'close'} size={18} color="#FFFFFF" />
     <Text style={styles.cueText}>{invite ? 'Invite' : 'Skip'}</Text>
+    <Animated.View style={[styles.ready, { opacity: ready }]}>
+      <Ionicons name="checkmark-circle" size={20} color="#FFFFFF" />
+    </Animated.View>
   </Animated.View>;
 }
 
@@ -201,5 +205,6 @@ const styles = StyleSheet.create({
     borderRadius: 20, paddingHorizontal: 14, paddingVertical: 9 },
   skipCue: { right: 18, backgroundColor: '#242631', transform: [{ rotate: '8deg' }] },
   sendCue: { left: 18, backgroundColor: '#DD2549', transform: [{ rotate: '-8deg' }] },
+  ready: { position: 'absolute', top: -5, right: -6, borderRadius: 12, backgroundColor: '#006256' },
   cueText: { fontSize: 17, fontWeight: '800', color: '#FFFFFF' },
 });

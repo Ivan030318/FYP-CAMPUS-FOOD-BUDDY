@@ -57,14 +57,15 @@ export async function sendBuddyRequest(requesterId: string, recipientId: string)
       });
     });
   } catch (error: any) {
-    if (
-      error?.code === 'already-exists' ||
-      error?.code === 'failed-precondition' ||
-      error?.code === 'permission-denied'
-    ) {
-      throw new BuddyRequestError('A request or buddy connection between you already exists.');
+    // The pair may have an existing request or a privacy restriction.
+    // Do not disclose who blocked whom or present every denial as a duplicate.
+    if (error?.code === 'already-exists' || error?.code === 'permission-denied') {
+      throw new BuddyRequestError('This buddy is unavailable for invites.');
     }
-    throw error;
+    if (error?.code === 'unavailable' || error?.code === 'deadline-exceeded') {
+      throw new Error('Couldn’t confirm the invite. Check your connection and try again.');
+    }
+    throw new Error('Couldn’t send the invite. Please try again.');
   }
   return requestId;
 }

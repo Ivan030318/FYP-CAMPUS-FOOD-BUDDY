@@ -6,10 +6,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ProfileAvatar } from '../../components/ProfilePhoto';
 import { NearbyRestaurants } from '../../components/NearbyRestaurants';
 import { colors } from '../../theme/colors';
-import type { MatchCandidate } from '../../services/matchService';
+import { specificFoods, type MatchCandidate } from '../../services/matchService';
 import type { PublicUserProfile } from '../../types';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { sendBuddyRequest } from '../../services/requestService';
+import { BuddyRequestError, sendBuddyRequest } from '../../services/requestService';
 import { Notice } from '../../components/Notice';
 import { BuddyActions, BuddySwipeCard } from './BuddySwipeCard';
 import { buddyDeck } from './buddyDeck';
@@ -33,10 +33,10 @@ type Props = {
   onEdit: () => void;
   onChooseRestaurant: (name: string) => void;
   onSelect: (match: MatchCandidate) => void;
-  onInterested: (uid: string) => void;
+  onRemoveCandidate: (uid: string) => void;
 };
 
-export function DiscoverView({ profile, incomplete, matches, loading, refreshing, error, onRefresh, onRetry, onEdit, onChooseRestaurant, onSelect, onInterested }: Props) {
+export function DiscoverView({ profile, incomplete, matches, loading, refreshing, error, onRefresh, onRetry, onEdit, onChooseRestaurant, onSelect, onRemoveCandidate }: Props) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const desktop = width >= 1000;
@@ -49,7 +49,7 @@ export function DiscoverView({ profile, incomplete, matches, loading, refreshing
   const [passed, setPassed] = useState<{ key: string; ids: string[]; restored?: string }>();
   const [inviting, setInviting] = useState<string>();
   const sending = inviting !== undefined;
-  const [feedback, setFeedback] = useState<{ message: string; tone: 'success' | 'error' }>();
+  const [feedback, setFeedback] = useState<{ message: string; tone: 'success' | 'error' | 'info' }>();
   const sendingRef = useRef(false);
   const uid = profile?.user_id;
   const storageKey = uid ? `buddy-skipped-v1:${uid}` : '';
@@ -65,11 +65,18 @@ export function DiscoverView({ profile, incomplete, matches, loading, refreshing
   }, [storageKey]);
 
   useEffect(() => {
-    if (passed && passed.key === storageKey) void AsyncStorage.setItem(storageKey, JSON.stringify(passed.ids)).catch(() => undefined);
+    // Bound device storage without recycling cards during a long session.
+    if (passed && passed.key === storageKey) {
+      void AsyncStorage.setItem(storageKey, JSON.stringify(passed.ids.slice(-300))).catch(() => undefined);
+    }
   }, [passed, storageKey]);
 
   const location = profile?.dining_location.trim();
-  const available = filters.filter(filter => filter.id !== 'spot' || location);
+  const available = filters.filter(filter => {
+    if (filter.id === 'spot') return !!location;
+    if (filter.id === 'food') return !!profile && specificFoods(profile).length > 0;
+    return true;
+  });
   const activeFilters = active.filter(id => available.some(filter => filter.id === id));
   const canBrowse = !incomplete && !error;
   const eligible = canBrowse ? matches.filter(match => available.every(filter => !activeFilters.includes(filter.id) || filter.includes(match))) : [];
@@ -85,7 +92,7 @@ export function DiscoverView({ profile, incomplete, matches, loading, refreshing
   }, [currentId]);
 
   useEffect(() => {
-    if (feedback?.tone !== 'success') return;
+    if (!feedback || feedback.tone === 'error') return;
     const timer = setTimeout(() => setFeedback(undefined), 2600);
     return () => clearTimeout(timer);
   }, [feedback]);
@@ -93,7 +100,7 @@ export function DiscoverView({ profile, incomplete, matches, loading, refreshing
   function skip() {
     if (!current || sendingRef.current) return;
     setFeedback(undefined);
-    setPassed({ key: storageKey, ids: [...skipped, current.profile.user_id].slice(-300) });
+    setPassed({ key: storageKey, ids: [...skipped, current.profile.user_id] });
   }
 
   function undoSkip() {
@@ -107,14 +114,19 @@ export function DiscoverView({ profile, incomplete, matches, loading, refreshing
     sendingRef.current = true;
     setInviting(current.profile.display_name);
     setFeedback(undefined);
-    // Start the request during the slide. Let the same profile return on failure.
+    // Only return the card if the student can retry the invite.
     try {
       await Promise.all([sendBuddyRequest(uid, current.profile.user_id), exit]);
-      onInterested(current.profile.user_id);
+      onRemoveCandidate(current.profile.user_id);
       setFeedback({ message: `Invite sent to ${current.profile.display_name}`, tone: 'success' });
       return true;
     } catch (error) {
       await exit;
+      if (error instanceof BuddyRequestError) {
+        onRemoveCandidate(current.profile.user_id);
+        setFeedback({ message: error.message, tone: 'info' });
+        return true;
+      }
       setFeedback({ message: error instanceof Error ? error.message : 'Could not send the invite. Try again.', tone: 'error' });
       scroll.current?.scrollTo({ y: 0, animated: false });
       return false;
@@ -173,17 +185,17 @@ export function DiscoverView({ profile, incomplete, matches, loading, refreshing
           {feedback?.tone === 'error' ? <View style={styles.feedback}><Notice {...feedback} /></View> : null}
           {isLoading ? <ActivityIndicator accessibilityLabel="Loading matches" color={colors.primary} style={styles.loader} /> : current ?
             <BuddySwipeCard candidate={current} next={items[1]} busy={sending} remaining={items.length}
-              height={cardHeight} compact={cardHeight < 230} showCount={!sending && feedback?.tone !== 'success'}
+              height={cardHeight} compact={cardHeight < 230} showCount={!sending && (!feedback || feedback.tone === 'error')}
               swipe={swipe} onProfile={() => onSelect(current)} /> :
             <EmptyDeck error={error} incomplete={incomplete} refreshing={refreshing}
               onEdit={onEdit} onRetry={onRetry} onRefresh={onRefresh}
               onClear={activeFilters.length ? () => changeFilters([]) : undefined}
               skippedCount={skippedCount} onUndo={undoSkip}
               onReview={() => setPassed({ key: storageKey, ids: review() })} />}
-          {feedback?.tone === 'success' || sending ? <Animated.View pointerEvents="none"
+          {sending || (feedback && feedback.tone !== 'error') ? <Animated.View pointerEvents="none"
             style={[styles.toast, !sending && { opacity: swipe.restingOpacity }]}>
-            {sending ? <ActivityIndicator color="#FFFFFF" size="small" /> : <Ionicons name="checkmark-circle" color="#FFFFFF" size={18} />}
-            <Text numberOfLines={1} accessibilityLiveRegion="polite" style={styles.sent}>
+            {sending ? <ActivityIndicator color="#FFFFFF" size="small" /> : <Ionicons name={feedback?.tone === 'info' ? 'information-circle' : 'checkmark-circle'} color="#FFFFFF" size={18} />}
+            <Text numberOfLines={2} accessibilityLiveRegion="polite" style={styles.sent}>
               {sending ? `Inviting ${inviting}…` : feedback?.message}
             </Text>
           </Animated.View> : null}

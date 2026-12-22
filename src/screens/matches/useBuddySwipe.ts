@@ -18,10 +18,11 @@ export function useBuddySwipe({ uid, busy, onSkip, onInterest }: Options) {
   const dragged = useRef(false);
   const reduced = useRef(false);
   const card = useMemo(() => ({
-    x: new Animated.Value(0), y: new Animated.Value(0), locked: false, active: true, dragging: false,
+    x: new Animated.Value(0), y: new Animated.Value(0), ready: new Animated.Value(0),
+    locked: false, active: true, dragging: false,
     origin: undefined as PanGestureEvent | undefined,
   }), [uid]);
-  const { x, y } = card;
+  const { x, y, ready } = card;
   const restingOpacity = x.interpolate({ inputRange: [-24, 0, 24], outputRange: [0, 1, 0], extrapolate: 'clamp' });
 
   useLayoutEffect(() => {
@@ -74,8 +75,8 @@ export function useBuddySwipe({ uid, busy, onSkip, onInterest }: Options) {
         await animation;
         if (card.active) onSkip();
       } else {
-        const sent = await onInterest(animation);
-        if (!sent && card.active) settle();
+        const removed = await onInterest(animation);
+        if (!removed && card.active) settle();
       }
     } finally {
       card.locked = false;
@@ -88,6 +89,7 @@ export function useBuddySwipe({ uid, busy, onSkip, onInterest }: Options) {
     if (!card.active || !card.dragging || !card.origin) return;
     const dx = event.absoluteX - card.origin.absoluteX;
     const dy = event.absoluteY - card.origin.absoluteY;
+    ready.setValue(swipeDecision(width, dx, dy, event.velocityX) ? 1 : 0);
     x.setValue(dx);
     y.setValue(reduced.current ? 0 : Math.max(-24, Math.min(24, dy * 0.2)));
   }
@@ -113,6 +115,7 @@ export function useBuddySwipe({ uid, busy, onSkip, onInterest }: Options) {
     onDeactivate: event => {
       if (!card.active || !card.dragging || !card.origin) return;
       card.dragging = false;
+      ready.setValue(0);
       const dx = event.absoluteX - card.origin.absoluteX;
       const dy = event.absoluteY - card.origin.absoluteY;
       const direction = event.canceled ? 0 : swipeDecision(width, dx, dy, event.velocityX);
@@ -134,5 +137,5 @@ export function useBuddySwipe({ uid, busy, onSkip, onInterest }: Options) {
     return canAct() && !(pointerClick && dragged.current);
   }
 
-  return { x, y, restingOpacity, choose, canAct, setWidth, pan, threshold: swipeThreshold(width), canOpen };
+  return { x, y, ready, restingOpacity, choose, canAct, setWidth, pan, threshold: swipeThreshold(width), canOpen };
 }

@@ -16,9 +16,11 @@ Built with **React Native (Expo)** and **Firebase** per the FYP1 system design
 - **Accessibility** — reusable buttons, tags and avatars expose descriptive labels for screen readers.
 - **Matching** — shared meal times (50 points), food preferences (30 points), and a shared usual
   dining spot (20 points when both profiles specify one). With either spot blank, the score is
-  calculated out of 80 instead. Swipe left to skip a candidate on this device; swipe right or tap
-  Interested to send a buddy request. Skipped buddies can be reviewed again. Meal plans use the
-  separately confirmed restaurant in chat.
+  calculated out of 80. “No preference” adds no food points. The card shows shared meal times or
+  **Times differ**. Tap for details, swipe left to skip, or swipe right to invite. A check mark
+  appears when you can release. The buttons also let you skip, undo a skip or send an invite.
+  You can review skipped buddies. Pending, accepted and declined requests hide that pair from
+  Discover. Withdrawing a pending request makes the pair eligible again.
 - **Food buddy requests** — one request per pair; only the recipient can accept/reject a
   pending request. Accepting atomically creates the pair's one chat and records the response time.
 - **Real-time chat** — one chat per accepted match. A message and its chat-list preview are saved

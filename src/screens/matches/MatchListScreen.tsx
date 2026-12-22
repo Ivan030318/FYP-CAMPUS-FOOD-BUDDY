@@ -4,7 +4,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { useAuth } from '../../context/AuthContext';
 import { getAllOtherUsers } from '../../services/userService';
-import { buildMatchList, hasDiningPreferences, type MatchCandidate } from '../../services/matchService';
+import { buildMatchList, hasDiningPreferences, requestedBuddyIds, type MatchCandidate } from '../../services/matchService';
 import { getMyRequests } from '../../services/requestService';
 import { DiscoverView } from './DiscoverView';
 import type { MainTabParamList, MatchesStackParamList } from '../../navigation/MainTabs';
@@ -30,12 +30,7 @@ export default function MatchListScreen({ navigation }: Props) {
         getMyRequests(profile.user_id),
       ]);
       if (version !== requestVersion.current) return;
-      const unavailableUserIds = myRequests
-        .filter((request) => request.status === 'pending' || request.status === 'accepted')
-        .map((request) =>
-          request.requester_id === profile.user_id ? request.recipient_id : request.requester_id
-        );
-      setMatches(buildMatchList(profile, others, unavailableUserIds));
+      setMatches(buildMatchList(profile, others, requestedBuddyIds(profile.user_id, myRequests)));
     } catch (error: any) {
       if (version !== requestVersion.current) return;
       setMatches([]);
@@ -60,6 +55,13 @@ export default function MatchListScreen({ navigation }: Props) {
     await load();
   };
 
+  const removeCandidate = (uid: string) => {
+    // An older refresh may still contain the card that just left the deck.
+    requestVersion.current++;
+    setRefreshing(false);
+    setMatches(current => current.filter(candidate => candidate.profile.user_id !== uid));
+  };
+
   const profileIncomplete = !hasDiningPreferences(profile);
   const editProfile = (selectedRestaurant?: string) => {
     navigation.getParent<BottomTabNavigationProp<MainTabParamList>>()?.navigate('ProfileTab', {
@@ -81,7 +83,7 @@ export default function MatchListScreen({ navigation }: Props) {
       onEdit={() => editProfile()}
       onChooseRestaurant={editProfile}
       onSelect={(candidate) => navigation.navigate('UserDetail', { candidate })}
-      onInterested={(uid) => setMatches(current => current.filter(candidate => candidate.profile.user_id !== uid))}
+      onRemoveCandidate={removeCandidate}
     />
   );
 }
