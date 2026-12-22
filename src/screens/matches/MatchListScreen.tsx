@@ -3,8 +3,9 @@ import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { useAuth } from '../../context/AuthContext';
-import { getAllOtherUsers } from '../../services/userService';
-import { buildMatchList, hasDiningPreferences, requestedBuddyIds, type MatchCandidate } from '../../services/matchService';
+import { firestore } from '../../config/firebase';
+import { getDiscoverDirectory } from '../../services/discoverDirectory';
+import { buildMatchList, hasDiningPreferences, requestedBuddyIds, specificFoods, type MatchCandidate } from '../../services/matchService';
 import { getMyRequests } from '../../services/requestService';
 import type { PublicUserProfile } from '../../types';
 import { DiscoverView } from './DiscoverView';
@@ -23,7 +24,7 @@ export default function MatchListScreen({ navigation }: Props) {
   const hasLoaded = useRef(false);
   // Reuse the public directory on short trips to a profile. Never cache request
   // status or the active student's preferences, and always honor a manual refresh.
-  const directory = useRef<{ uid: string; expires: number; users: PublicUserProfile[] } | null>(null);
+  const directory = useRef<{ key: string; expires: number; users: PublicUserProfile[] } | null>(null);
   const load = useCallback(async (force = false) => {
     const version = ++requestVersion.current;
     setLoadError('');
@@ -33,14 +34,17 @@ export default function MatchListScreen({ navigation }: Props) {
         setMatches([]);
         return;
       }
+      const meals = profile.available_meal_times;
+      const foods = specificFoods(profile);
+      const key = JSON.stringify([profile.user_id, meals, foods]);
       const cached = directory.current;
-      const reuse = !force && cached !== null && cached.uid === profile.user_id && cached.expires > Date.now() && cached.users.length > 0;
+      const reuse = !force && cached !== null && cached.key === key && cached.expires > Date.now() && cached.users.length > 0;
       const [others, myRequests] = await Promise.all([
-        reuse ? cached.users : getAllOtherUsers(profile.user_id),
+        reuse ? cached.users : getDiscoverDirectory(firestore, profile.user_id, meals, foods),
         getMyRequests(profile.user_id),
       ]);
       if (version !== requestVersion.current) return;
-      if (!reuse) directory.current = { uid: profile.user_id, expires: Date.now() + 30_000, users: others };
+      if (!reuse) directory.current = { key, expires: Date.now() + 30_000, users: others };
       setMatches(buildMatchList(profile, others, requestedBuddyIds(profile.user_id, myRequests)));
     } catch (error: any) {
       if (version !== requestVersion.current) return;

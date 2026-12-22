@@ -95,7 +95,7 @@ demo project and a local Firestore instance. They do not deploy rules or use pro
 npm ci
 npm run typecheck
 node --test tests/*.test.mjs
-npx --yes firebase-tools@16.0.1 emulators:exec --config firebase.emulator.json --only firestore --project demo-campus-dining "node tests/meal-plan.emulator.mjs 8207 && node tests/dining.emulator.mjs 8207"
+npx --yes firebase-tools@16.0.1 emulators:exec --config firebase.emulator.json --only firestore --project demo-campus-dining "node tests/discover.emulator.mjs 8207 && node tests/meal-plan.emulator.mjs 8207 && node tests/dining.emulator.mjs 8207"
 ```
 
 ### Phase 1 data migration (required for existing accounts)

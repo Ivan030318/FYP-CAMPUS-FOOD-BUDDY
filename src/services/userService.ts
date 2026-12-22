@@ -2,7 +2,6 @@ import {
   collection,
   doc,
   getDoc,
-  getDocs,
   updateDoc,
   writeBatch,
   arrayUnion,
@@ -50,13 +49,6 @@ export async function updateUserProfile(
   data: Partial<Omit<PublicUserProfile, 'user_id' | 'created_at'>>
 ): Promise<void> {
   await updateDoc(doc(usersCol, uid), data);
-}
-
-export async function getAllOtherUsers(excludeUid: string): Promise<PublicUserProfile[]> {
-  const snap = await getDocs(usersCol);
-  return snap.docs
-    .map((item) => item.data() as PublicUserProfile)
-    .filter((profile) => profile.user_id !== excludeUid);
 }
 
 export async function getUsersByIds(

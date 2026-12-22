@@ -7,7 +7,7 @@ import { colors } from '../theme/colors';
 
 export type AdminStackParamList = {
   AdminHome: undefined;
-  AdminReports: undefined;
+  AdminReports: { filter: 'pending' | 'resolved' | 'all' } | undefined;
   AdminAccounts: undefined;
   AdminHashDemo: undefined;
 };

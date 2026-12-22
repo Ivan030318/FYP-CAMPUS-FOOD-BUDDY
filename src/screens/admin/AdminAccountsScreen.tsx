@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
 import { subscribeToSuspensions, restoreAccount } from '../../services/suspensionService';
-import { getUsersByIds } from '../../services/userService';
+import { useBuddyProfiles } from '../../components/useBuddyProfiles';
+import { searchSuspensions } from '../../services/adminOverview';
+import { AdminSearch } from './AdminSearch';
 import { Button } from '../../components/Button';
 import { LoadError } from '../../components/LoadError';
 import { ScreenHeading } from '../../components/ScreenHeading';
@@ -9,11 +11,11 @@ import { Notice } from '../../components/Notice';
 import { EmptyState } from '../../components/EmptyState';
 import { useConfirmAction } from '../../components/ConfirmAction';
 import { colors } from '../../theme/colors';
-import type { AccountSuspension, PublicUserProfile } from '../../types';
+import type { AccountSuspension } from '../../types';
 
 export default function AdminAccountsScreen() {
   const [suspensions, setSuspensions] = useState<AccountSuspension[]>([]);
-  const [usersById, setUsersById] = useState<Record<string, PublicUserProfile>>({});
+  const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [restoringId, setRestoringId] = useState<string | null>(null);
@@ -30,11 +32,8 @@ export default function AdminAccountsScreen() {
     );
   }, [retryKey]);
 
-  useEffect(() => {
-    if (suspensions.length) {
-      getUsersByIds(suspensions.map((item) => item.user_id)).then(setUsersById).catch(() => undefined);
-    }
-  }, [suspensions]);
+  const usersById = useBuddyProfiles(suspensions.map(item => item.user_id), retryKey);
+  const visible = searchSuspensions(suspensions, usersById, search);
 
   const confirmRestore = (item: AccountSuspension, name: string) => {
     confirm({ title: `Restore ${name}?`, message: 'This will give the student access to the app again.',
@@ -61,16 +60,23 @@ export default function AdminAccountsScreen() {
     <View style={styles.screen}>
     {feedback ? <View style={styles.feedback}><Notice {...feedback} /></View> : null}
     <FlatList
-      data={suspensions}
+      data={visible}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
       keyExtractor={(item) => item.user_id}
       contentContainerStyle={styles.list}
-      ListHeaderComponent={<View style={styles.header}><ScreenHeading title="Account Safety" icon="shield-checkmark-outline" /></View>}
-      ListEmptyComponent={<EmptyState icon="shield-checkmark-outline" title="No suspended accounts" />}
+      ListHeaderComponent={<View style={styles.header}>
+        <ScreenHeading title="Account Safety" icon="shield-checkmark-outline" />
+        <AdminSearch value={search} onChange={setSearch} count={visible.length} total={suspensions.length} />
+      </View>}
+      ListEmptyComponent={search.trim()
+        ? <EmptyState icon="search-outline" title="No matching accounts" action={{ label: 'Clear search', onPress: () => setSearch('') }} />
+        : <EmptyState icon="shield-checkmark-outline" title="No suspended accounts" />}
       renderItem={({ item }) => {
         const name = usersById[item.user_id]?.display_name ?? 'Student account';
         return <View style={styles.card}>
           <Text style={styles.name}>{name}</Text>
-          <Text style={styles.reason} numberOfLines={3}>{item.reason}</Text>
+          <Text style={styles.reason}>{item.reason}</Text>
           <Text style={styles.date}>Suspended {new Date(item.suspended_at).toLocaleDateString()}</Text>
           <Button title="Restore account" variant="outline" onPress={() => confirmRestore(item, name)} disabled={!!restoringId} loading={restoringId === item.user_id} style={styles.button} />
         </View>;
