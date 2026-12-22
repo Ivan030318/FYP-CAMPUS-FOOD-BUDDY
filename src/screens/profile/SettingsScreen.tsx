@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Button } from '../../components/Button';
@@ -9,13 +9,18 @@ import type { ProfileStackParamList } from '../../navigation/MainTabs';
 import { colors } from '../../theme/colors';
 
 type Props = NativeStackScreenProps<ProfileStackParamList, 'Settings'>;
-type Panel = 'verify' | 'reset' | 'logout';
-type Action = 'send-verification' | 'check-verification' | 'reset' | 'logout';
+type Panel = 'alerts' | 'verify' | 'reset' | 'logout';
+type Action = 'alerts' | 'settings' | 'send-verification' | 'check-verification' | 'reset' | 'logout';
 type Icon = React.ComponentProps<typeof Ionicons>['name'];
 
 export default function SettingsScreen({ navigation }: Props) {
-  const { firebaseUser, emailVerified, verificationFailed, sendVerificationEmail, refreshEmailVerification, resetPassword, logout } = useAuth();
+  const { firebaseUser, phoneAlerts, emailVerified, verificationFailed, sendVerificationEmail, refreshEmailVerification, resetPassword, logout } = useAuth();
   const email = firebaseUser?.email?.trim();
+  const alerts = phoneAlerts.status;
+  const alertLabel = {
+    on: 'On', off: 'Off', blocked: 'Blocked', pending: 'Pending',
+    error: 'Retry', loading: 'Checking', unavailable: 'In app',
+  }[alerts];
   const [open, setOpen] = useState<Panel | null>(verificationFailed && !emailVerified ? 'verify' : null);
   const guard = useRef(false);
   const [busy, setBusy] = useState<Action | null>(null);
@@ -87,6 +92,44 @@ export default function SettingsScreen({ navigation }: Props) {
           }} />
         </View> : null}
       </View> : null}
+    </View>
+
+    <Text accessibilityRole="header" style={styles.heading}>Notifications</Text>
+    <View style={styles.group}>
+      {alerts === 'unavailable' ? <View style={styles.row}>
+        <View style={styles.rowIcon}>
+          <Ionicons name="notifications-outline" size={18} color={colors.primaryDark} />
+        </View>
+        <View style={styles.rowText}>
+          <Text style={styles.rowTitle}>Invites and messages</Text>
+          <Text style={styles.hint}>Check Updates in the app. This version doesn’t support phone alerts.</Text>
+        </View>
+      </View> : <>
+        <SettingsRow icon="notifications-outline" title="Phone alerts" subtitle="Meal invitations and new messages"
+          status={alertLabel} verified={alerts === 'on'} expanded={open === 'alerts'}
+          onPress={() => toggle('alerts')} disabled={!!busy || alerts === 'loading'} />
+        {open === 'alerts' ? <View style={styles.details}>
+          <Text style={styles.hint} accessibilityLiveRegion="polite">
+            {alerts === 'pending' ? 'Reconnect to finish turning alerts off. You may still receive alerts until then.'
+              : alerts === 'error' ? 'Could not sync alerts. Check your connection and try again.'
+              : alerts === 'blocked' ? 'Allow notifications in your phone settings, then come back to turn alerts on.'
+              : 'Only on this phone. Alerts hide names and message text. Updates stay available in the app.'}
+          </Text>
+          {feedback}
+          <View style={styles.actions}>
+            {alerts === 'blocked' ? <Button title="Open phone settings" variant="outline"
+              loading={busy === 'settings'} disabled={!!busy} onPress={() => {
+                void run('settings', () => Linking.openSettings(), 'Open Settings on your phone to allow notifications.');
+              }} /> : null}
+            <Button title={alerts === 'on' ? 'Turn off alerts' : alerts === 'pending' || alerts === 'error' ? 'Retry' : 'Turn on alerts'}
+              loading={busy === 'alerts'} disabled={!!busy} variant={alerts === 'on' ? 'outline' : 'primary'}
+              onPress={() => {
+                const action = alerts === 'on' || alerts === 'pending' ? 'disable' : alerts === 'error' ? 'refresh' : 'enable';
+                void run('alerts', () => phoneAlerts.change(action), 'Could not change phone alerts.');
+              }} />
+          </View>
+        </View> : null}
+      </>}
     </View>
 
     <Text accessibilityRole="header" style={styles.heading}>Privacy</Text>

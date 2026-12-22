@@ -14,6 +14,7 @@ import { getUserProfile } from '../services/userService';
 import { ensureUserProfile } from '../services/accountProfile';
 import { isAdmin as checkIsAdmin } from '../services/reportService';
 import { getMySuspension } from '../services/suspensionService';
+import { clearPhoneAlerts, usePhoneAlerts } from '../services/phoneAlerts';
 import type { UserProfile } from '../types';
 
 interface AuthContextValue {
@@ -25,6 +26,7 @@ interface AuthContextValue {
   emailVerified: boolean;
   verificationFailed: boolean;
   profileError: string | null;
+  phoneAlerts: ReturnType<typeof usePhoneAlerts>;
   refreshProfile: () => Promise<void>;
   retryProfile: () => Promise<void>;
   register: (email: string, password: string, displayName: string) => Promise<void>;
@@ -57,6 +59,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [verificationFailed, setVerificationFailed] = useState(false);
   const registration = useRef<{ email: string; displayName: string } | null>(null);
   const loadVersion = useRef(0);
+  const phoneAlerts = usePhoneAlerts(!initializing && !isAdmin && !accountSuspended ? profile?.user_id : undefined);
 
   const loadProfile = useCallback(async (user: User, roleVerified = false) => {
     const version = ++loadVersion.current;
@@ -216,12 +219,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [firebaseUser]);
 
   const logout = useCallback(async () => {
+    const uid = auth.currentUser?.uid;
+    if (uid) await clearPhoneAlerts(uid);
     await firebaseSignOut(auth);
   }, []);
 
   return (
     <AuthContext.Provider
-      value={{ firebaseUser, profile, initializing, isAdmin, accountSuspended, emailVerified, verificationFailed, profileError, refreshProfile, retryProfile, register, login, resetPassword, sendVerificationEmail, refreshEmailVerification, logout }}
+      value={{ firebaseUser, profile, phoneAlerts, initializing, isAdmin, accountSuspended, emailVerified, verificationFailed, profileError, refreshProfile, retryProfile, register, login, resetPassword, sendVerificationEmail, refreshEmailVerification, logout }}
     >
       {children}
     </AuthContext.Provider>

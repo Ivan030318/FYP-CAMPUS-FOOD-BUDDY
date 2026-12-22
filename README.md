@@ -21,8 +21,9 @@ Built with **React Native (Expo)** and **Firebase** per the FYP1 system design
   **Times differ**. Tap for details, swipe left to skip, or swipe right to invite. A check mark
   appears when you can release. The buttons also let you skip, undo a skip or send an invite.
   You can review skipped buddies. Pending, accepted and declined requests hide that pair from
-  Discover. Withdrawing a pending request makes the pair eligible again. The public student list
-  is reused for up to 30 seconds on return. Pull down to refresh it immediately.
+  Discover. Withdrawing a pending request makes the pair eligible again. Firestore only returns
+  students with a matching meal time or specific food choice. These results are reused for up to
+  30 seconds on return. Pull down to refresh them immediately.
 - **Food buddy requests** — one request per pair; only the recipient can accept/reject a
   pending request. **Sent** shows **Awaiting reply**, **Accepted** or **Declined**.
   You can open an accepted request’s chat directly from this list.
@@ -36,6 +37,9 @@ Built with **React Native (Expo)** and **Firebase** per the FYP1 system design
   do not count as arrivals.
 - **Updates** — a free in-app activity feed for buddy-request outcomes and chat activity, with a
   live badge for pending incoming requests.
+- **Optional phone alerts** — on configured native builds, use **Profile → Settings → Phone alerts**
+  for new meal invitations and chat messages. Alerts are off by default. See the
+  [setup and testing guide](docs/PUSH_NOTIFICATIONS.md) before enabling them.
 - **Dining history and ratings** — both buddies confirm they finished the agreed meal. The app
   locks the restaurant after the first confirmation and lets you plan another meal after the second.
   It records one completed meal for each student. Each can then leave one 1–5 star rating for the other,
@@ -44,11 +48,8 @@ Built with **React Native (Expo)** and **Firebase** per the FYP1 system design
 - **Report / Block** — report a user once per pair or block/unblock them. A block hides the user
   from matching and prevents new requests in either direction.
 - **Admin safety console** — a role-protected dashboard shows pending, resolved, and suspended-account
-  counts. An assigned admin can resolve reports, suspend a reported account, and later restore it.
-
-Not yet built (see FYP1 Chapter 6 "Future Work" — beyond the core-features pass done here):
-push notifications (FCM), richer admin analytics/search, and refinements
-from usability testing (SUS).
+  counts and seven days of activity. Open a count to filter the queue or search by name, ID or
+  reason. An assigned admin can resolve reports, suspend a reported account, and later restore it.
 
 ## Project structure
 
@@ -95,7 +96,7 @@ demo project and a local Firestore instance. They do not deploy rules or use pro
 npm ci
 npm run typecheck
 node --test tests/*.test.mjs
-npx --yes firebase-tools@16.0.1 emulators:exec --config firebase.emulator.json --only firestore --project demo-campus-dining "node tests/discover.emulator.mjs 8207 && node tests/meal-plan.emulator.mjs 8207 && node tests/dining.emulator.mjs 8207"
+npx --yes firebase-tools@16.0.1 emulators:exec --config firebase.emulator.json --only firestore --project demo-campus-dining "node tests/discover.emulator.mjs 8207 && node tests/meal-plan.emulator.mjs 8207 && node tests/dining.emulator.mjs 8207 && node tests/push.emulator.mjs 8207"
 ```
 
 ### Phase 1 data migration (required for existing accounts)
@@ -187,7 +188,7 @@ preferences without creating hidden accounts or writing any data until you save.
 
 ### Quality checks
 
-Run the same checks used by GitHub Actions before a demo or push:
+For a quick TypeScript check and web bundle before a demo, run
 
 ```bash
 npm run verify
@@ -214,8 +215,8 @@ Matches the ERD/Data Dictionary in FYP1 Chapter 4, implemented as Firestore coll
 
 ## Known limitations (matches FYP1 Chapter 6 scope)
 
-- No device-level push notifications yet — request outcomes appear in the in-app Updates tab while
-  the app is open.
+- Expo Go and web use the in-app Updates tab. Device alerts require a separate native build and
+  deployed notification functions. Request outcomes remain in Updates.
 - Matching is a simple weighted rule-based score, not a learned/optimized algorithm.
 
 ## Demonstration testing
