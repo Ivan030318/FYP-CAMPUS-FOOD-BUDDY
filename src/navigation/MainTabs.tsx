@@ -24,7 +24,7 @@ import { subscribeToMyRequests } from '../services/requestService';
 import { hasUnreadMessage, subscribeToMyChats } from '../services/chatService';
 import type { Chat, FoodBuddyRequest } from '../types';
 import { CampusBrand } from '../components/CampusBrand';
-import { Avatar } from '../components/Avatar';
+import { ProfileAvatar } from '../components/ProfilePhoto';
 
 export type MatchesStackParamList = {
   MatchList: undefined;
@@ -177,7 +177,7 @@ function DesktopRail({ state, navigation, descriptors, insets }: BottomTabBarPro
       })}
     </View>
     {profile ? <View style={railStyles.account}>
-      <Avatar name={profile.display_name} uri={profile.profile_photo_url} size={34} />
+      <ProfileAvatar uid={profile.user_id} name={profile.display_name} size={34} />
       <Text style={railStyles.accountName} numberOfLines={1}>{profile.display_name}</Text>
     </View> : null}
   </View>;

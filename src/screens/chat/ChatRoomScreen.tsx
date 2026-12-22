@@ -22,7 +22,7 @@ import { colors } from '../../theme/colors';
 import type { Message } from '../../types';
 import type { ChatsStackParamList } from '../../navigation/MainTabs';
 import { LiveArrival } from '../../components/LiveArrival';
-import { Avatar } from '../../components/Avatar';
+import { ProfileAvatar } from '../../components/ProfilePhoto';
 import { useIsFocused } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { ChatKeyboardView } from './ChatKeyboardView';
@@ -177,7 +177,7 @@ export default function ChatRoomScreen({ route, navigation }: Props) {
         onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
         ListEmptyComponent={messagesReady ? <View style={styles.empty}>
           {!isBlocked ? <>
-            <View style={styles.emptyAvatar}><Avatar name={otherUserName} size={47} /></View>
+            <View style={styles.emptyAvatar}><ProfileAvatar uid={otherUserId} name={otherUserName} size={47} /></View>
             <Text style={styles.emptyTitle}>Say hi to {otherUserName}</Text>
             {!draft.trim() ? <Pressable accessibilityRole="button" accessibilityLabel="Add a greeting to the message"
               onPress={() => { setDraft(greeting); composerRef.current?.focus(); }}

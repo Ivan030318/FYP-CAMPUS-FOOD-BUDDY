@@ -31,7 +31,7 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '25'
       - name: Test profile recovery and meal plans with the Firestore emulator
         run: >-
           npx --yes firebase-tools@16.0.1 emulators:exec

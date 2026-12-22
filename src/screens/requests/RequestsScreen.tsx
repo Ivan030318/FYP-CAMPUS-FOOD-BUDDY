@@ -5,8 +5,8 @@ import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../context/AuthContext';
 import { cancelBuddyRequest, subscribeToMyRequests, respondToRequest } from '../../services/requestService';
-import { getUsersByIds } from '../../services/userService';
-import { Avatar } from '../../components/Avatar';
+import { useBuddyProfiles } from '../../components/useBuddyProfiles';
+import { ProfileAvatar } from '../../components/ProfilePhoto';
 import { Button } from '../../components/Button';
 import { colors } from '../../theme/colors';
 import { Ionicons } from '@expo/vector-icons';
@@ -15,7 +15,7 @@ import { ScreenHeading } from '../../components/ScreenHeading';
 import { EmptyState } from '../../components/EmptyState';
 import { useConfirmAction } from '../../components/ConfirmAction';
 import type { ChatsStackParamList, MainTabParamList, RequestsStackParamList } from '../../navigation/MainTabs';
-import type { FoodBuddyRequest, PublicUserProfile } from '../../types';
+import type { FoodBuddyRequest } from '../../types';
 
 type Tab = 'incoming' | 'outgoing';
 type Props = NativeStackScreenProps<RequestsStackParamList, 'RequestsList'>;
@@ -25,7 +25,6 @@ export default function RequestsScreen({ navigation, route }: Props) {
   const insets = useSafeAreaInsets();
   const { profile, firebaseUser } = useAuth();
   const [requests, setRequests] = useState<FoodBuddyRequest[]>([]);
-  const [usersById, setUsersById] = useState<Record<string, PublicUserProfile>>({});
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<Tab>(route.params?.tab ?? 'incoming');
   const { confirm, dialog } = useConfirmAction();
@@ -63,17 +62,6 @@ export default function RequestsScreen({ navigation, route }: Props) {
     return unsubscribe;
   }, [firebaseUser, retryKey]);
 
-  useEffect(() => {
-    const otherIds = Array.from(
-      new Set(requests.flatMap((r) => [r.requester_id, r.recipient_id]))
-    ).filter((id) => id !== firebaseUser?.uid);
-    let active = true;
-    if (otherIds.length) void getUsersByIds(otherIds).then(result => {
-      if (active) setUsersById(result);
-    });
-    return () => { active = false; };
-  }, [requests, firebaseUser]);
-
   const blocked = profile?.blocked_users;
   const incoming = useMemo(
     () =>
@@ -84,6 +72,11 @@ export default function RequestsScreen({ navigation, route }: Props) {
     () => requests.filter((r) => r.requester_id === firebaseUser?.uid && !blocked?.includes(r.recipient_id)),
     [requests, firebaseUser, blocked]
   );
+
+  const usersById = useBuddyProfiles([
+    ...incoming.map(request => request.requester_id),
+    ...outgoing.map(request => request.recipient_id),
+  ], retryKey);
 
   const handleRespond = async (request: FoodBuddyRequest, accept: boolean) => {
     if (!firebaseUser || respondingRef.current) return;
@@ -209,7 +202,7 @@ export default function RequestsScreen({ navigation, route }: Props) {
           const other = usersById[otherId];
           const otherName = other?.display_name ?? 'Student';
           const summary = <>
-            <Avatar name={otherName} uri={other?.profile_photo_url} />
+            <ProfileAvatar uid={otherId} name={otherName} />
             <View style={styles.identity}>
               <Text style={styles.name}>{otherName}</Text>
               <Text style={styles.status}>
