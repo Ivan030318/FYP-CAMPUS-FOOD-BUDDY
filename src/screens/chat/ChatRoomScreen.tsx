@@ -276,7 +276,7 @@ function Conversation({ route, navigation }: Props) {
           accessibilityRole="button" disabled={loadingEarlier} style={styles.earlier}>
           {loadingEarlier ? <ActivityIndicator color={colors.primary} /> :
             <Text style={styles.greetingText}>{earlierError ? 'Couldn’t load earlier messages. Retry' : 'Load earlier messages'}</Text>}
-        </Pressable> : null}
+        </Pressable> : undefined}
         ListEmptyComponent={messagesReady ? <View style={styles.empty}>
           {!isBlocked ? <>
             <View style={styles.emptyAvatar}><ProfileAvatar uid={otherUserId} name={otherUserName} size={47} /></View>
