@@ -16,7 +16,7 @@ type Icon = React.ComponentProps<typeof Ionicons>['name'];
 
 export default function ProfileScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
-  const { profile } = useAuth();
+  const { profile, verificationFailed, emailVerified } = useAuth();
   if (!profile) return null;
 
   const about = [profile.age ? `${profile.age} years old` : '', profile.gender?.trim(), profile.course?.trim()].filter(Boolean).join(' · ');
@@ -32,6 +32,11 @@ export default function ProfileScreen({ navigation }: Props) {
       </Pressable>
     } />
 
+    {verificationFailed && !emailVerified ? (
+      <Pressable accessibilityRole="button" onPress={() => navigation.navigate('Settings')} style={styles.emailIssue}>
+        <Text style={styles.emailIssueText}>We couldn’t send your verification email. Tap to resend it in Settings.</Text>
+      </Pressable>
+    ) : null}
     <View style={styles.identity}>
       <View pointerEvents="none" style={styles.ring} />
       <View style={styles.identityRow}>
@@ -74,6 +79,8 @@ function Detail({ icon, label, value }: { icon: Icon; label: string; value: stri
 }
 
 const styles = StyleSheet.create({
+  emailIssue: { backgroundColor: colors.warningSoft, borderRadius: 12, padding: 14, marginBottom: 12 },
+  emailIssueText: { color: colors.text, fontWeight: '600', lineHeight: 20 },
   screen: { flex: 1, backgroundColor: colors.background },
   container: { width: '100%', maxWidth: 880, paddingHorizontal: 18, paddingBottom: 28, alignSelf: 'center' },
   settings: { width: 44, height: 44, borderRadius: 11, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border,

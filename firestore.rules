@@ -190,12 +190,20 @@ service cloud.firestore {
               && data.restaurant in previous.options));
       }
 
+      // Once either buddy marks a meal finished, both must confirm before
+      // the current plan can be replaced. Keep older clients consistent too.
+      function canReplacePlan(previous) {
+        let result = /databases/$(database)/documents/mealResults/$(previous.venueId);
+        return previous.status != 'confirmed' || !exists(result) || get(result).data.completed_at is timestamp;
+      }
+
       match /meeting/{meetingId} {
         allow get: if meetingId == 'current' && chatCanShareArrival();
         allow create: if meetingId == 'current' && chatCanShareArrival()
           && isRestaurantProposal(request.resource.data);
         allow update: if meetingId == 'current' && chatCanShareArrival() && (
-          (isRestaurantProposal(request.resource.data) && request.resource.data.venueId != resource.data.venueId)
+          (isRestaurantProposal(request.resource.data) && request.resource.data.venueId != resource.data.venueId
+            && canReplacePlan(resource.data))
           || isRestaurantDecision(request.resource.data, resource.data)
         );
         allow delete: if false;
@@ -296,7 +304,7 @@ service cloud.firestore {
 
       function isCurrentMeal(data) {
         let chat = get(/databases/$(database)/documents/chats/$(data.chat_id));
-        let plan = get(/databases/$(database)/documents/chats/$(data.chat_id)/meeting/current).data;
+        let plan = getAfter(/databases/$(database)/documents/chats/$(data.chat_id)/meeting/current).data;
         return isChatMember(chat) && !isChatBlocked(chat) && data.participants == chat.data.user_ids
           && plan.venueId == mealId && plan.status == 'confirmed'
           && data.restaurant == ('options' in plan ? plan.restaurant.name : plan.name);

@@ -15,7 +15,7 @@ const theme = { ...DefaultTheme, colors: {
 } };
 
 export default function RootNavigator() {
-  const { firebaseUser, initializing, isAdmin, accountSuspended, profileError, retryProfile } = useAuth();
+  const { firebaseUser, initializing, isAdmin, accountSuspended, profileError, retryProfile, logout } = useAuth();
 
   if (initializing) {
     return (
@@ -28,7 +28,7 @@ export default function RootNavigator() {
   if (firebaseUser && accountSuspended) return <AccountSuspended />;
 
   if (firebaseUser && profileError) {
-    return <LoadError title="Could not load your profile" message={profileError} onRetry={retryProfile} />;
+    return <LoadError title="Could not load your profile" message={profileError} onRetry={retryProfile} onLogout={logout} />;
   }
 
   return (

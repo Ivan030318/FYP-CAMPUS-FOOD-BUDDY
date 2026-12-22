@@ -6,7 +6,7 @@ import { connectFirestoreEmulator, doc, getDocFromServer, getFirestore, serverTi
 
 const host = '127.0.0.1';
 const port = Number(process.argv[2] ?? '8187');
-const projectId = 'demo-campus-meal';
+const projectId = process.env.GCLOUD_PROJECT?.startsWith('demo-') ? process.env.GCLOUD_PROJECT : 'demo-campus-meal';
 const chatId = `meal-check-${Date.now()}`;
 const cafe = { name: 'Campus Cafe', latitude: 2.927, longitude: 101.642 };
 const court = { name: 'Food Court', latitude: 2.929, longitude: 101.643 };

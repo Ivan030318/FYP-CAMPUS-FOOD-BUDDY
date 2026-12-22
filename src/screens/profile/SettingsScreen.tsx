@@ -14,9 +14,9 @@ type Action = 'send-verification' | 'check-verification' | 'reset' | 'logout';
 type Icon = React.ComponentProps<typeof Ionicons>['name'];
 
 export default function SettingsScreen({ navigation }: Props) {
-  const { firebaseUser, emailVerified, sendVerificationEmail, refreshEmailVerification, resetPassword, logout } = useAuth();
+  const { firebaseUser, emailVerified, verificationFailed, sendVerificationEmail, refreshEmailVerification, resetPassword, logout } = useAuth();
   const email = firebaseUser?.email?.trim();
-  const [open, setOpen] = useState<Panel | null>(null);
+  const [open, setOpen] = useState<Panel | null>(verificationFailed && !emailVerified ? 'verify' : null);
   const guard = useRef(false);
   const [busy, setBusy] = useState<Action | null>(null);
   const [notice, setNotice] = useState<{ message: string; error?: boolean } | null>(null);
@@ -58,7 +58,7 @@ export default function SettingsScreen({ navigation }: Props) {
         {emailVerified
           ? !notice && <Text style={styles.hint}>Your email address is verified.</Text>
           : email ? <>
-            <Text style={styles.hint}>Open the link in your email, then come back to check your status.</Text>
+            <Text style={styles.hint}>{verificationFailed ? 'Your verification email could not be sent. Try sending it again.' : 'Open the link in your email, then come back to check your status.'}</Text>
             <View style={styles.actions}>
               <Button title="Send verification email" loading={busy === 'send-verification'} disabled={!!busy}
                 onPress={() => { void run('send-verification', async () => {

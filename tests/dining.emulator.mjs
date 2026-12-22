@@ -1,8 +1,9 @@
 // Run against a local Firestore emulator with this project's firestore.rules.
 import assert from 'node:assert/strict';
 import { deleteApp, initializeApp } from 'firebase/app';
-import { collection, connectFirestoreEmulator, deleteDoc, doc, getDocFromServer, getDocsFromServer, getFirestore, increment, serverTimestamp, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
-import { confirmMealFinished, rateMealBuddy, watchDiningHistory } from '../src/services/diningService.ts';
+import { collection, connectFirestoreEmulator, deleteDoc, doc, getDocFromServer, getDocsFromServer, getFirestore, increment, runTransaction, serverTimestamp, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
+import { ensureUserProfile } from '../src/services/accountProfile.ts';
+import { checkMealReplacement, confirmMealFinished, rateMealBuddy, watchDiningHistory } from '../src/services/diningService.ts';
 
 const port = Number(process.argv[2] ?? '8207');
 const host = '127.0.0.1';
@@ -37,6 +38,28 @@ const propose = (id, venue = cafe) => setDoc(current(alex), { ...venue, venueId:
 const accept = () => updateDoc(current(sam), { status: 'confirmed', decidedAt: serverTimestamp() });
 
 try {
+  // Retry while another device finishes registration. Neither existing half
+  // of a split profile should be overwritten on a later login.
+  const publicRef = doc(alex, 'users', first);
+  const privateRef = doc(alex, 'privateUsers', first);
+  const attempt = () => ensureUserProfile(alex, first, 'ALEX@example.test', 'Alex');
+  const [initial, retried] = await Promise.all([attempt(), attempt()]);
+  assert.equal(initial.created_at, retried.created_at);
+  assert.equal(initial.university_email, 'alex@example.test');
+  assert.equal('university_email' in (await getDocFromServer(publicRef)).data(), false);
+  await updateDoc(publicRef, { food_preferences: ['Asian Food'] });
+  await updateDoc(privateRef, { blocked_users: [visitor] });
+  const recovered = await ensureUserProfile(alex, first, 'other@example.test', 'New name');
+  assert.equal(recovered.display_name, 'Alex');
+  assert.equal(recovered.university_email, 'alex@example.test');
+  assert.deepEqual(recovered.food_preferences, ['Asian Food']);
+  assert.deepEqual(recovered.blocked_users, [visitor]);
+  await setDoc(doc(sam, 'privateUsers', second), { university_email: 'sam@example.test', blocked_users: [visitor] });
+  const repaired = await ensureUserProfile(sam, second, 'sam@example.test', null);
+  assert.equal(repaired.display_name, 'Student');
+  assert.deepEqual(repaired.blocked_users, [visitor]);
+  console.log('PASS: concurrent signup, private profile isolation and recovery');
+
   await setDoc(photo(alex, first), { image: jpeg });
   assert.equal((await getDocFromServer(photo(jules, first))).data().image, jpeg);
   await denied(getDocsFromServer(collection(jules, 'profilePhotos')));
@@ -49,7 +72,15 @@ try {
   await propose(mealId);
   await assert.rejects(confirmMealFinished(alex, chatId, mealId, first), /no longer confirmed/);
   await accept();
+  const checkPlan = db => runTransaction(db, tx => checkMealReplacement(db, tx, mealId));
+  await checkPlan(sam);
   await confirmMealFinished(alex, chatId, mealId, first);
+  await assert.rejects(checkPlan(sam), /Both buddies/);
+  await assert.rejects(checkPlan(alex), /Both buddies/);
+  await denied(propose(another));
+  await denied(setDoc(current(sam), { ...cafe, venueId: another, proposedBy: second,
+    status: 'pending', proposedAt: serverTimestamp() }));
+  assert.equal((await getDocFromServer(current(sam))).data().venueId, mealId);
   assert.equal((await getDocFromServer(meal(alex))).data().completed_at, null);
   assert.equal((await getDocFromServer(stats(alex, first))).exists(), false);
   await denied(getDocFromServer(meal(jules)));
@@ -74,6 +105,7 @@ try {
   assert.equal((await getDocFromServer(stats(jules, second))).data().stars, 4);
   assert.equal((await getDocFromServer(stats(jules, first))).data().stars, 0);
 
+  await checkPlan(alex);
   await propose(another, { ...cafe, name: 'Food Court' });
   await accept();
   // The old meal remains rateable after the current restaurant moves on.

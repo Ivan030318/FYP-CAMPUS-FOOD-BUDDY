@@ -19,31 +19,6 @@ export function getBlockId(blockerUid: string, blockedUid: string): string {
   return `${blockerUid}_${blockedUid}`;
 }
 
-export async function createUserProfile(
-  uid: string,
-  data: { display_name: string; university_email: string }
-): Promise<UserProfile> {
-  const publicProfile: PublicUserProfile = {
-    user_id: uid,
-    display_name: data.display_name,
-    profile_photo_url: null,
-    food_preferences: [],
-    available_meal_times: [],
-    dining_location: '',
-    created_at: Date.now(),
-  };
-  const privateData: PrivateUserData = {
-    university_email: data.university_email,
-    blocked_users: [],
-  };
-
-  const batch = writeBatch(firestore);
-  batch.set(doc(usersCol, uid), publicProfile);
-  batch.set(doc(privateUsersCol, uid), privateData);
-  await batch.commit();
-  return { ...publicProfile, ...privateData };
-}
-
 export async function getPublicUserProfile(uid: string): Promise<PublicUserProfile | null> {
   const snap = await getDoc(doc(usersCol, uid));
   return snap.exists() ? (snap.data() as PublicUserProfile) : null;

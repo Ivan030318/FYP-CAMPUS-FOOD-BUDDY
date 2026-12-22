@@ -9,8 +9,9 @@ import {
   updateProfile,
   type User,
 } from 'firebase/auth';
-import { auth } from '../config/firebase';
-import { createUserProfile, getUserProfile } from '../services/userService';
+import { auth, firestore } from '../config/firebase';
+import { getUserProfile } from '../services/userService';
+import { ensureUserProfile } from '../services/accountProfile';
 import { isAdmin as checkIsAdmin } from '../services/reportService';
 import { getMySuspension } from '../services/suspensionService';
 import type { UserProfile } from '../types';
@@ -22,6 +23,7 @@ interface AuthContextValue {
   isAdmin: boolean;
   accountSuspended: boolean;
   emailVerified: boolean;
+  verificationFailed: boolean;
   profileError: string | null;
   refreshProfile: () => Promise<void>;
   retryProfile: () => Promise<void>;
@@ -52,19 +54,47 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [profileError, setProfileError] = useState<string | null>(null);
   const pendingAdminLogin = useRef<Promise<string> | null>(null);
 
-  const loadProfile = useCallback(async (uid: string, roleVerified = false) => {
+  const [verificationFailed, setVerificationFailed] = useState(false);
+  const registration = useRef<{ email: string; displayName: string } | null>(null);
+  const loadVersion = useRef(0);
+
+  const loadProfile = useCallback(async (user: User, roleVerified = false) => {
+    const version = ++loadVersion.current;
+    const isCurrent = () => version === loadVersion.current && auth.currentUser?.uid === user.uid;
     try {
-      setProfileError(null);
-      const p = await getUserProfile(uid);
-      if (!p) throw new Error('Your account profile could not be found.');
-      setProfile(p);
-      try {
-        setIsAdmin(roleVerified || await checkIsAdmin(uid));
-      } catch {
-        // If the role document is not available yet, keep the student app usable.
+      const suspension = await getMySuspension(user.uid);
+      if (!isCurrent()) return;
+      setAccountSuspended(Boolean(suspension));
+      if (suspension) {
+        setProfile(null);
+        setProfileError(null);
         setIsAdmin(false);
+        return;
+      }
+
+      const signup = registration.current?.email === user.email?.toLowerCase() ? registration.current : null;
+      let loaded = signup ? null : await getUserProfile(user.uid);
+      if (!isCurrent()) return;
+      if (!loaded) {
+        if (!user.email) throw new Error('Missing account email.');
+        loaded = await ensureUserProfile(firestore, user.uid, user.email, signup?.displayName ?? user.displayName);
+      }
+      if (!isCurrent()) return;
+      const admin = roleVerified || await checkIsAdmin(user.uid).catch(() => false);
+      if (!isCurrent()) return;
+      setProfile(loaded);
+      setProfileError(null);
+      setIsAdmin(admin);
+
+      if (signup && registration.current === signup) {
+        registration.current = null;
+        // Email delivery is independent of the completed Firestore transaction.
+        void sendEmailVerification(user).catch(() => {
+          if (auth.currentUser === user) setVerificationFailed(true);
+        });
       }
     } catch {
+      if (!isCurrent()) return;
       setProfile(null);
       setIsAdmin(false);
       setProfileError('Could not load your profile. Check your connection and try again.');
@@ -72,68 +102,68 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    let active = true;
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       const adminCheck = pendingAdminLogin.current;
       let roleVerified = false;
-      // Firebase emits the auth event before the admin role lookup finishes.
       if (user && adminCheck) {
         try {
-          roleVerified = (await adminCheck) === user.uid && auth.currentUser?.uid === user.uid;
+          roleVerified = (await adminCheck) === user.uid;
         } catch {
           return;
         }
         if (!roleVerified) return;
-        setInitializing(true);
       }
+      if (!active || auth.currentUser !== user) return;
       setFirebaseUser(user);
-      try {
-        if (user) {
-          setEmailVerified(user.emailVerified);
-          const suspension = await getMySuspension(user.uid);
-          setAccountSuspended(Boolean(suspension));
-          if (suspension) {
-            setProfile(null);
-            setProfileError(null);
-            setIsAdmin(false);
-          } else {
-            await loadProfile(user.uid, roleVerified);
-          }
-        } else {
-          setProfile(null);
-          setIsAdmin(false);
-          setProfileError(null);
-          setAccountSuspended(false);
-          setEmailVerified(false);
-        }
-      } finally {
+      setEmailVerified(user?.emailVerified ?? false);
+      setVerificationFailed(false);
+      if (!user) {
+        ++loadVersion.current;
+        registration.current = null;
+        setProfile(null);
+        setIsAdmin(false);
+        setProfileError(null);
+        setAccountSuspended(false);
         setInitializing(false);
+        return;
       }
+      setInitializing(true);
+      await loadProfile(user, roleVerified);
+      if (active && auth.currentUser === user) setInitializing(false);
     });
-    return unsubscribe;
+    return () => {
+      active = false;
+      ++loadVersion.current;
+      unsubscribe();
+    };
   }, [loadProfile]);
 
   const refreshProfile = useCallback(async () => {
-    if (firebaseUser) await loadProfile(firebaseUser.uid);
+    if (firebaseUser) await loadProfile(firebaseUser);
   }, [firebaseUser, loadProfile]);
 
   const retryProfile = useCallback(async () => {
-    if (firebaseUser) await loadProfile(firebaseUser.uid);
+    if (!firebaseUser) return;
+    setInitializing(true);
+    await loadProfile(firebaseUser);
+    if (auth.currentUser === firebaseUser) setInitializing(false);
   }, [firebaseUser, loadProfile]);
 
   const register = useCallback(
     async (email: string, password: string, displayName: string) => {
-      const normalizedEmail = email.trim().toLowerCase();
-      const credential = await createUserWithEmailAndPassword(auth, normalizedEmail, password);
-      await updateProfile(credential.user, { displayName });
-      await sendEmailVerification(credential.user);
-      const created = await createUserProfile(credential.user.uid, {
-        display_name: displayName,
-        university_email: normalizedEmail,
-      });
-      setProfile(created);
-      setIsAdmin(false);
-      setAccountSuspended(false);
-      setEmailVerified(false);
+      // Firebase can notify the observer before account creation resolves.
+      // Only that observer creates the profile, including on a later retry.
+      const signup = { email: email.trim().toLowerCase(), displayName: displayName.trim() };
+      registration.current = signup;
+      try {
+        const { user } = await createUserWithEmailAndPassword(auth, signup.email, password);
+        // Firestore owns the visible name. Keep a recovery copy in Auth when possible.
+        void updateProfile(user, { displayName: signup.displayName }).catch(() => undefined);
+      } catch (error) {
+        if (registration.current === signup) registration.current = null;
+        throw error;
+      }
     },
     []
   );
@@ -172,6 +202,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const sendVerificationEmail = useCallback(async () => {
     if (!firebaseUser) throw new Error('Please log in again before requesting a verification email.');
     await sendEmailVerification(firebaseUser);
+    if (auth.currentUser === firebaseUser) setVerificationFailed(false);
   }, [firebaseUser]);
 
   const refreshEmailVerification = useCallback(async () => {
@@ -180,6 +211,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (auth.currentUser?.uid !== firebaseUser.uid) throw new Error('The signed-in account changed.');
     const verified = auth.currentUser.emailVerified;
     setEmailVerified(verified);
+    if (verified) setVerificationFailed(false);
     return verified;
   }, [firebaseUser]);
 
@@ -189,7 +221,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ firebaseUser, profile, initializing, isAdmin, accountSuspended, emailVerified, profileError, refreshProfile, retryProfile, register, login, resetPassword, sendVerificationEmail, refreshEmailVerification, logout }}
+      value={{ firebaseUser, profile, initializing, isAdmin, accountSuspended, emailVerified, verificationFailed, profileError, refreshProfile, retryProfile, register, login, resetPassword, sendVerificationEmail, refreshEmailVerification, logout }}
     >
       {children}
     </AuthContext.Provider>
