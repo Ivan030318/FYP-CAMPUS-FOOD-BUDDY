@@ -35,7 +35,7 @@ export function GoogleRestaurantMap({ latitude, longitude, places, preview, onPi
 }
 
 const styles = StyleSheet.create({
-  frame: { height: NEARBY_MAP_HEIGHT + 40 },
+  frame: { height: NEARBY_MAP_HEIGHT },
   recenter: { position: 'absolute', top: 10, right: 10, width: 44, height: 44, borderRadius: 12,
     borderColor: colors.border, borderWidth: 1, backgroundColor: colors.card,
     alignItems: 'center', justifyContent: 'center', elevation: 3 },

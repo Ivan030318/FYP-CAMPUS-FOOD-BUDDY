@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { makePinnedPlace, restaurantTap, viewportTiles } from '../src/services/nearbyPlaces.ts';
-import { restaurantViewport, supportsGoogleMap } from '../src/services/restaurantMap.ts';
+import { googleMapMode, googlePreviewPage, isPreviewMessageSource, restaurantViewport, supportsGoogleMap } from '../src/services/restaurantMap.ts';
 import { restaurantOptions } from '../src/services/mealPlan.ts';
 
 const origin = { latitude: 2.9273, longitude: 101.6411 };
@@ -21,7 +21,7 @@ test('native Google Maps is only used when the platform has the SDK and configur
 
 test('an unlisted Google label supplies a name and point without a Places request', t => {
   const network = t.mock.method(globalThis, 'fetch', () => { throw new Error('Unexpected lookup'); });
-  const tap = restaurantTap(origin, { ...coordinate, placeId: 'unneeded' }, true, '  校园 Cafe  ');
+  const tap = restaurantTap(origin, { ...coordinate, placeId: 'unneeded' }, '  校园 Cafe  ');
   assert.deepEqual(tap, { mode: 'venue', point: coordinate, name: '校园 Cafe' });
   const first = makePinnedPlace(origin, tap.point, tap.name);
   assert(first.distance > 0 && first.distance < 2000);
@@ -32,13 +32,12 @@ test('an unlisted Google label supplies a name and point without a Places reques
 test('venue taps and manual pins follow the same two-kilometre limit', () => {
   for (const invalid of [null, { ...origin, longitude: NaN }, { ...origin, latitude: 999 },
     { ...origin, longitude: origin.longitude + 360 }, { ...origin, latitude: origin.latitude + 0.02 }]) {
-    assert.equal(restaurantTap(origin, invalid, true, 'Far away'), null);
+    assert.equal(restaurantTap(origin, invalid, 'Far away'), null);
     assert.equal(makePinnedPlace(origin, invalid, 'Far away'), null);
   }
-  assert.equal(restaurantTap(origin, coordinate, true, '   ').mode, 'manual');
-  assert.equal(restaurantTap(origin, coordinate, true).mode, 'manual');
-  assert.equal(restaurantTap(origin, coordinate, true, 'x'.repeat(120)).name.length, 100);
-  assert.equal(restaurantTap(origin, coordinate, false).mode, 'lookup');
+  assert.equal(restaurantTap(origin, coordinate, '   ').mode, 'manual');
+  assert.equal(restaurantTap(origin, coordinate).mode, 'manual');
+  assert.equal(restaurantTap(origin, coordinate, 'x'.repeat(120)).name.length, 100);
   assert.equal(makePinnedPlace(origin, coordinate, '   '), null);
 });
 
@@ -72,4 +71,35 @@ test('only readiness flags are in the public Expo config, never the two native k
       else process.env[k] = previous[i];
     });
   }
+});
+
+test('iPhone and Android use Google throughout, with no other map when a key is missing', () => {
+  const keys = { ios: true, android: true };
+  const url = 'https://preview.example.org/restaurant-map.html';
+  for (const os of ['ios', 'android']) {
+    assert.equal(googleMapMode(os, false, keys, '', null), 'native');
+    assert.equal(googleMapMode(os, false, keys, 'web', url), 'native');
+    assert.equal(googleMapMode(os, false, undefined, 'web', url), 'unconfigured');
+    assert.equal(googleMapMode(os, true, undefined, 'web', url), 'browser');
+  }
+  assert.equal(googleMapMode('ios', true, keys, '', url), 'unconfigured');
+  assert.equal(googleMapMode('ios', true, keys, 'web', null), 'unconfigured');
+  assert.equal(googleMapMode('android', true, undefined, '', null), 'native');
+  assert.equal(googleMapMode('web', false, undefined, 'web', null), 'browser');
+  assert.equal(googleMapMode('web', false, keys, '', null), 'unconfigured');
+});
+
+test('preview validates the loaded page and the Android message origin exactly', () => {
+  const page = googlePreviewPage('https://preview.example.org/', false);
+  assert.equal(page, 'https://preview.example.org/restaurant-map.html');
+  assert.equal(googlePreviewPage('http://192.168.1.10:8081', true), 'http://192.168.1.10:8081/restaurant-map.html');
+  assert.equal(googlePreviewPage('http://192.168.1.10:8081', false), null);
+  for (const url of ['http://external.example', 'https://user@preview.example.org', 'javascript:open()',
+    'https://example.org:90000', 'http://192.168.1.999', 'https://example.org/?key=bad', 'https://example.org/path']) {
+    assert.equal(googlePreviewPage(url, true), null);
+  }
+  assert.equal(isPreviewMessageSource(page, page, false), true);
+  assert.equal(isPreviewMessageSource('https://preview.example.org', page, true), true);
+  assert.equal(isPreviewMessageSource('https://preview.example.org', page, false), false);
+  assert.equal(isPreviewMessageSource('https://preview.example.org.evil.test', page, true), false);
 });

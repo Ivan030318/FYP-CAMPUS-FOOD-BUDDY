@@ -26,7 +26,9 @@ jobs:
       - name: Run unit tests
         run: node --test tests/*.test.mjs
       - name: Build web bundle
-        run: npm run build:web
+        run: |
+          npm run build:web
+          cmp public/restaurant-map.html dist/restaurant-map.html
       - name: Bundle Android with phone alerts enabled
         run: npx expo export --platform android --output-dir dist/android-check
         env:

@@ -30,10 +30,10 @@ export function validPoint(point: Point | undefined): point is Point {
     && Math.abs(point.latitude) <= 90 && Math.abs(point.longitude) <= 180;
 }
 
-export function restaurantTap(origin: Point, point: Point, google: boolean, venueName?: string) {
+export function restaurantTap(origin: Point, point: Point, venueName?: string) {
   if (!validPoint(origin) || !validPoint(point) || distanceInMeters(origin, point) > SEARCH_RADIUS) return null;
-  const name = google && typeof venueName === 'string' ? venueName.trim().slice(0, 100) : '';
-  const mode = google ? (name ? 'venue' : 'manual') : 'lookup';
+  const name = typeof venueName === 'string' ? venueName.trim().slice(0, 100) : '';
+  const mode = name ? 'venue' : 'manual';
   return { point: { latitude: point.latitude, longitude: point.longitude }, name, mode } as const;
 }
 

@@ -125,14 +125,13 @@ and private values. Delete the downloaded service-account JSON when you finish.
 
 ## 2. Configure the app
 
-The restaurant picker uses **Google Maps** in configured native iOS and Android builds and in
-Android Expo Go. Tap a restaurant label, check its name and distance, then choose it. A place
-can be selected even when it is missing from the separate OpenStreetMap list. Press and hold
-to name an unmarked point. See [Google Maps setup](docs/GOOGLE_MAPS.md) before building for iPhone.
+The restaurant picker uses **Google Maps** on both iPhone and Android. Installed builds use
+their platform SDK keys. For iPhone Expo Go, configure the optional web preview in
+[Google Maps setup](docs/GOOGLE_MAPS.md). The same preview is available on Android Expo Go.
+Web map loads and optional place details can incur charges and are disabled by default.
 
-iPhone Expo Go, web and native builds without the appropriate key keep the OpenStreetMap map.
-The nearby list filters named places from the OpenStreetMap vector tiles for areas viewed
-within 2 km. See the [tile policy](https://operations.osmfoundation.org/policies/tiles/) and
+The separate nearby list uses OpenStreetMap vector data for areas viewed within 2 km.
+If Google Maps is unconfigured the list is still available. See the
 [vector tile policy](https://operations.osmfoundation.org/policies/vector/).
 
 ```bash
