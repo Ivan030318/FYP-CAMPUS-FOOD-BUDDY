@@ -6,7 +6,8 @@ export const NEARBY_MAP_HEIGHT = 295;
 export type NearbyMapProps = Point & {
   places: MapPlace[];
   onSelect: (id: string) => void;
-  onPin: (point: Point) => void;
+  onPin: (point: Point, venueName?: string) => void;
+  preview?: Point | null;
   onState: (state: MapState) => void;
   onViewport: (viewport: MapViewport) => void;
 };

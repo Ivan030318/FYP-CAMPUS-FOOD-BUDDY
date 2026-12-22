@@ -125,10 +125,15 @@ and private values. Delete the downloaded service-account JSON when you finish.
 
 ## 2. Configure the app
 
-The restaurant picker shares the OpenStreetMap standard basemap and restaurant pins across web,
-iOS and Android. Nearby restaurant search uses OpenStreetMap data via Overpass and loads separately
-from the basemap. If the list is unavailable, users can name a point on the map. The public map
-service is best-effort; see the [OpenStreetMap tile usage policy](https://operations.osmfoundation.org/policies/tiles/).
+The restaurant picker uses **Google Maps** in configured native iOS and Android builds and in
+Android Expo Go. Tap a restaurant label, check its name and distance, then choose it. A place
+can be selected even when it is missing from the separate OpenStreetMap list. Press and hold
+to name an unmarked point. See [Google Maps setup](docs/GOOGLE_MAPS.md) before building for iPhone.
+
+iPhone Expo Go, web and native builds without the appropriate key keep the OpenStreetMap map.
+The nearby list filters named places from the OpenStreetMap vector tiles for areas viewed
+within 2 km. See the [tile policy](https://operations.osmfoundation.org/policies/tiles/) and
+[vector tile policy](https://operations.osmfoundation.org/policies/vector/).
 
 ```bash
 cp .env.example .env

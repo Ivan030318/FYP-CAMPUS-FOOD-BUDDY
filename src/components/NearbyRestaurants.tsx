@@ -6,9 +6,9 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import * as Location from 'expo-location';
 import { colors } from '../theme/colors';
 import { MAX_MEAL_OPTIONS, restaurantKey, type Restaurant } from '../services/mealPlan';
-import { createRestaurantSearch, distanceInMeters, makePinnedPlace, restaurantsNearSpot, SEARCH_RADIUS, type MapViewport, type NearbyPlace, type Point } from '../services/nearbyPlaces';
+import { createRestaurantSearch, distanceInMeters, makePinnedPlace, restaurantTap, restaurantsNearSpot, type MapViewport, type NearbyPlace, type Point } from '../services/nearbyPlaces';
 import { Button } from './Button';
-import { NearbyMap } from './NearbyMap';
+import { NearbyMap, usesGoogleMaps } from './NearbyMap';
 import type { MapState } from './nearbyMapDocument';
 
 const restaurantSearch = createRestaurantSearch(AsyncStorage, Platform.OS !== 'web');
@@ -69,7 +69,7 @@ function RestaurantPicker({ topInset, bottomInset, autoLocate, close, onSelect, 
   const [pin, setPin] = useState<Point | null>(null);
   const [pinPlaces, setPinPlaces] = useState<NearbyPlace[]>([]);
   const [pinLookup, setPinLookup] = useState<'loading' | 'ready' | 'unavailable'>('loading');
-  const [manualPin, setManualPin] = useState(false);
+  const [pinMode, setPinMode] = useState<'lookup' | 'manual' | 'venue'>('lookup');
   const [pinName, setPinName] = useState('');
   const [pinError, setPinError] = useState('');
   const [selected, setSelected] = useState<Restaurant[]>([]);
@@ -88,8 +88,17 @@ function RestaurantPicker({ topInset, bottomInset, autoLocate, close, onSelect, 
   const multi = !!onSelectMany;
   const selectedKeys = useMemo(() => new Set(selected.map(restaurantKey)), [selected]);
   const selectedState = (place: Restaurant) => multi ? selectedKeys.has(restaurantKey(place)) : undefined;
-  const mapPlaces = useMemo(() => multi ? results.map(place => ({ ...place, selected: selectedKeys.has(restaurantKey(place)) })) : results,
-    [multi, results, selectedKeys]);
+  const namedPin = position && pin ? makePinnedPlace(position, pin, pinName) : null;
+  const mapPlaces = useMemo(() => {
+    if (!usesGoogleMaps) {
+      return multi ? results.map(place => ({ ...place, selected: selectedKeys.has(restaurantKey(place)) })) : results;
+    }
+    // Google renders its own tappable labels. Only overlay explicit search hits
+    // and the student's selections, including venues absent from the free list.
+    const choices = selected.map(place => ({ ...place, id: restaurantKey(place), selected: true }));
+    const hits = keyword ? results.filter(place => !selectedKeys.has(restaurantKey(place))) : [];
+    return [...choices, ...hits].filter(place => !pin || place.latitude !== pin.latitude || place.longitude !== pin.longitude);
+  }, [multi, results, selectedKeys, selected, keyword, pin]);
 
   useEffect(() => {
     active.current = true;
@@ -148,7 +157,7 @@ function RestaurantPicker({ topInset, bottomInset, autoLocate, close, onSelect, 
   }, [autoLocate, locate]);
 
   useEffect(() => {
-    if (!position || !pin || manualPin || hasKnownPinPlaces) return;
+    if (!position || !pin || pinMode !== 'lookup' || hasKnownPinPlaces) return;
     const request = new AbortController();
     setPinLookup('loading');
     // A quick second tap replaces the first one without sending an unnecessary query.
@@ -162,7 +171,7 @@ function RestaurantPicker({ topInset, bottomInset, autoLocate, close, onSelect, 
       });
     }, 350);
     return () => { clearTimeout(timer); request.abort(); };
-  }, [position, pin, manualPin, hasKnownPinPlaces]);
+  }, [position, pin, pinMode, hasKnownPinPlaces]);
 
   function chooseRestaurant(place: NearbyPlace) {
     if (!multi) { onSelect(place); return; }
@@ -186,29 +195,28 @@ function RestaurantPicker({ topInset, bottomInset, autoLocate, close, onSelect, 
     if (place) chooseRestaurant(place);
   }
 
-  function choosePin(point: Point) {
-    if (!position || distanceInMeters(position, point) > SEARCH_RADIUS) {
+  function choosePin(point: Point, venueName?: string) {
+    const tap = position && restaurantTap(position, point, usesGoogleMaps, venueName);
+    if (!tap) {
       setPin(null);
       setPinError('Choose a point within 2 km of your location.');
       return;
     }
     setPinError('');
-    setManualPin(false);
+    setPinMode(tap.mode);
     setPinPlaces([]);
     setPinLookup('loading');
-    setPinName('');
-    setPin(point);
+    setPinName(tap.name);
+    setPin(tap.point);
   }
 
   function savePin() {
-    if (!position || !pin) return;
-    const place = makePinnedPlace(position, pin, pinName);
-    if (place) chooseRestaurant(place);
+    if (namedPin) chooseRestaurant(namedPin);
   }
 
   const mapPanel = position ? <View style={[styles.pane, wide && styles.mapPaneWide]}>
     <View style={styles.mapFrame}>
-      <NearbyMap key={mapAttempt} {...position} places={mapPlaces} onSelect={chooseById} onPin={choosePin} onState={setMapState}
+      <NearbyMap key={mapAttempt} {...position} places={mapPlaces} preview={pin} onSelect={chooseById} onPin={choosePin} onState={setMapState}
         onViewport={viewport => { lastViewport.current = viewport; void findPlaces(position, viewport); }} />
       {mapState === 'loading' ? <View style={styles.mapMessage} pointerEvents="none"><ActivityIndicator color={colors.primary} size="small" /><Text style={styles.mapMessageText}>Loading map…</Text></View> : null}
       {mapState === 'unavailable' ? <View style={styles.mapMessage}>
@@ -216,17 +224,28 @@ function RestaurantPicker({ topInset, bottomInset, autoLocate, close, onSelect, 
         <Pressable accessibilityRole="button" onPress={() => { setMapState('loading'); setMapAttempt(prev => prev + 1); }} style={styles.inlineButton}><Text style={styles.link}>Retry map</Text></Pressable>
       </View> : null}
     </View>
-    {mapState === 'ready' ? <Text style={styles.caption}>Tap a marker or a restaurant’s location to find its name.</Text> : null}
+    {mapState === 'ready' ? <Text style={styles.caption}>{usesGoogleMaps
+      ? 'Tap a restaurant label on Google Maps. Press and hold to name an unmarked spot.'
+      : 'Tap a marker or a restaurant’s location to find its name.'}</Text> : null}
     {pinError ? <Text accessibilityRole="alert" style={styles.error}>{pinError}</Text> : null}
     {pin ? <View style={styles.pinForm} onLayout={({ nativeEvent: { layout } }) => {
       if (!wide) scroll.current?.scrollTo({ y: Math.max(0, resultsTop.current + layout.y - 12), animated: true });
     }}>
-      {manualPin ? <>
-        <Text accessibilityRole="header" style={styles.sectionTitle}>Name this spot</Text>
-        <TextInput accessibilityLabel="Pinned restaurant name" value={pinName} onChangeText={setPinName} placeholder="Restaurant name" placeholderTextColor={colors.textMuted} maxLength={100} style={styles.nameInput} />
+      {pinMode !== 'lookup' ? <>
+        {pinMode === 'venue' && namedPin ? <View style={styles.venuePreview} accessibilityLiveRegion="polite">
+          <View style={styles.placeIcon}><Ionicons name="location" size={19} color={colors.primary} /></View>
+          <View style={styles.placeText}>
+            <Text accessibilityRole="header" style={styles.name}>{namedPin.name}</Text>
+            <Text style={styles.distance}>{formatDistance(namedPin.distance)} away</Text>
+          </View>
+        </View> : <>
+          <Text accessibilityRole="header" style={styles.sectionTitle}>Name this spot</Text>
+          <TextInput accessibilityLabel="Pinned restaurant name" value={pinName} onChangeText={setPinName} placeholder="Restaurant name" placeholderTextColor={colors.textMuted} maxLength={100} style={styles.nameInput} />
+        </>}
         <View style={styles.pinActions}>
           <Pressable accessibilityRole="button" onPress={() => setPin(null)} style={styles.inlineButton}><Text style={styles.link}>Cancel</Text></Pressable>
-          <Button title="Use this spot" onPress={savePin} disabled={!pinName.trim()} style={styles.usePin} />
+          <Button title={!multi ? 'Use this spot' : namedPin && selectedState(namedPin) ? 'Remove from options' : 'Add to options'}
+            onPress={savePin} disabled={!namedPin} style={styles.usePin} />
         </View>
       </> : <>
         <Text accessibilityRole="header" style={styles.sectionTitle}>Restaurants at this spot</Text>
@@ -239,7 +258,7 @@ function RestaurantPicker({ topInset, bottomInset, autoLocate, close, onSelect, 
           style={styles.inlineButton}><Text style={styles.link}>Try this spot again</Text></Pressable> : null}
         <View style={styles.pinActions}>
           <Pressable accessibilityRole="button" onPress={() => setPin(null)} style={styles.inlineButton}><Text style={styles.link}>Cancel</Text></Pressable>
-          <Pressable accessibilityRole="button" onPress={() => setManualPin(true)} style={styles.inlineButton}><Text style={styles.link}>Enter name manually</Text></Pressable>
+          <Pressable accessibilityRole="button" onPress={() => setPinMode('manual')} style={styles.inlineButton}><Text style={styles.link}>Enter name manually</Text></Pressable>
         </View>
       </>}
     </View> : null}
@@ -250,6 +269,7 @@ function RestaurantPicker({ topInset, bottomInset, autoLocate, close, onSelect, 
       <Text accessibilityRole="header" style={styles.sectionTitle}>{keyword ? 'Search results' : 'Nearby restaurants'}</Text>
       {listState === 'ready' && results.length > 0 ? <Text style={styles.resultCount}>{results.length} {results.length === 1 ? 'place' : 'places'}</Text> : null}
     </View>
+    {usesGoogleMaps ? <Text style={styles.sourceNote}>List from OpenStreetMap. You can also choose places directly on Google Maps.</Text> : null}
     {results.map(place => <RestaurantRow key={place.id} place={place} selected={selectedState(place)} onPress={() => chooseById(place.id)} />)}
     {!results.length && listState === 'ready' ? <Text style={styles.caption}>{keyword ? 'No matches in the areas you’ve viewed. Move the map to search a different area.' : 'No restaurants in this area yet. Move the map to look nearby.'}</Text> : null}
     {listState !== 'ready' ? <View style={styles.listNotice}>
@@ -273,12 +293,14 @@ function RestaurantPicker({ topInset, bottomInset, autoLocate, close, onSelect, 
         <View style={styles.locationIcon}><Ionicons name="location-outline" size={23} color={colors.primary} /></View>
         <Text style={styles.sectionTitle}>{locating ? 'Getting your location…' : 'Find restaurants near you'}</Text>
         {locationError ? <Text accessibilityRole="alert" style={styles.error}>{locationError}</Text>
-          : <Text style={styles.caption}>Allow location access to open the map around you. OpenStreetMap receives requests for the map areas you view.</Text>}
+          : <Text style={styles.caption}>{usesGoogleMaps
+            ? 'Allow location access to see Google Maps and nearby suggestions from OpenStreetMap. Both services receive requests for the areas you view.'
+            : 'Allow location access to open the map around you. OpenStreetMap receives requests for the map areas you view.'}</Text>}
         <Button title={locationError ? 'Try again' : 'Use my location'} onPress={() => { void locate(); }} loading={locating} style={styles.startButton} />
       </View> : <>
         <View style={styles.searchField}>
           <Ionicons name="search-outline" size={18} color={colors.textMuted} />
-          <TextInput accessibilityLabel="Search nearby restaurants" placeholder="Search restaurants by name" placeholderTextColor={colors.textMuted}
+          <TextInput accessibilityLabel="Search nearby restaurants" placeholder={usesGoogleMaps ? 'Filter the nearby list by name' : 'Search restaurants by name'} placeholderTextColor={colors.textMuted}
             value={query} onChangeText={setQuery} returnKeyType="search" autoCorrect={false} style={styles.searchText} />
           {query ? <Pressable accessibilityRole="button" accessibilityLabel="Clear restaurant search" hitSlop={4}
             onPress={() => setQuery('')} style={styles.clearSearch}><Ionicons name="close-circle" size={20} color={colors.textMuted} /></Pressable> : null}
@@ -306,8 +328,12 @@ function RestaurantPicker({ topInset, bottomInset, autoLocate, close, onSelect, 
   </KeyboardAvoidingView>;
 }
 
+function formatDistance(metres: number) {
+  return metres < 1000 ? `${Math.round(metres)} m` : `${(metres / 1000).toFixed(1)} km`;
+}
+
 function RestaurantRow({ place, onPress, atSpot = false, selected }: { place: NearbyPlace; onPress: () => void; atSpot?: boolean; selected?: boolean }) {
-  const distance = place.distance < 1000 ? `${Math.round(place.distance)} m` : `${(place.distance / 1000).toFixed(1)} km`;
+  const distance = formatDistance(place.distance);
   return <Pressable accessibilityRole={selected === undefined ? 'button' : 'checkbox'} accessibilityState={selected === undefined ? undefined : { checked: selected }}
     accessibilityLabel={`Select ${place.name}${atSpot ? ' at this spot' : ''}`} onPress={onPress}
     style={({ pressed }) => [styles.place, pressed && styles.pressed]}>
@@ -348,6 +374,8 @@ const styles = StyleSheet.create({
   listHeading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 8 },
   resultCount: { fontSize: 13, color: colors.textMuted },
   listNotice: { borderTopWidth: 1, borderColor: colors.border, paddingTop: 6 },
+  sourceNote: { fontSize: 12, color: colors.textMuted, lineHeight: 17, marginBottom: 8 },
+  venuePreview: { flexDirection: 'row', gap: 10, alignItems: 'center', paddingVertical: 5 },
   pinForm: { borderTopWidth: 1, borderColor: colors.border, marginTop: 12, paddingTop: 12 },
   nameInput: { minHeight: 46, backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, color: colors.text, fontSize: 15 },
   pinActions: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 },

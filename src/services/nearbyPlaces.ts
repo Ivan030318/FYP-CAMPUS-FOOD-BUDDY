@@ -25,11 +25,24 @@ export function distanceInMeters(from: Point, to: Point): number {
   return 12742000 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
+export function validPoint(point: Point | undefined): point is Point {
+  return !!point && Number.isFinite(point.latitude) && Number.isFinite(point.longitude)
+    && Math.abs(point.latitude) <= 90 && Math.abs(point.longitude) <= 180;
+}
+
+export function restaurantTap(origin: Point, point: Point, google: boolean, venueName?: string) {
+  if (!validPoint(origin) || !validPoint(point) || distanceInMeters(origin, point) > SEARCH_RADIUS) return null;
+  const name = google && typeof venueName === 'string' ? venueName.trim().slice(0, 100) : '';
+  const mode = google ? (name ? 'venue' : 'manual') : 'lookup';
+  return { point: { latitude: point.latitude, longitude: point.longitude }, name, mode } as const;
+}
+
 export function makePinnedPlace(from: Point, pin: Point, name: string): NearbyPlace | null {
+  if (!validPoint(from) || !validPoint(pin)) return null;
   const distance = distanceInMeters(from, pin);
   const label = name.trim().slice(0, 100);
   if (!label || !Number.isFinite(distance) || distance > SEARCH_RADIUS) return null;
-  return { ...pin, name: label, distance, id: `pin/${pin.latitude.toFixed(6)}/${pin.longitude.toFixed(6)}` };
+  return { latitude: pin.latitude, longitude: pin.longitude, name: label, distance, id: `pin/${pin.latitude.toFixed(6)}/${pin.longitude.toFixed(6)}` };
 }
 
 function rankAround(point: Point, places: NearbyPlace[], radius: number): NearbyPlace[] {

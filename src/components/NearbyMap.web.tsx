@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { createNearbyMapDocument, handleMapMessage, NEARBY_MAP_HEIGHT, type MapPlace, type NearbyMapProps } from './nearbyMapDocument';
 
+export const usesGoogleMaps = false;
+
 type MapWindow = Window & { setNearbyMapPlaces?: (places: MapPlace[]) => void };
 
 export function NearbyMap(props: NearbyMapProps) {

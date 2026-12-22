@@ -31,6 +31,13 @@ jobs:
         run: npx expo export --platform android --output-dir dist/android-check
         env:
           EXPO_PUBLIC_ENABLE_PUSH_NOTIFICATIONS: 'true'
+      - name: Bundle iOS and check Google Maps native setup with placeholder keys
+        env:
+          GOOGLE_MAPS_IOS_API_KEY: ci-ios-placeholder
+          GOOGLE_MAPS_ANDROID_API_KEY: ci-android-placeholder
+        run: |
+          npx expo export --platform ios --output-dir dist/ios-check
+          node tests/google-map.prebuild.mjs
       - name: Check Firebase function entry points
         run: |
           npm install --prefix functions --ignore-scripts --no-audit --no-fund --no-package-lock
