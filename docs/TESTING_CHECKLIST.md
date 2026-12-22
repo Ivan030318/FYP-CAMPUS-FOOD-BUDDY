@@ -23,7 +23,7 @@ each test when preparing the FYP demonstration.
 | T15 | Profile recovery | In the emulator, interrupt profile creation, then log back in. Simulate a failed verification email. | The existing account opens. Preferences and blocked users survive. Profile links to verification settings. |
 | T16 | Meal confirmation | Confirm a restaurant. A opens the restaurant picker. B marks the meal finished. A tries to replace the restaurant, then confirms the original meal. | The original restaurant stays selected. Each buddy gets one completed meal. Both can plan again. |
 | T17 | Chat history | Open a long chat, scroll up for more and have the other buddy send a message. | Earlier messages stay visible. Tap **New messages** to jump back and clear the unread badge. |
-| T18 | Profile photo | Change a photo in Profile. Check the same account in Discover, Requests, Chats and Updates from another account. Remove the photo. | The visible rows show the new photo and then fall back to initials. |
+| T18 | Profile photo | Change a photo in Profile. Check the same account in Discover, Requests, Chats and Updates from another account. Remove the photo. | Discover shows the photo across the top of the card. After removal, it shows initials on a pale background. The other screens also return to initials. |
 
 ## Before demonstrating
 

@@ -50,14 +50,20 @@ export function BuddySwipeCard({ candidate, next, height, compact, busy, remaini
           accessibilityHint="Tap for the full profile. Swipe left to skip or right to send an invite."
           onPress={event => { if (canOpen(event)) onProfile(); }}
           style={styles.card}>
-          <BuddyCover candidate={item} small={compact} />
+          <BuddyCover uid={profile.user_id} name={profile.display_name} small={compact} />
           <BuddyDetails candidate={item} compact={compact} highlights={highlights} />
         </Pressable>
         {!behind ? <>
           {showCount ? <Animated.View pointerEvents="none" accessibilityElementsHidden aria-hidden
-            importantForAccessibility="no-hide-descendants" style={[styles.counter, { opacity: swipe.restingOpacity }]}>
-            <Ionicons name="layers-outline" size={14} color="#FFFFFF" />
-            <Text style={styles.count}>{remaining} left</Text>
+            importantForAccessibility="no-hide-descendants" style={[styles.badges, { opacity: swipe.restingOpacity }]}>
+            <View style={[styles.badge, styles.match]}>
+              <Ionicons name="sparkles" size={14} color="#DB3853" />
+              <Text style={styles.score} maxFontSizeMultiplier={1.3}>{item.score}% match</Text>
+            </View>
+            <View style={[styles.badge, styles.counter]}>
+              <Ionicons name="layers-outline" size={14} color="#FFFFFF" />
+              <Text style={styles.count} maxFontSizeMultiplier={1.3}>{remaining} left</Text>
+            </View>
           </Animated.View> : null}
           <SwipeCue x={x} ready={swipe.ready} threshold={threshold} invite={false} />
           <SwipeCue x={x} ready={swipe.ready} threshold={threshold} invite />
@@ -171,11 +177,14 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.10, elevation: 4 },
   back: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, overflow: 'hidden', elevation: 1 },
   card: { flexGrow: 1, overflow: 'hidden', borderRadius: 22, backgroundColor: '#FFFFFF' },
-  counter: { position: 'absolute', right: 12, top: 12, flexDirection: 'row', gap: 5, alignItems: 'center',
-    paddingVertical: 5, paddingHorizontal: 10, borderRadius: 16, backgroundColor: '#171C2CC9' },
+  badges: { position: 'absolute', left: 12, right: 12, top: 12, flexDirection: 'row', justifyContent: 'space-between' },
+  badge: { flexDirection: 'row', gap: 5, alignItems: 'center', paddingVertical: 5, paddingHorizontal: 10, borderRadius: 16 },
+  match: { backgroundColor: '#FFFFFFF5' },
+  score: { fontSize: 12, fontWeight: '700', color: '#BC2544' },
+  counter: { backgroundColor: '#171C2CD9' },
   count: { fontSize: 12, fontWeight: '600', color: '#FFFFFF' },
-  details: { paddingHorizontal: 18, paddingTop: 5, paddingBottom: 16 },
-  compactDetails: { paddingHorizontal: 15, paddingTop: 3, paddingBottom: 12 },
+  details: { paddingHorizontal: 18, paddingTop: 12, paddingBottom: 16 },
+  compactDetails: { paddingHorizontal: 15, paddingTop: 9, paddingBottom: 12 },
   identity: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   name: { flex: 1, color: '#191B22', fontSize: 22, fontWeight: '800', letterSpacing: -0.5 },
   smallName: { fontSize: 20 },
