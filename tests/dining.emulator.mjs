@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { deleteApp, initializeApp } from 'firebase/app';
 import { collection, connectFirestoreEmulator, deleteDoc, doc, getDocFromServer, getDocsFromServer, getFirestore, increment, runTransaction, serverTimestamp, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
 import { getEarlierMessages, mergeLivePage, mergeMessages, subscribeToMessages } from '../src/services/chatMessages.ts';
+import { latestMealCompletion } from '../src/services/discoverDirectory.ts';
 import { findBuddyRequest, getBuddyRequestId } from '../src/services/requestLookup.ts';
 import { ensureUserProfile } from '../src/services/accountProfile.ts';
 import { checkMealReplacement, confirmMealFinished, rateMealBuddy, watchDiningHistory } from '../src/services/diningService.ts';
@@ -81,8 +82,25 @@ try {
   assert.equal((await findBuddyRequest(sam, second, first)).status, 'pending');
   assert.equal((await findBuddyRequest(alex, first, second)).request_id, requestId);
   assert.equal(await findBuddyRequest(alex, first, visitor), null);
+  const past = Date.now() - 8 * 86400000;
+  await denied(() => updateDoc(requestRef(sam), { status: 'rejected', responded_at: past }));
   await updateDoc(requestRef(sam), { status: 'rejected', responded_at: Date.now() });
   assert.equal((await findBuddyRequest(alex, first, second)).status, 'rejected');
+  const retry = { participant_ids: [first, second].sort(), requester_id: second, recipient_id: first,
+    status: 'pending', created_at: Date.now() };
+  await denied(() => setDoc(requestRef(sam), retry));
+  const aged = await fetch(`http://${host}:${port}/v1/projects/${projectId}/databases/(default)/documents/foodBuddyRequests/${requestId}?updateMask.fieldPaths=responded_at`, {
+    method: 'PATCH', headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fields: { responded_at: { integerValue: String(past) } } }),
+  });
+  assert(aged.ok, await aged.text());
+  const block = doc(alex, 'blocks', first + '_' + second);
+  await setDoc(block, { blocker_id: first, blocked_id: second, created_at: Date.now() });
+  await denied(() => setDoc(requestRef(sam), retry));
+  await deleteDoc(block);
+  await setDoc(requestRef(sam), retry);
+  await denied(() => setDoc(requestRef(sam), retry));
+  assert.equal((await findBuddyRequest(alex, first, second)).responded_at, undefined);
   console.log('PASS: invite lookup for absent, sent, received and declined requests');
 
   const message = i => doc(sam, 'chats', chatId, 'messages', 'm' + String(i).padStart(3, '0'));
@@ -138,7 +156,9 @@ try {
   await denied(updateDoc(meal(sam), { finished_by: [first, second], completed_at: serverTimestamp() }));
   await denied(setDoc(stats(alex, first), { meals: 900, ratings: 1, stars: 5, last_meal: mealId }));
 
+  assert.equal(await latestMealCompletion(alex, chatId), undefined);
   await confirmMealFinished(sam, chatId, mealId, second);
+  assert.ok(await latestMealCompletion(alex, chatId));
   await confirmMealFinished(sam, chatId, mealId, second);
   for (const uid of [first, second]) {
     const data = (await getDocFromServer(stats(jules, uid))).data();
@@ -159,6 +179,7 @@ try {
   await accept();
   // The old meal remains rateable after the current restaurant moves on.
   await rateMealBuddy(sam, mealId, second, 5);
+  assert.equal(await latestMealCompletion(alex, chatId), undefined);
   await Promise.all([confirmMealFinished(alex, chatId, another, first), confirmMealFinished(sam, chatId, another, second)]);
   await rateMealBuddy(alex, another, first, 2);
   const aggregate = (await getDocFromServer(stats(jules, second))).data();

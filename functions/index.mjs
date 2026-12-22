@@ -1,6 +1,6 @@
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
-import { onDocumentCreated } from 'firebase-functions/v2/firestore';
+import { onDocumentCreated, onDocumentUpdated } from 'firebase-functions/v2/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { deliverAlert, setDevice } from './alerts.mjs';
 
@@ -30,5 +30,11 @@ async function sendExpo(messages) {
 
 export const notifyMealInvite = onDocumentCreated('foodBuddyRequests/{requestId}',
   event => deliverAlert(db, 'invite', event.data, sendExpo));
+export const notifyRepeatInvite = onDocumentUpdated('foodBuddyRequests/{requestId}', event => {
+  const change = event.data;
+  if (change?.before.get('status') === 'rejected' && change.after.get('status') === 'pending') {
+    return deliverAlert(db, 'invite', change.after, sendExpo);
+  }
+});
 export const notifyChatMessage = onDocumentCreated('chats/{chatId}/messages/{messageId}',
   event => deliverAlert(db, 'message', event.data, sendExpo));

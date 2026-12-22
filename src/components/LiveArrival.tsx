@@ -28,7 +28,7 @@ const labels: Record<VisibleStatus, string> = {
   checking: 'Checking…',
 };
 
-export function LiveArrival({ chatId, uid, otherUid, otherName }: { chatId: string; uid: string; otherUid: string; otherName: string }) {
+export function LiveArrival({ onDiscover, chatId, uid, otherUid, otherName }: { onDiscover: () => void; chatId: string; uid: string; otherUid: string; otherName: string }) {
   const [plan, setPlan] = useState<MealPlan | null>(null);
   const [planReady, setPlanReady] = useState(false);
   const [buddy, setBuddy] = useState<{ planId: string; connected: boolean; arrival: Arrival | null } | null>(null);
@@ -274,6 +274,7 @@ export function LiveArrival({ chatId, uid, otherUid, otherName }: { chatId: stri
         <Button title={currentOutcome.meal ? 'Confirm you finished' : 'Mark meal finished'} onPress={finishMeal}
           variant="quiet" loading={finishing} disabled={!planReady || saving} style={styles.finishButton} />}
     </View> : null}
+    {completed ? <Button title="Find a new buddy" onPress={onDiscover} variant="quiet" style={styles.finishButton} /> : null}
     {showChooser ? <View style={styles.details}>
       {pending ? <View style={styles.options}>
         {plan.options.map((option, index) => awaitingMe ? <Pressable key={restaurantKey(option)} accessibilityRole="radio"

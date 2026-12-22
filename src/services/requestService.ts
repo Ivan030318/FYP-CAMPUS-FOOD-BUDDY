@@ -30,8 +30,7 @@ export async function sendBuddyRequest(requesterId: string, recipientId: string)
 
   try {
     await runTransaction(firestore, async (transaction) => {
-      // With the Phase 1 Rules, this is permitted only when the document is new. If another
-      // request wins the race first, the attempted write is an update and Rules rejects it.
+      // Rules allow creation or a retry after the rejection cooldown, never a pending overwrite.
       transaction.set(requestRef, {
         participant_ids: [requesterId, recipientId].sort(),
         requester_id: requesterId,
@@ -91,6 +90,7 @@ export async function cancelBuddyRequest(request: FoodBuddyRequest, requesterId:
     const current = await transaction.get(requestRef);
     if (!current.exists()) throw new BuddyRequestError('This request no longer exists.');
     const data = current.data() as Omit<FoodBuddyRequest, 'request_id'>;
+    if (data.created_at !== request.created_at) throw new BuddyRequestError('This invitation has changed.');
     if (data.requester_id !== requesterId) throw new BuddyRequestError('Only the sender can cancel this request.');
     if (data.status !== 'pending') throw new BuddyRequestError('Only pending requests can be cancelled.');
     transaction.delete(requestRef);
@@ -113,6 +113,7 @@ export async function respondToRequest(
     const current = await transaction.get(requestRef);
     if (!current.exists()) throw new BuddyRequestError('This request no longer exists.');
     const data = current.data() as Omit<FoodBuddyRequest, 'request_id'>;
+    if (data.created_at !== request.created_at) throw new BuddyRequestError('This invitation has changed.');
     if (data.recipient_id !== responderId) throw new BuddyRequestError('Only the recipient can respond.');
     if (data.status !== 'pending') throw new BuddyRequestError('This request has already been handled.');
 

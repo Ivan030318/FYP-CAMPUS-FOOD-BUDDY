@@ -41,7 +41,7 @@ function pairFor(kind, event, current) {
   if (kind === 'invite') {
     // A cancelled and re-sent invitation can reuse the same document ID.
     if (!current.exists || current.get('status') !== 'pending'
-      || !current.createTime.isEqual(event.createTime)) return;
+      || !current.updateTime.isEqual(event.updateTime)) return;
     return [data.requester_id, data.recipient_id];
   }
   const members = current.get('user_ids');
@@ -55,7 +55,7 @@ function pairFor(kind, event, current) {
 
 export async function deliverAlert(db, kind, event, send, now = Date.now()) {
   if (!event || !['invite', 'message'].includes(kind)) return;
-  const created = event.createTime.toMillis();
+  const created = (kind === 'invite' ? event.updateTime : event.createTime).toMillis();
   if (now - created > maxAge) return;
   const source = kind === 'invite' ? event.ref : event.ref.parent.parent;
   const targets = await db.runTransaction(async tx => {

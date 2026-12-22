@@ -24,7 +24,8 @@ import { useConfirmAction } from '../../components/ConfirmAction';
 import { Button } from '../../components/Button';
 import { colors } from '../../theme/colors';
 import type { Message } from '../../types';
-import type { ChatsStackParamList } from '../../navigation/MainTabs';
+import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
+import type { MainTabParamList, ChatsStackParamList } from '../../navigation/MainTabs';
 import { LiveArrival } from '../../components/LiveArrival';
 import { ProfileAvatar } from '../../components/ProfilePhoto';
 import { useIsFocused } from '@react-navigation/native';
@@ -258,7 +259,9 @@ function Conversation({ route, navigation }: Props) {
 
   return (
     <ChatKeyboardView focused={isFocused} style={styles.flex}>
-      {firebaseUser && otherUserId && !isBlocked && isFocused ? <LiveArrival key={chatId} chatId={chatId} uid={firebaseUser.uid} otherUid={otherUserId} otherName={otherUserName} /> : null}
+      {firebaseUser && otherUserId && !isBlocked && isFocused ? <LiveArrival key={chatId}
+        onDiscover={() => navigation.getParent<BottomTabNavigationProp<MainTabParamList>>()?.navigate('MatchesTab', { screen: 'MatchList' })}
+        chatId={chatId} uid={firebaseUser.uid} otherUid={otherUserId} otherName={otherUserName} /> : null}
       <FlatList
         ref={listRef}
         style={styles.messageList}

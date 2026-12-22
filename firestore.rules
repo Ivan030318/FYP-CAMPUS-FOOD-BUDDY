@@ -75,8 +75,16 @@ service cloud.firestore {
       allow read: if isAdmin() || (isActiveUser()
         && (resource.data.requester_id == request.auth.uid || resource.data.recipient_id == request.auth.uid));
 
-      // The deterministic pair id is supplied by the client; each document can only be created once.
-      allow create: if isActiveUser()
+      allow create: if validInvite();
+      // Reuse only the same rejected pair. Pending requests and established chats stay intact.
+      allow update: if resource.data.status == 'rejected'
+        && resource.data.responded_at is number && resource.data.responded_at > 0
+        && request.time.toMillis() >= resource.data.responded_at + 604800000
+        && request.resource.data.participant_ids == resource.data.participant_ids
+        && validInvite();
+
+      function validInvite() {
+        return isActiveUser()
         && request.resource.data.keys().hasOnly([
           'participant_ids', 'requester_id', 'recipient_id', 'status', 'created_at'
         ])
@@ -92,6 +100,7 @@ service cloud.firestore {
         && !exists(/databases/$(database)/documents/blocks/$(request.resource.data.recipient_id + '_' + request.resource.data.requester_id))
         && request.resource.data.status == 'pending'
         && request.resource.data.created_at is number;
+      }
 
       // Only the recipient may make the one-way pending -> accepted/rejected decision.
       allow update: if isActiveUser()
@@ -99,8 +108,11 @@ service cloud.firestore {
         && resource.data.status == 'pending'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'responded_at'])
         && (request.resource.data.status == 'accepted' || request.resource.data.status == 'rejected')
-        && request.resource.data.responded_at is number;
-      // The sender can withdraw an unanswered request; accepted/rejected records stay immutable.
+        && request.resource.data.responded_at is number
+        && (request.resource.data.status != 'rejected'
+          || (request.resource.data.responded_at >= request.time.toMillis() - 60000
+            && request.resource.data.responded_at <= request.time.toMillis() + 60000));
+      // The sender can withdraw an unanswered request; accepted records stay immutable.
       allow delete: if isActiveUser()
         && resource.data.requester_id == request.auth.uid
         && resource.data.status == 'pending';

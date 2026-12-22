@@ -45,9 +45,9 @@ export function BuddySwipeCard({ candidate, next, height, compact, busy, remaini
         style={[styles.shell, behind ? [styles.back, back] : front]}>
         <Pressable disabled={behind || busy} accessibilityRole="button"
           accessibilityLabel={[`View ${profile.display_name}'s profile`, profile.age, profile.dining_location,
-            highlights.meal.label, highlights.food,
+            item.previousChatId && 'Dined together before', highlights.meal.label, highlights.food,
             `${item.score}% match`, `${remaining} remaining`].filter(Boolean).join('. ')}
-          accessibilityHint="Tap for the full profile. Swipe left to skip or right to send an invite."
+          accessibilityHint={item.previousChatId ? 'Swipe right to open your chat.' : 'Tap for the full profile. Swipe left to skip or right to send an invite.'}
           onPress={event => { if (canOpen(event)) onProfile(); }}
           style={styles.card}>
           <BuddyCover uid={profile.user_id} name={profile.display_name} small={compact} />
@@ -66,7 +66,7 @@ export function BuddySwipeCard({ candidate, next, height, compact, busy, remaini
             </View>
           </Animated.View> : null}
           <SwipeCue x={x} ready={swipe.ready} threshold={threshold} invite={false} />
-          <SwipeCue x={x} ready={swipe.ready} threshold={threshold} invite />
+          <SwipeCue x={x} ready={swipe.ready} threshold={threshold} invite returning={!!item.previousChatId} />
         </> : null}
       </Animated.View>;
     })}
@@ -74,13 +74,13 @@ export function BuddySwipeCard({ candidate, next, height, compact, busy, remaini
   return <GestureDetector gesture={pan} touchAction="pan-y">{deck}</GestureDetector>;
 }
 
-export function BuddyActions({ name, busy, compact, swipe, onUndo }: SwipeProps & { name: string; onUndo?: () => void }) {
+export function BuddyActions({ returning, name, busy, compact, swipe, onUndo }: SwipeProps & { returning: boolean; name: string; onUndo?: () => void }) {
   const { choose, canAct } = swipe;
   return <View style={[styles.actions, compact && styles.compactActions]}>
     <Action label="Skip" hint={`Skip ${name}`} icon="close" onPress={() => void choose(-1)} disabled={busy} compact={compact} />
     <Action label="Undo" hint="Undo last skip" icon="arrow-undo-outline" onPress={() => { if (canAct()) onUndo?.(); }}
       disabled={busy || !onUndo} compact={compact} secondary />
-    <Action label={busy ? 'Sending…' : 'Invite'} hint={`Send a buddy invite to ${name}`} icon="paper-plane"
+    <Action label={busy ? 'Sending…' : returning ? 'Chat' : 'Invite'} hint={returning ? `Open chat with ${name}` : `Send a buddy invite to ${name}`} icon={returning ? 'chatbubble' : 'paper-plane'}
       onPress={() => void choose(1)} disabled={busy} compact={compact} primary busy={busy} />
   </View>;
 }
@@ -118,7 +118,10 @@ function BuddyDetails({ candidate, compact, highlights }: Pick<Props, 'candidate
       </Text>
       <Ionicons name="chevron-forward" size={19} color="#828691" />
     </View>
-    {spot ? <View style={styles.location}>
+    {candidate.previousChatId ? <View style={styles.location}>
+      <Ionicons name="restaurant-outline" size={15} color="#006256" />
+      <Text numberOfLines={1} style={[styles.spot, styles.foodText]}>Dined together before</Text>
+    </View> : spot ? <View style={styles.location}>
       <Ionicons name="location-outline" size={15} color="#656B79" />
       <Text numberOfLines={1} style={styles.spot}>{sameDiningLocation ? 'Same spot · ' : ''}{spot}</Text>
     </View> : null}
@@ -156,15 +159,15 @@ function Action({ icon, label, hint, onPress, disabled, compact, primary, second
   </Pressable>;
 }
 
-function SwipeCue({ x, ready, threshold, invite }: { x: Animated.Value; ready: Animated.Value; threshold: number; invite: boolean }) {
+function SwipeCue({ x, ready, threshold, invite, returning }: { returning?: boolean; x: Animated.Value; ready: Animated.Value; threshold: number; invite: boolean }) {
   const opacity = x.interpolate({
     inputRange: invite ? [6, threshold] : [-threshold, -6], outputRange: invite ? [0, 1] : [1, 0], extrapolate: 'clamp',
   });
   return <Animated.View pointerEvents="none" accessibilityElementsHidden aria-hidden
     importantForAccessibility="no-hide-descendants"
     style={[styles.cue, invite ? styles.sendCue : styles.skipCue, { opacity }]}>
-    <Ionicons name={invite ? 'paper-plane' : 'close'} size={18} color="#FFFFFF" />
-    <Text style={styles.cueText}>{invite ? 'Invite' : 'Skip'}</Text>
+    <Ionicons name={invite ? returning ? 'chatbubble' : 'paper-plane' : 'close'} size={18} color="#FFFFFF" />
+    <Text style={styles.cueText}>{invite ? returning ? 'Chat' : 'Invite' : 'Skip'}</Text>
     <Animated.View style={[styles.ready, { opacity: ready }]}>
       <Ionicons name="checkmark-circle" size={20} color="#FFFFFF" />
     </Animated.View>

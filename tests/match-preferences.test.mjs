@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildMatchList, hasDiningPreferences, requestedBuddyIds, scoreMatch, specificFoods } from '../src/services/matchService.ts';
+import { canRetryInvite, canRediscoverMeal, buildMatchList, hasDiningPreferences, requestedBuddyIds, scoreMatch, specificFoods } from '../src/services/matchService.ts';
 import { formatMealTime, MEAL_TIMES } from '../src/types/index.ts';
 
 const student = {
@@ -8,6 +8,21 @@ const student = {
   food_preferences: ['Asian Food'], available_meal_times: ['Lunch'], dining_location: '',
 };
 const buddy = { ...student, user_id: 'two' };
+
+test('cooldowns include the boundary and do not override pending, accepted or blocked states', () => {
+  const now = Date.now(), day = 86_400_000;
+  assert.equal(canRediscoverMeal(now - day + 1, now), false);
+  assert.equal(canRediscoverMeal(now - day, now), true);
+  assert.equal(canRediscoverMeal(undefined, now), false);
+  const old = { requester_id: 'two', recipient_id: 'one', status: 'rejected', responded_at: now - 7 * day };
+  assert.equal(canRetryInvite(old, now - 1), false);
+  assert.equal(canRetryInvite(old, now), true);
+  assert.deepEqual(requestedBuddyIds('one', [old]), []);
+  for (const status of ['pending', 'accepted']) {
+    assert.deepEqual(requestedBuddyIds('one', [{ ...old, status }]), ['two']);
+  }
+  assert.deepEqual(buildMatchList({ ...student, blocked_users: ['two'] }, [buddy]), []);
+});
 
 test('can find buddies with no saved dining spot', () => {
   assert.equal(hasDiningPreferences(student), true);

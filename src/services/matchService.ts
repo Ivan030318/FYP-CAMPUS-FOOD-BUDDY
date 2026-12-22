@@ -1,6 +1,7 @@
 import type { FoodBuddyRequest, PublicUserProfile, UserProfile } from '../types';
 
 export interface MatchCandidate {
+  previousChatId?: string;
   profile: PublicUserProfile;
   /** Explainable 0–100 compatibility score. */
   score: number;
@@ -46,10 +47,19 @@ export function scoreMatch(current: UserProfile, candidate: PublicUserProfile): 
   return { profile: candidate, score, sharedFoodPreferences, sharedMealTimes, sameDiningLocation };
 }
 
-// A declined request still occupies the pair's only request document.
-// Withdrawing a pending request deletes it, making that pair eligible again.
+const DAY = 86_400_000;
+
+export function canRetryInvite(request: FoodBuddyRequest, now = Date.now()) {
+  return request.status === 'rejected' && typeof request.responded_at === 'number'
+    && request.responded_at > 0 && now - request.responded_at >= 7 * DAY;
+}
+
+export function canRediscoverMeal(completedAt?: number, now = Date.now()) {
+  return typeof completedAt === 'number' && completedAt > 0 && now - completedAt >= DAY;
+}
+
 export function requestedBuddyIds(uid: string, requests: FoodBuddyRequest[]): string[] {
-  return requests.map(request =>
+  return requests.filter(request => !canRetryInvite(request)).map(request =>
     request.requester_id === uid ? request.recipient_id : request.requester_id
   );
 }

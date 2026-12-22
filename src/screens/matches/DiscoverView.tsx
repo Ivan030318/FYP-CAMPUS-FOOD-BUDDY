@@ -32,11 +32,12 @@ type Props = {
   onRetry: () => void;
   onEdit: () => void;
   onChooseRestaurant: (name: string) => void;
+  onChat: (chatId: string, buddy: PublicUserProfile) => void;
   onSelect: (match: MatchCandidate) => void;
   onRemoveCandidate: (uid: string) => void;
 };
 
-export function DiscoverView({ profile, incomplete, matches, loading, refreshing, error, onRefresh, onRetry, onEdit, onChooseRestaurant, onSelect, onRemoveCandidate }: Props) {
+export function DiscoverView({ profile, incomplete, matches, loading, refreshing, error, onRefresh, onRetry, onEdit, onChooseRestaurant, onChat, onSelect, onRemoveCandidate }: Props) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const desktop = width >= 1000;
@@ -112,6 +113,16 @@ export function DiscoverView({ profile, incomplete, matches, loading, refreshing
   async function expressInterest(exit: Promise<void>) {
     if (!uid || !current || sendingRef.current) return false;
     sendingRef.current = true;
+    if (current.previousChatId) {
+      try {
+        await exit;
+        onRemoveCandidate(current.profile.user_id);
+        onChat(current.previousChatId, current.profile);
+        return true;
+      } finally {
+        sendingRef.current = false;
+      }
+    }
     setInviting(current.profile.display_name);
     setFeedback(undefined);
     // Only return the card if the student can retry the invite.
@@ -200,7 +211,7 @@ export function DiscoverView({ profile, incomplete, matches, loading, refreshing
             </Text>
           </Animated.View> : null}
         </ScrollView>
-        {current && !isLoading ? <BuddyActions name={current.profile.display_name} busy={sending}
+        {current && !isLoading ? <BuddyActions returning={!!current.previousChatId} name={current.profile.display_name} busy={sending}
           compact={compact} swipe={swipe} onUndo={lastSkipped ? undoSkip : undefined} /> : null}
       </View>
     </View>
