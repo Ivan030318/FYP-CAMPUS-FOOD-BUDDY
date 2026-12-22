@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { deleteApp, initializeApp } from 'firebase/app';
 import { collection, connectFirestoreEmulator, deleteDoc, doc, getDocFromServer, getDocsFromServer, getFirestore, increment, runTransaction, serverTimestamp, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
 import { getEarlierMessages, mergeLivePage, mergeMessages, subscribeToMessages } from '../src/services/chatMessages.ts';
+import { findBuddyRequest, getBuddyRequestId } from '../src/services/requestLookup.ts';
 import { ensureUserProfile } from '../src/services/accountProfile.ts';
 import { checkMealReplacement, confirmMealFinished, rateMealBuddy, watchDiningHistory } from '../src/services/diningService.ts';
 
@@ -69,6 +70,20 @@ try {
   await denied(setDoc(photo(alex, first), { image: `data:image/jpeg;base64,${'A'.repeat(180000)}` }));
   await deleteDoc(photo(alex, first));
   assert.equal((await getDocFromServer(photo(jules, first))).exists(), false);
+
+  assert.equal(await findBuddyRequest(alex, first, second), null);
+  const requestId = getBuddyRequestId(first, second);
+  const requestRef = db => doc(db, 'foodBuddyRequests', requestId);
+  await setDoc(requestRef(alex), {
+    requester_id: first, recipient_id: second, participant_ids: [first, second].sort(),
+    status: 'pending', created_at: Date.now(),
+  });
+  assert.equal((await findBuddyRequest(sam, second, first)).status, 'pending');
+  assert.equal((await findBuddyRequest(alex, first, second)).request_id, requestId);
+  assert.equal(await findBuddyRequest(alex, first, visitor), null);
+  await updateDoc(requestRef(sam), { status: 'rejected', responded_at: Date.now() });
+  assert.equal((await findBuddyRequest(alex, first, second)).status, 'rejected');
+  console.log('PASS: invite lookup for absent, sent, received and declined requests');
 
   const message = i => doc(sam, 'chats', chatId, 'messages', 'm' + String(i).padStart(3, '0'));
   const body = i => ({ sender_id: second, chat_id: chatId, text_content: 'Hello ' + i, sent_at: 1000 + Math.floor(i / 3) });

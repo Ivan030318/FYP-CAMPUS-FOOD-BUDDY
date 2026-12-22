@@ -17,6 +17,12 @@ import { useConfirmAction } from '../../components/ConfirmAction';
 import type { ChatsStackParamList, MainTabParamList, RequestsStackParamList } from '../../navigation/MainTabs';
 import type { FoodBuddyRequest } from '../../types';
 
+const sentStates = {
+  pending: { label: 'Awaiting reply', icon: 'time-outline', ink: colors.warning, fill: colors.warningSoft },
+  accepted: { label: 'Accepted', icon: 'checkmark-circle', ink: colors.success, fill: colors.secondarySoft },
+  rejected: { label: 'Declined', icon: 'close-circle-outline', ink: colors.textMuted, fill: colors.surface },
+} as const;
+
 type Tab = 'incoming' | 'outgoing';
 type Props = NativeStackScreenProps<RequestsStackParamList, 'RequestsList'>;
 type Outcome = { kind: 'accepted'; chat: ChatsStackParamList['ChatRoom'] } | { kind: 'declined' | 'cancelled' };
@@ -77,6 +83,12 @@ export default function RequestsScreen({ navigation, route }: Props) {
     ...incoming.map(request => request.requester_id),
     ...outgoing.map(request => request.recipient_id),
   ], retryKey);
+
+  const openChat = (params: ChatsStackParamList['ChatRoom']) => {
+    navigation.getParent<BottomTabNavigationProp<MainTabParamList>>()?.navigate('ChatsTab', {
+      screen: 'ChatRoom', params, initial: false,
+    });
+  };
 
   const handleRespond = async (request: FoodBuddyRequest, accept: boolean) => {
     if (!firebaseUser || respondingRef.current) return;
@@ -180,11 +192,8 @@ export default function RequestsScreen({ navigation, route }: Props) {
             <Ionicons name="close" size={19} color={colors.textMuted} />
           </Pressable>
         </View>
-        {outcome.kind === 'accepted' ? <Button title="Open chat" style={styles.openChat} onPress={() => {
-          navigation.getParent<BottomTabNavigationProp<MainTabParamList>>()?.navigate('ChatsTab', {
-            screen: 'ChatRoom', params: outcome.chat, initial: false,
-          });
-        }} /> : null}
+        {outcome.kind === 'accepted' ? <Button title="Open chat" style={styles.openChat}
+          onPress={() => openChat(outcome.chat)} /> : null}
       </View> : null}
 
       <FlatList
@@ -201,20 +210,26 @@ export default function RequestsScreen({ navigation, route }: Props) {
           const otherId = tab === 'incoming' ? item.requester_id : item.recipient_id;
           const other = usersById[otherId];
           const otherName = other?.display_name ?? 'Student';
+          const state = sentStates[item.status];
           const summary = <>
             <ProfileAvatar uid={otherId} name={otherName} />
             <View style={styles.identity}>
               <Text style={styles.name}>{otherName}</Text>
-              <Text style={styles.status}>
-                {tab === 'incoming' ? (other?.dining_location || 'Buddy request') : item.status.charAt(0).toUpperCase() + item.status.slice(1)}
-              </Text>
+              {tab === 'incoming' ? (
+                <Text style={styles.status}>{other?.dining_location || 'Buddy request'}</Text>
+              ) : (
+                <View style={[styles.state, { backgroundColor: state.fill }]}>
+                  <Ionicons name={state.icon} size={14} color={state.ink} />
+                  <Text style={[styles.stateText, { color: state.ink }]}>{state.label}</Text>
+                </View>
+              )}
             </View>
           </>;
           return (
             <View style={styles.card}>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={`View profile for ${otherName}`}
+                  accessibilityLabel={`View profile for ${otherName}${tab === 'outgoing' ? ', ' + state.label : ''}`}
                   onPress={() => navigation.navigate('RequestProfile', { userId: otherId })}
                   style={({ pressed }) => [styles.profileRow, pressed && styles.profilePressed]}
                 >
@@ -242,8 +257,13 @@ export default function RequestsScreen({ navigation, route }: Props) {
                     />
                   </View>
                 )}
+                {tab === 'outgoing' && item.status === 'accepted' ? (
+                  <Button title="Open chat" style={styles.requestButton} onPress={() => openChat({
+                    chatId: item.request_id, otherUserId: otherId, otherUserName: otherName,
+                  })} />
+                ) : null}
                 {tab === 'outgoing' && item.status === 'pending' ? (
-                  <Button title="Cancel request" variant="outline" onPress={() => confirmCancel(item, other?.display_name)} disabled={!!cancellingId} loading={cancellingId === item.request_id} style={styles.cancelButton} />
+                  <Button title="Cancel request" variant="outline" onPress={() => confirmCancel(item, other?.display_name)} disabled={!!cancellingId} loading={cancellingId === item.request_id} style={styles.requestButton} />
                 ) : null}
               </View>
             </View>
@@ -303,10 +323,13 @@ const styles = StyleSheet.create({
   profileLabel: { fontSize: 12, fontWeight: '700', color: colors.primary },
   cardBody: { marginLeft: 60 },
   name: { fontSize: 16, fontWeight: '800', color: colors.text },
+  state: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4,
+    marginTop: 5, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12 },
+  stateText: { flexShrink: 1, fontWeight: '700', fontSize: 12 },
   status: { fontSize: 13, lineHeight: 18, color: colors.textMuted, marginTop: 4 },
   actions: { flexDirection: 'row', marginTop: 11, gap: 7 },
   actionButton: { flex: 1, paddingVertical: 9, minHeight: 44, paddingHorizontal: 8 },
-  cancelButton: { marginTop: 12, paddingVertical: 10 },
+  requestButton: { marginTop: 12, paddingVertical: 10 },
 });
 
 

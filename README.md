@@ -21,9 +21,11 @@ Built with **React Native (Expo)** and **Firebase** per the FYP1 system design
   **Times differ**. Tap for details, swipe left to skip, or swipe right to invite. A check mark
   appears when you can release. The buttons also let you skip, undo a skip or send an invite.
   You can review skipped buddies. Pending, accepted and declined requests hide that pair from
-  Discover. Withdrawing a pending request makes the pair eligible again.
+  Discover. Withdrawing a pending request makes the pair eligible again. The public student list
+  is reused for up to 30 seconds on return. Pull down to refresh it immediately.
 - **Food buddy requests** — one request per pair; only the recipient can accept/reject a
-  pending request. Accepting atomically creates the pair's one chat and records the response time.
+  pending request. **Sent** shows **Awaiting reply**, **Accepted** or **Declined**.
+  You can open an accepted request’s chat directly from this list.
 - **Real-time chat** — one chat per accepted match. A message and its chat-list preview are saved
   atomically. The chat starts with the latest 40 messages. Scroll up for earlier messages, or tap
   **New messages** to return to the latest ones. Incoming messages stay unread while you read older ones.

@@ -11,32 +11,16 @@ import {
 } from 'firebase/firestore';
 import { firestore } from '../config/firebase';
 import type { FoodBuddyRequest, RequestStatus } from '../types';
+import { findBuddyRequest, getBuddyRequestId } from './requestLookup';
+export { getBuddyRequestId } from './requestLookup';
 
 const requestsCol = collection(firestore, 'foodBuddyRequests');
 const chatsCol = collection(firestore, 'chats');
 
 export class BuddyRequestError extends Error {}
 
-/** One deterministic document for a pair prevents same-direction and reverse duplicates. */
-export function getBuddyRequestId(firstUid: string, secondUid: string): string {
-  return [firstUid, secondUid].sort().join('_');
-}
-
-export async function getBuddyRequest(
-  firstUid: string,
-  secondUid: string
-): Promise<FoodBuddyRequest | null> {
-  const requestId = getBuddyRequestId(firstUid, secondUid);
-  // Query only records involving the signed-in user. This avoids a denied read when the
-  // deterministic document does not exist yet, while preserving private request visibility.
-  const snapshot = await getDocs(
-    query(
-      requestsCol,
-      or(where('requester_id', '==', firstUid), where('recipient_id', '==', firstUid))
-    )
-  );
-  const match = snapshot.docs.find((item) => item.id === requestId);
-  return match ? ({ request_id: match.id, ...match.data() } as FoodBuddyRequest) : null;
+export function getBuddyRequest(firstUid: string, secondUid: string) {
+  return findBuddyRequest(firestore, firstUid, secondUid);
 }
 
 export async function sendBuddyRequest(requesterId: string, recipientId: string): Promise<string> {

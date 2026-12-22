@@ -6,6 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 import { getAllOtherUsers } from '../../services/userService';
 import { buildMatchList, hasDiningPreferences, requestedBuddyIds, type MatchCandidate } from '../../services/matchService';
 import { getMyRequests } from '../../services/requestService';
+import type { PublicUserProfile } from '../../types';
 import { DiscoverView } from './DiscoverView';
 import type { MainTabParamList, MatchesStackParamList } from '../../navigation/MainTabs';
 
@@ -20,19 +21,30 @@ export default function MatchListScreen({ navigation }: Props) {
   const [retryKey, setRetryKey] = useState(0);
   const requestVersion = useRef(0);
   const hasLoaded = useRef(false);
-  const load = useCallback(async () => {
+  // Reuse the public directory on short trips to a profile. Never cache request
+  // status or the active student's preferences, and always honor a manual refresh.
+  const directory = useRef<{ uid: string; expires: number; users: PublicUserProfile[] } | null>(null);
+  const load = useCallback(async (force = false) => {
     const version = ++requestVersion.current;
     setLoadError('');
     try {
-      if (!profile) return;
+      if (!profile || !hasDiningPreferences(profile)) {
+        directory.current = null;
+        setMatches([]);
+        return;
+      }
+      const cached = directory.current;
+      const reuse = !force && cached !== null && cached.uid === profile.user_id && cached.expires > Date.now() && cached.users.length > 0;
       const [others, myRequests] = await Promise.all([
-        getAllOtherUsers(profile.user_id),
+        reuse ? cached.users : getAllOtherUsers(profile.user_id),
         getMyRequests(profile.user_id),
       ]);
       if (version !== requestVersion.current) return;
+      if (!reuse) directory.current = { uid: profile.user_id, expires: Date.now() + 30_000, users: others };
       setMatches(buildMatchList(profile, others, requestedBuddyIds(profile.user_id, myRequests)));
     } catch (error: any) {
       if (version !== requestVersion.current) return;
+      directory.current = null;
       setMatches([]);
       setLoadError('Could not load matches. Please try again.');
     } finally {
@@ -52,7 +64,7 @@ export default function MatchListScreen({ navigation }: Props) {
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await load();
+    await load(true);
   };
 
   const removeCandidate = (uid: string) => {
