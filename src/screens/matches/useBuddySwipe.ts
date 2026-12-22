@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, type GestureResponderEvent, Platform, useWindowDimensions } from 'react-native';
 import { usePanGesture, type PanGestureActiveEvent, type PanGestureEvent } from 'react-native-gesture-handler';
-import { swipeDecision, swipeThreshold } from './swipeDecision';
+import { swipeDecision, swipeReadyAt, swipeThreshold } from './swipeDecision';
 
 const scrollSlop = 10;
 type Direction = -1 | 1;
@@ -19,7 +19,7 @@ export function useBuddySwipe({ uid, busy, onSkip, onInterest }: Options) {
   const reduced = useRef(false);
   const card = useMemo(() => ({
     x: new Animated.Value(0), y: new Animated.Value(0), ready: new Animated.Value(0),
-    locked: false, active: true, dragging: false,
+    locked: false, active: true, dragging: false, readyAt: 0,
     origin: undefined as PanGestureEvent | undefined,
   }), [uid]);
   const { x, y, ready } = card;
@@ -89,7 +89,8 @@ export function useBuddySwipe({ uid, busy, onSkip, onInterest }: Options) {
     if (!card.active || !card.dragging || !card.origin) return;
     const dx = event.absoluteX - card.origin.absoluteX;
     const dy = event.absoluteY - card.origin.absoluteY;
-    ready.setValue(swipeDecision(width, dx, dy, event.velocityX) ? 1 : 0);
+    card.readyAt = swipeReadyAt(width, dx, dy, event.velocityX, card.readyAt);
+    ready.setValue(card.readyAt ? 1 : 0);
     x.setValue(dx);
     y.setValue(reduced.current ? 0 : Math.max(-24, Math.min(24, dy * 0.2)));
   }
@@ -100,6 +101,7 @@ export function useBuddySwipe({ uid, busy, onSkip, onInterest }: Options) {
     failOffsetY: [-scrollSlop, scrollSlop],
     maxPointers: 1,
     onBegin: event => {
+      card.readyAt = 0;
       card.origin = canAct() ? event : undefined;
       dragged.current = !card.origin;
     },
@@ -118,7 +120,7 @@ export function useBuddySwipe({ uid, busy, onSkip, onInterest }: Options) {
       ready.setValue(0);
       const dx = event.absoluteX - card.origin.absoluteX;
       const dy = event.absoluteY - card.origin.absoluteY;
-      const direction = event.canceled ? 0 : swipeDecision(width, dx, dy, event.velocityX);
+      const direction = event.canceled ? 0 : swipeDecision(width, dx, dy, event.velocityX, card.readyAt);
       if (direction && canAct()) void choose(direction, dx);
       else settle();
     },
@@ -127,6 +129,7 @@ export function useBuddySwipe({ uid, busy, onSkip, onInterest }: Options) {
       if (Platform.OS === 'web' && card.origin && Math.abs(event.absoluteY - card.origin.absoluteY) > scrollSlop) {
         dragged.current = true;
       }
+      card.readyAt = 0;
       card.origin = undefined;
     },
   });

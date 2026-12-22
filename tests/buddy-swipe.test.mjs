@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { buddyDeck } from '../src/screens/matches/buddyDeck.ts';
-import { swipeDecision, swipeThreshold } from '../src/screens/matches/swipeDecision.ts';
+import { swipeDecision, swipeReadyAt, swipeThreshold } from '../src/screens/matches/swipeDecision.ts';
 
 test('swiping left skips, swiping right invites', () => {
   assert.equal(swipeDecision(360, -100, 8, 0), -1);
@@ -31,6 +31,32 @@ test('a slow swipe commits when the cue is fully visible, including on narrow an
     assert.equal(swipeDecision(width, threshold - 1, 5, 0), 0);
     assert.equal(swipeDecision(width, threshold, -12, 0), 1);
     assert.equal(swipeDecision(width, -threshold, 12, 0), -1);
+  }
+});
+
+test('the check mark survives a pause and small release jitter in either direction', () => {
+  for (const sign of [-1, 1]) {
+    const flick = swipeReadyAt(308, 24 * sign, 2, 650 * sign);
+    assert.equal(swipeDecision(308, 24 * sign, 2, 0, flick), sign);
+    assert.equal(swipeDecision(308, 22 * sign, 2, 0, flick), sign);
+    const slow = swipeReadyAt(308, 32 * sign, 2, 0);
+    assert.equal(swipeDecision(308, 29 * sign, 2, 0, slow), sign);
+    assert.equal(swipeDecision(308, 29 * sign, 2, 0), 0);
+  }
+});
+
+test('dragging back, reversing or scrolling vertically cancels an armed swipe', () => {
+  for (const sign of [-1, 1]) {
+    let peak = swipeReadyAt(308, 26 * sign, 3, 700 * sign);
+    peak = swipeReadyAt(308, 29 * sign, 3, 0, peak);
+    assert.equal(swipeDecision(308, -26 * sign, 0, 0, peak), 0);
+    assert.equal(swipeDecision(308, 27 * sign, 30, 0, peak), 0);
+    assert.equal(swipeDecision(308, 28 * sign, 3, -800 * sign, peak), 0);
+    for (const distance of [28, 27, 26]) {
+      peak = swipeReadyAt(308, distance * sign, 3, -50 * sign, peak);
+      assert.equal(peak, 29 * sign);
+    }
+    assert.equal(swipeDecision(308, 25 * sign, 3, -50 * sign, peak), 0);
   }
 });
 

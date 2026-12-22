@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { initializeApp, deleteApp } from 'firebase/app';
-import { connectFirestoreEmulator, getFirestore, doc, setDoc } from 'firebase/firestore';
+import { collection, connectFirestoreEmulator, getDocs, getFirestore, doc, setDoc } from 'firebase/firestore';
 import { getDiscoverDirectory } from '../src/services/discoverDirectory.ts';
 import { buildMatchList, specificFoods } from '../src/services/matchService.ts';
 
@@ -23,12 +23,13 @@ try {
     return db;
   });
   await Promise.all(profiles.map((profile, i) => setDoc(doc(clients[i], 'users', profile.user_id), profile)));
-  const ids = matches => matches.map(m => [m.profile.user_id, m.score]).sort();
+  const fullDirectory = (await getDocs(collection(clients[0], 'users'))).docs.map(row => row.data());
+  const ids = matches => matches.map(m => [m.profile.user_id, m.score]);
   for (const food of ['Asian Food', 'No Specific Preference']) {
     const me = { ...profiles[0], food_preferences: [food], blocked_users: ['blocked'] };
     const candidates = await getDiscoverDirectory(clients[0], me.user_id, me.available_meal_times, specificFoods(me));
     const matches = list => buildMatchList(me, list, ['requested']);
-    assert.deepEqual(ids(matches(candidates)), ids(matches(profiles)));
+    assert.deepEqual(ids(matches(candidates)), ids(matches(fullDirectory)));
     assert(!candidates.some(p => ['self', 'location', 'flexible'].includes(p.user_id)));
     assert.equal(candidates.some(p => p.user_id === 'food'), food === 'Asian Food');
     assert.equal(candidates.filter(p => p.user_id === 'all').length, 1);
