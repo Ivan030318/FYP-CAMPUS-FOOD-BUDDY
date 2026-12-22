@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { deleteApp, initializeApp } from 'firebase/app';
 import { collection, connectFirestoreEmulator, deleteDoc, doc, getDocFromServer, getDocsFromServer, getFirestore, increment, runTransaction, serverTimestamp, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
+import { getEarlierMessages, mergeLivePage, mergeMessages, subscribeToMessages } from '../src/services/chatMessages.ts';
 import { ensureUserProfile } from '../src/services/accountProfile.ts';
 import { checkMealReplacement, confirmMealFinished, rateMealBuddy, watchDiningHistory } from '../src/services/diningService.ts';
 
@@ -68,6 +69,39 @@ try {
   await denied(setDoc(photo(alex, first), { image: `data:image/jpeg;base64,${'A'.repeat(180000)}` }));
   await deleteDoc(photo(alex, first));
   assert.equal((await getDocFromServer(photo(jules, first))).exists(), false);
+
+  const message = i => doc(sam, 'chats', chatId, 'messages', 'm' + String(i).padStart(3, '0'));
+  const body = i => ({ sender_id: second, chat_id: chatId, text_content: 'Hello ' + i, sent_at: 1000 + Math.floor(i / 3) });
+  const batch = writeBatch(sam);
+  for (let i = 0; i < 85; i++) batch.set(message(i), body(i));
+  await batch.commit();
+  const pageWithLast = last => new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { stop(); reject(new Error('Missing message ' + last)); }, 10000);
+    const stop = subscribeToMessages(alex, chatId, (page, cached) => {
+      if (cached || page.messages.at(-1)?.message_id !== last) return;
+      clearTimeout(timer);
+      stop();
+      resolve(page);
+    }, error => { clearTimeout(timer); stop(); reject(error); });
+  });
+  const latest = await pageWithLast('m084');
+  assert.equal(latest.messages.length, 40);
+  assert.equal(latest.hasEarlier, true);
+  const middle = await getEarlierMessages(alex, chatId, latest.messages[0]);
+  const oldest = await getEarlierMessages(alex, chatId, middle.messages[0]);
+  assert.equal(middle.messages.length, 40);
+  assert.equal(oldest.messages.length, 5);
+  assert.equal(oldest.hasEarlier, false);
+  const historyRows = [...oldest.messages, ...middle.messages, ...latest.messages];
+  assert.deepEqual(historyRows.map(row => row.message_id), Array.from({ length: 85 }, (_, i) => message(i).id));
+  const incoming = pageWithLast('m085');
+  await setDoc(message(85), body(85));
+  const merged = mergeLivePage({ messages: historyRows, hasEarlier: false }, await incoming);
+  assert.equal(merged.messages.length, 86);
+  assert.equal(merged.hasEarlier, false);
+  assert.deepEqual(mergeMessages(merged.messages, middle.messages), merged.messages);
+  assert.deepEqual(mergeLivePage(oldest, latest), latest);
+  console.log('PASS: chat pagination with tied timestamps, live updates, deduplication and reconnect cursor');
 
   await propose(mealId);
   await assert.rejects(confirmMealFinished(alex, chatId, mealId, first), /no longer confirmed/);

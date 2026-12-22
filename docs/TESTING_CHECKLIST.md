@@ -20,6 +20,10 @@ each test when preparing the FYP demonstration.
 | T12 | Security check | Sign in as a normal user and try to access admin-related data through the app. | Admin dashboard is hidden and report records are not readable. |
 | T13 | Declined request | Use a fresh pair. Send an invite, decline it and refresh Discover on both devices. | Neither student is recommended to the other. |
 | T14 | Invite retry | With a fresh pair already visible, disconnect the sender, try an invite, reconnect and retry after the error. | The failure gives a retry message. The card stays available. A successful retry creates one request. |
+| T15 | Profile recovery | In the emulator, interrupt profile creation, then log back in. Simulate a failed verification email. | The existing account opens. Preferences and blocked users survive. Profile links to verification settings. |
+| T16 | Meal confirmation | Confirm a restaurant. A opens the restaurant picker. B marks the meal finished. A tries to replace the restaurant, then confirms the original meal. | The original restaurant stays selected. Each buddy gets one completed meal. Both can plan again. |
+| T17 | Chat history | Open a long chat, scroll up for more and have the other buddy send a message. | Earlier messages stay visible. Tap **New messages** to jump back and clear the unread badge. |
+| T18 | Profile photo | Change a photo in Profile. Check the same account in Discover, Requests, Chats and Updates from another account. Remove the photo. | The visible rows show the new photo and then fall back to initials. |
 
 ## Before demonstrating
 
