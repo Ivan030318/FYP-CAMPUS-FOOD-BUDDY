@@ -103,14 +103,14 @@ function BuddyDetails({ candidate, compact, highlights }: Pick<Props, 'candidate
   const { meal, food } = highlights;
   const spot = profile.dining_location?.trim();
   return <View style={styles.details}>
-    <Text numberOfLines={2} style={[people.name, compact && styles.smallName]}>
+    <Text numberOfLines={2} style={[people.name, styles.name, compact && styles.smallName]}>
       {profile.display_name}{profile.age ? <Text>, {profile.age}</Text> : null}
     </Text>
     <Text style={people.meta} numberOfLines={2}>
       <Text style={styles.score}>{candidate.score}% match</Text>
       {profile.course?.trim() ? '  ·  ' + profile.course.trim() : ''}
     </Text>
-    {profile.bio?.trim() ? <Text style={people.bio} numberOfLines={compact ? 2 : 3}>{profile.bio.trim()}</Text> : null}
+    {profile.bio?.trim() ? <Text style={[people.bio, styles.bio]} numberOfLines={2}>{profile.bio.trim()}</Text> : null}
     <View style={[styles.highlights, compact && styles.compactHighlights]}>
       {candidate.previousChatId ? <Detail icon="chatbubbles-outline" text="Dined together before" /> : null}
       <Detail icon={meal.icon} text={meal.label} />
@@ -126,7 +126,7 @@ function BuddyDetails({ candidate, compact, highlights }: Pick<Props, 'candidate
 
 function Detail({ icon, text }: { icon: IconName; text: string }) {
   return <View style={styles.detail}>
-    <Ionicons name={icon} size={17} color={colors.textMuted} />
+    <Ionicons name={icon} size={16} color={colors.textMuted} />
     <Text style={styles.detailText} numberOfLines={2}>{text}</Text>
   </View>;
 }
@@ -164,15 +164,17 @@ const styles = StyleSheet.create({
   deck: { width: '100%', alignSelf: 'center', ...(Platform.OS === 'web' ? { touchAction: 'pan-y' as const } : {}) },
   shell: { backgroundColor: paper },
   back: { ...StyleSheet.absoluteFill, overflow: 'hidden' },
-  card: { backgroundColor: paper, paddingVertical: 8 },
-  details: { alignItems: 'center' },
-  smallName: { fontSize: 26, marginTop: 12 },
+  card: { backgroundColor: paper, paddingVertical: 4 },
+  details: { alignItems: 'center', alignSelf: 'center', width: '100%', maxWidth: 288 },
+  name: { fontSize: 25, marginTop: 12 },
+  smallName: { fontSize: 23, marginTop: 9 },
+  bio: { fontSize: 15, lineHeight: 21, marginTop: 10 },
   score: { color: colors.primaryDark, fontWeight: '600' },
-  highlights: { width: '100%', maxWidth: 310, borderTopWidth: 1, borderColor: rule, marginTop: 24, paddingTop: 19, gap: 14 },
-  compactHighlights: { marginTop: 16, paddingTop: 14, gap: 10 },
-  detail: { flexDirection: 'row', gap: 13, alignItems: 'center' },
-  detailText: { flexShrink: 1, fontSize: 16, lineHeight: 22, color: ink },
-  more: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 16, minHeight: 32 },
+  highlights: { width: '100%', maxWidth: 260, borderTopWidth: 1, borderColor: rule, marginTop: 16, paddingTop: 14, gap: 9 },
+  compactHighlights: { marginTop: 12, paddingTop: 10, gap: 7 },
+  detail: { flexDirection: 'row', gap: 10, alignItems: 'center' },
+  detailText: { flexShrink: 1, fontSize: 15, lineHeight: 20, color: ink },
+  more: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 8, minHeight: 32 },
   link: { fontSize: 14, color: colors.textMuted },
   actions: { flexDirection: 'row', alignSelf: 'center', width: '100%', maxWidth: 480, paddingHorizontal: 24,
     gap: 8, paddingTop: 10, paddingBottom: 20 },

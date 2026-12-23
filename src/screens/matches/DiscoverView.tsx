@@ -49,7 +49,7 @@ export function DiscoverView({ profile, incomplete, matches, loading, refreshing
   const top = insets.top + 8;
   const compact = height - top - (desktop ? 0 : 62 + Math.max(8, insets.bottom)) < 680;
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  const portraitSize = Math.round(Math.min(width * 0.46, compact ? 116 : 164, height * 0.19));
+  const portraitSize = Math.round(Math.min(width * 0.30, compact ? 88 : 112, height * 0.15));
   const [active, setActive] = useState<FilterId[]>([]);
   const [passed, setPassed] = useState<{ key: string; ids: string[]; restored?: string }>();
   const [inviting, setInviting] = useState<string>();
