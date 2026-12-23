@@ -62,6 +62,19 @@ test('dragging back, reversing or scrolling vertically cancels an armed swipe', 
 
 const matches = ['a', 'b', 'c'].map(user_id => ({ profile: { user_id } }));
 
+test('Skipped shows eligible people once, most recent first, and respects renewed visibility', () => {
+  const again = { profile: { user_id: 'b', discover_again_at: 25 } };
+  const pool = [matches[0], again, matches[2]];
+  const history = ['a', 'b', 'c', 'missing', 'a'];
+  const deck = buddyDeck(pool, history);
+  assert.deepEqual(deck.skippedItems, [matches[0], matches[2]]);
+  assert.equal(deck.lastSkipped, 'a');
+  assert.deepEqual(deck.items, [again]);
+  assert.deepEqual(deck.review(), ['b', 'missing']);
+  const newHistory = [...history, skipKey(again)];
+  assert.equal(buddyDeck(pool, newHistory).skippedItems[0], again);
+});
+
 test('a new opt-in resurfaces only that buddy and respects a subsequent skip', () => {
   const again = { profile: { user_id: 'a', discover_again_at: 100 } };
   const skips = ['a', 'b'];

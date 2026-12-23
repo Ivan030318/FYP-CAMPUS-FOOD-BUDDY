@@ -11,8 +11,8 @@ export function skipKey({ profile }: MatchCandidate) {
 export function buddyDeck(eligible: MatchCandidate[], skipped: string[], restored?: string) {
   const hidden = new Set(skipped);
   const items = eligible.filter(match => !hidden.has(skipKey(match)));
-  const eligibleIds = new Set(eligible.map(skipKey));
-  const history = skipped.filter(id => eligibleIds.has(id));
+  const byKey = new Map(eligible.map(match => [skipKey(match), match]));
+  const history = [...new Set([...skipped].reverse())].filter(id => byKey.has(id));
 
   // A refresh or filter change can put a higher-scored match ahead of the one just restored.
   const index = restored ? items.findIndex(match => skipKey(match) === restored) : -1;
@@ -20,8 +20,9 @@ export function buddyDeck(eligible: MatchCandidate[], skipped: string[], restore
 
   return {
     items,
-    lastSkipped: history.at(-1),
+    lastSkipped: history[0],
+    skippedItems: history.map(id => byKey.get(id)!),
     skippedCount: history.length,
-    review: () => skipped.filter(id => !eligibleIds.has(id)),
+    review: () => skipped.filter(id => !byKey.has(id)),
   };
 }

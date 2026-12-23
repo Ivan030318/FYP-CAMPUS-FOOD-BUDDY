@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Image, ScrollView, Pressable, RefreshControl, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Animated, ScrollView, Pressable, RefreshControl, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,7 +7,7 @@ import { ProfileAvatar } from '../../components/ProfilePhoto';
 import { NearbyRestaurants } from '../../components/NearbyRestaurants';
 import { colors } from '../../theme/colors';
 import { specificFoods, type MatchCandidate } from '../../services/matchService';
-import type { PublicUserProfile } from '../../types';
+import { formatMealTime, type PublicUserProfile } from '../../types';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BuddyRequestError, sendBuddyRequest } from '../../services/requestService';
 import { Notice } from '../../components/Notice';
@@ -44,10 +44,11 @@ export function DiscoverView({ profile, incomplete, matches, loading, refreshing
   const insets = useSafeAreaInsets();
   const desktop = width >= 1000;
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const top = insets.top + (desktop ? 24 : 6);
+  const [showSkipped, setShowSkipped] = useState(false);
+  const top = insets.top + 8;
   const compact = height - top - (desktop ? 0 : 62 + Math.max(8, insets.bottom)) < 680;
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  const cardHeight = Math.max(196, Math.min(280, Math.round(height / 3)));
+  const cardHeight = Math.max(156, Math.min(340, width - 40, Math.round(height * 0.35)));
   const [active, setActive] = useState<FilterId[]>([]);
   const [passed, setPassed] = useState<{ key: string; ids: string[]; restored?: string }>();
   const [inviting, setInviting] = useState<string>();
@@ -85,14 +86,14 @@ export function DiscoverView({ profile, incomplete, matches, loading, refreshing
   const eligible = canBrowse ? matches.filter(match => available.every(filter => !activeFilters.includes(filter.id) || filter.includes(match))) : [];
   const skipped = passed?.key === storageKey ? passed.ids : [];
   const isLoading = loading || (!!storageKey && passed?.key !== storageKey);
-  const { items, lastSkipped, skippedCount, review } = buddyDeck(eligible, skipped, passed?.restored);
+  const { items, lastSkipped, skippedCount, skippedItems, review } = buddyDeck(eligible, skipped, passed?.restored);
   const current = items[0];
   const currentId = current?.profile.user_id ?? '';
   const swipe = useBuddySwipe({ uid: currentId, busy: sending, onSkip: skip, onInterest: expressInterest });
 
   useEffect(() => {
     scroll.current?.scrollTo({ y: 0, animated: false });
-  }, [currentId]);
+  }, [currentId, showSkipped, filtersOpen]);
 
   useEffect(() => {
     if (!feedback || feedback.tone === 'error') return;
@@ -106,10 +107,15 @@ export function DiscoverView({ profile, incomplete, matches, loading, refreshing
     setPassed({ key: storageKey, ids: [...skipped, skipKey(current)] });
   }
 
-  function undoSkip() {
-    if (!lastSkipped || sendingRef.current) return;
-    setPassed({ key: storageKey, ids: skipped.filter(id => id !== lastSkipped), restored: lastSkipped });
+  function restore(id: string) {
+    if (sendingRef.current) return;
+    setPassed({ key: storageKey, ids: skipped.filter(key => key !== id), restored: id });
     setFeedback(undefined);
+    setShowSkipped(false);
+  }
+
+  function undoSkip() {
+    if (lastSkipped) restore(lastSkipped);
   }
 
   async function expressInterest(exit: Promise<void>) {
@@ -155,30 +161,34 @@ export function DiscoverView({ profile, incomplete, matches, loading, refreshing
     setFeedback(undefined);
   }
 
-  const empty = !isLoading && !current;
-  return <GestureHandlerRootView style={[styles.screen, empty && styles.emptyScreen, { paddingTop: top }]}>
-    <View style={[styles.panel, !empty && styles.cardPanel]}>
-      <View style={[styles.heading, compact && styles.tightHeading]}>
-        <Text accessibilityRole="header" style={[styles.title, width < 360 && styles.narrowTitle]}>Food buddies</Text>
-        {profile ? <>
-          <NearbyRestaurants autoLocate onSelect={onChooseRestaurant} renderTrigger={open => (
-            <Pressable accessibilityRole="button" accessibilityLabel="Nearby restaurants" onPress={open}
-              style={({ pressed }) => [styles.shortcut, pressed && styles.pressed]}>
-              <Ionicons name="map-outline" size={22} color="#222531" />
-            </Pressable>
-          )} />
-          {canBrowse ? <Pressable accessibilityRole="button" accessibilityLabel="Filter buddies" disabled={sending}
-            accessibilityState={{ expanded: filtersOpen }} onPress={() => setFiltersOpen(open => !open)}
-            style={({ pressed }) => [styles.shortcut, pressed && styles.pressed]}>
-            <Ionicons name="options-outline" size={24} color={filtersOpen || activeFilters.length ? colors.primary : colors.text} />
-            {activeFilters.length ? <View style={styles.dot} /> : null}
-          </Pressable> : null}
-          <Pressable onPress={onEdit} accessibilityRole="button" accessibilityLabel="Edit dining preferences"
-            style={({ pressed }) => [styles.account, pressed && styles.pressed]}>
-            <ProfileAvatar uid={profile.user_id} name={profile.display_name} size={34} />
-          </Pressable>
-        </> : null}
-      </View>
+  const historyOpen = canBrowse && showSkipped;
+  const browsing = !isLoading && !historyOpen && !!current;
+  const showOptions = canBrowse && !isLoading && !historyOpen && (!current || filtersOpen);
+  const mealSummary = profile?.available_meal_times.map(formatMealTime).join(', ');
+
+  return <GestureHandlerRootView style={[styles.screen, { paddingTop: top }]}>
+    <View style={styles.heading}>
+      <Text accessibilityRole="header" style={styles.title}>Discover</Text>
+      {profile ? <NearbyRestaurants autoLocate onSelect={onChooseRestaurant} renderTrigger={open => (
+        <Pressable accessibilityRole="button" accessibilityLabel="Nearby restaurants" onPress={open}
+          style={({ pressed }) => [styles.shortcut, pressed && styles.pressed]}>
+          <Ionicons name="map-outline" size={22} color={colors.text} />
+        </Pressable>
+      )} /> : null}
+      {canBrowse ? <Pressable accessibilityRole="button" accessibilityLabel="Filter buddies" disabled={sending}
+        accessibilityState={{ expanded: filtersOpen }} onPress={() => setFiltersOpen(open => !open)}
+        style={({ pressed }) => [styles.shortcut, styles.lastShortcut, pressed && styles.pressed]}>
+        <Ionicons name="options-outline" size={24} color={filtersOpen || activeFilters.length ? colors.primary : colors.text} />
+        {activeFilters.length ? <View style={styles.dot} /> : null}
+      </Pressable> : null}
+    </View>
+    {canBrowse ? <View style={styles.tabs} accessibilityRole="tablist">
+      <DeckTab label="For you" count={items.length} selected={!historyOpen} disabled={sending} onPress={() => setShowSkipped(false)} />
+      <DeckTab label="Skipped" count={skippedCount} selected={historyOpen} disabled={sending} onPress={() => setShowSkipped(true)} />
+    </View> : null}
+    <ScrollView ref={scroll} directionalLockEnabled showsVerticalScrollIndicator={false}
+      contentContainerStyle={styles.content}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} enabled={!sending} />}>
       {canBrowse && filtersOpen ? (
         <View style={styles.filterGroup} accessibilityLabel="Match filters">
           <Filter label="All" selected={!activeFilters.length} disabled={sending} onPress={() => changeFilters([])} />
@@ -187,45 +197,86 @@ export function DiscoverView({ profile, incomplete, matches, loading, refreshing
               ? activeFilters.filter(id => id !== filter.id) : [...activeFilters, filter.id])} />)}
         </View>
       ) : null}
-      <View style={styles.stage}>
-        <ScrollView
-          ref={scroll}
-          directionalLockEnabled
-          style={current && !isLoading && styles.cardScroll}
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.content}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} enabled={!sending} />}
-        >
-          {feedback?.tone === 'error' ? <View style={styles.feedback}><Notice {...feedback} /></View> : null}
-          {isLoading ? <ActivityIndicator accessibilityLabel="Loading matches" color={colors.primary} style={styles.loader} /> : null}
-          {empty ?
-            <EmptyDeck error={error} incomplete={incomplete} refreshing={refreshing}
-              onEdit={onEdit} onRetry={onRetry} onRefresh={onRefresh}
-              onClear={activeFilters.length ? () => changeFilters([]) : undefined}
-              skippedCount={skippedCount} onUndo={undoSkip}
-              onReview={() => setPassed({ key: storageKey, ids: review() })} /> : null}
-          {profile ? <Rediscover key={profile.user_id} profile={profile} compact={!empty}
-            visible={canBrowse && !isLoading && (empty || filtersOpen)} /> : null}
-          {current && !isLoading ?
-            <BuddySwipeCard candidate={current} next={items[1]} busy={sending} remaining={items.length}
-              height={cardHeight} compact={cardHeight < 230} showCount={!sending && (!feedback || feedback.tone === 'error')}
-              swipe={swipe} onProfile={() => onSelect(current)} /> : null}
-          {sending || (feedback && feedback.tone !== 'error') ? <Animated.View pointerEvents="none"
-            style={[styles.toast, !sending && { opacity: swipe.restingOpacity }]}>
-            {sending ? <ActivityIndicator color="#FFFFFF" size="small" /> : <Ionicons name={feedback?.tone === 'info' ? 'information-circle' : 'checkmark-circle'} color="#FFFFFF" size={18} />}
-            <Text numberOfLines={2} accessibilityLiveRegion="polite" style={styles.sent}>
-              {sending ? `Inviting ${inviting}…` : feedback?.message}
-            </Text>
-          </Animated.View> : null}
-        </ScrollView>
-        {current && !isLoading ? <BuddyActions returning={!!current.previousChatId} name={current.profile.display_name} busy={sending}
-          compact={compact} swipe={swipe} onUndo={lastSkipped ? undoSkip : undefined} /> : null}
-      </View>
-    </View>
+      {feedback?.tone === 'error' ? <View style={styles.feedback}><Notice {...feedback} /></View> : null}
+      {isLoading ? <ActivityIndicator accessibilityLabel="Loading matches" color={colors.primary} style={styles.loader} /> :
+        historyOpen ? <SkippedList matches={skippedItems} onRestore={restore} filtered={!!activeFilters.length}
+          onClear={() => changeFilters([])} onReview={() => {
+            setPassed({ key: storageKey, ids: review() });
+            setShowSkipped(false);
+          }} /> :
+        !current ? <EmptyDeck error={error} incomplete={incomplete} refreshing={refreshing}
+          onEdit={onEdit} onRetry={onRetry} onRefresh={onRefresh}
+          onClear={activeFilters.length ? () => changeFilters([]) : undefined}
+          skippedCount={skippedCount} onUndo={undoSkip} /> : null}
+      {showOptions ? <Pressable accessibilityRole="button" accessibilityLabel="Edit dining preferences" onPress={onEdit}
+        style={({ pressed }) => [styles.option, pressed && styles.pressed]}>
+        <Ionicons name="restaurant-outline" size={21} color={colors.text} />
+        <View style={styles.optionCopy}>
+          <Text style={styles.optionLabel}>Dining preferences</Text>
+          <Text numberOfLines={1} style={styles.hint}>{mealSummary}</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+      </Pressable> : null}
+      {profile ? <Rediscover key={profile.user_id} profile={profile} visible={showOptions} /> : null}
+      {browsing && current ? <BuddySwipeCard candidate={current} next={items[1]} busy={sending}
+        height={cardHeight} compact={compact} swipe={swipe} onProfile={() => onSelect(current)} /> : null}
+      {sending || (feedback && feedback.tone !== 'error') ? <Animated.View pointerEvents="none"
+        style={[styles.toast, !sending && { opacity: swipe.restingOpacity }]}>
+        {sending ? <ActivityIndicator color="#FFFFFF" size="small" /> : <Ionicons name={feedback?.tone === 'info' ? 'information-circle' : 'checkmark-circle'} color="#FFFFFF" size={18} />}
+        <Text numberOfLines={2} accessibilityLiveRegion="polite" style={styles.sent}>
+          {sending ? `Inviting ${inviting}…` : feedback?.message}
+        </Text>
+      </Animated.View> : null}
+    </ScrollView>
+    {browsing && current ? <BuddyActions returning={!!current.previousChatId} name={current.profile.display_name} busy={sending}
+      compact={compact} swipe={swipe} onUndo={lastSkipped ? undoSkip : undefined} /> : null}
   </GestureHandlerRootView>;
 }
 
-function Rediscover({ profile, visible, compact }: { profile: PublicUserProfile; visible: boolean; compact: boolean }) {
+function DeckTab({ label, count, selected, disabled, onPress }: {
+  label: string; count: number; selected: boolean; disabled: boolean; onPress: () => void;
+}) {
+  return <Pressable accessibilityRole="tab" accessibilityState={{ selected, disabled }} disabled={disabled}
+    onPress={onPress} style={({ pressed }) => [styles.tab, selected && styles.selectedTab, pressed && styles.pressed]}>
+    <Text style={[styles.tabText, selected && styles.selectedText]}>{label}</Text>
+    {count > 0 ? <Text style={styles.count}>{count}</Text> : null}
+  </Pressable>;
+}
+
+function SkippedList({ matches, onRestore, onReview, onClear, filtered }: {
+  matches: MatchCandidate[]; onRestore: (id: string) => void; onReview: () => void; onClear: () => void; filtered: boolean;
+}) {
+  const [limit, setLimit] = useState(10);
+  return <View>
+    <View style={styles.listHeader}>
+      <Text style={styles.listTitle}>{matches.length ? 'Recently skipped' : filtered ? 'No skips for these filters' : 'No skipped buddies'}</Text>
+      {matches.length > 1 ? <Pressable accessibilityRole="button" onPress={onReview} style={styles.link}>
+        <Text style={styles.linkLabel}>Review all</Text>
+      </Pressable> : null}
+    </View>
+    {matches.length ? matches.slice(0, limit).map(match => {
+      const { profile } = match;
+      const key = skipKey(match);
+      return <Pressable key={key} accessibilityRole="button" accessibilityLabel={`Restore ${profile.display_name} to For you`}
+        onPress={() => onRestore(key)} style={({ pressed }) => [styles.option, pressed && styles.pressed]}>
+        <ProfileAvatar uid={profile.user_id} name={profile.display_name} size={44} />
+        <View style={styles.optionCopy}>
+          <Text numberOfLines={1} style={styles.optionLabel}>{profile.display_name}</Text>
+          <Text style={styles.hint}>{match.score}% match</Text>
+        </View>
+        <Ionicons name="arrow-undo-outline" size={20} color={colors.primary} />
+      </Pressable>;
+    }) : <Text style={styles.emptyHint}>Buddies you skip will appear here while they’re still a match.</Text>}
+    {matches.length > limit ? <Pressable accessibilityRole="button" onPress={() => setLimit(n => n + 10)} style={styles.link}>
+      <Text style={styles.linkLabel}>Show more</Text>
+    </Pressable> : null}
+    {filtered ? <Pressable accessibilityRole="button" onPress={onClear} style={styles.link}>
+      <Text style={styles.linkLabel}>Clear filters</Text>
+    </Pressable> : null}
+  </View>;
+}
+
+function Rediscover({ profile, visible }: { profile: PublicUserProfile; visible: boolean }) {
   const { confirm, dialog } = useConfirmAction();
   const [published, setPublished] = useState(0);
   const [saving, setSaving] = useState(false);
@@ -261,7 +312,7 @@ function Rediscover({ profile, visible, compact }: { profile: PublicUserProfile;
   const hint = error || (active
     ? 'Available again ' + new Date(next).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })
     : 'Let others find you again in Discover.');
-  return <View style={compact ? styles.compactVisibility : styles.visibility}>
+  return <>
     <Pressable accessibilityRole="button" disabled={active || saving} accessibilityState={{ disabled: active || saving, busy: saving }}
       onPress={() => confirm({
         title: 'Show your profile again?',
@@ -269,38 +320,33 @@ function Rediscover({ profile, visible, compact }: { profile: PublicUserProfile;
         confirmLabel: 'Show me again',
         onConfirm: publish,
       })}
-      style={({ pressed }) => [styles.visibilityButton, pressed && styles.pressed]}>
-      <View style={[!compact && styles.eye, active && !compact && styles.successIcon]}>
-        {saving ? <ActivityIndicator color={colors.primary} /> :
-          <Ionicons name={active ? 'checkmark-circle' : 'eye-outline'} size={compact ? 18 : 22} color={active ? colors.success : colors.primary} />}
-      </View>
-      <View accessibilityLiveRegion="polite" style={styles.visibilityCopy}>
-        <Text style={styles.visibilityLabel}>{label}</Text>
-        {!compact || active || error ? <Text style={[styles.visibilityHint, !!error && styles.error]}>{hint}</Text> : null}
+      style={({ pressed }) => [styles.option, pressed && styles.pressed]}>
+      {saving ? <ActivityIndicator color={colors.primary} /> :
+        <Ionicons name={active ? 'checkmark-circle' : 'eye-outline'} size={21} color={active ? colors.success : colors.text} />}
+      <View accessibilityLiveRegion="polite" style={styles.optionCopy}>
+        <Text style={styles.optionLabel}>{label}</Text>
+        <Text style={[styles.hint, !!error && styles.error]}>{hint}</Text>
       </View>
       {!active && !saving ? <Ionicons name="chevron-forward" size={18} color={colors.textMuted} /> : null}
     </Pressable>
     {dialog}
-  </View>;
+  </>;
 }
 
 type EmptyDeckProps = Pick<Props, 'error' | 'incomplete' | 'refreshing' | 'onRetry' | 'onEdit' | 'onRefresh'> & {
   skippedCount: number;
   onUndo: () => void;
-  onReview: () => void;
   onClear?: () => void;
 };
 
-function EmptyDeck({ error, incomplete, refreshing, onRetry, onEdit, onRefresh, skippedCount, onUndo, onReview, onClear }: EmptyDeckProps) {
-  const { width, height } = useWindowDimensions();
-  const artWidth = Math.min(244, height * 0.28, width * 0.72);
+function EmptyDeck({ error, incomplete, refreshing, onRetry, onEdit, onRefresh, skippedCount, onUndo, onClear }: EmptyDeckProps) {
   const state: { icon: React.ComponentProps<typeof Ionicons>['name']; title: string; hint: string; action: string; onPress: () => void } = error ? {
     icon: 'refresh', title: 'Couldn’t load buddies', hint: 'Check your connection and try again.', action: 'Try again', onPress: onRetry,
   } : incomplete ? {
-    icon: 'pencil-outline', title: 'What’s on your menu?', hint: 'Add your dining preferences to find a buddy.', action: 'Complete profile', onPress: onEdit,
+    icon: 'pencil-outline', title: 'Set your dining preferences', hint: 'Choose a meal time and food to start matching.', action: 'Complete profile', onPress: onEdit,
   } : skippedCount ? {
     icon: 'arrow-undo-outline', title: 'You’re all caught up', action: 'Undo last skip', onPress: onUndo,
-    hint: onClear ? 'You’ve seen everyone who fits your filters.' : 'Check back later for new food buddies.',
+    hint: onClear ? 'You’ve seen everyone who fits your filters.' : 'You can revisit people in Skipped or check back later for new matches.',
   } : onClear ? {
     icon: 'options-outline', title: 'No matches yet', hint: 'Try fewer filters to see more buddies.', action: 'Clear filters', onPress: onClear,
   } : {
@@ -308,9 +354,6 @@ function EmptyDeck({ error, incomplete, refreshing, onRetry, onEdit, onRefresh, 
   };
 
   return <View style={styles.empty}>
-    {error ? <Ionicons name="cloud-offline-outline" size={56} color={colors.textMuted} /> :
-      <Image source={require('../../../assets/food-buddies.png')} accessible={false} resizeMode="contain"
-        style={{ width: artWidth, height: artWidth / 1.5 }} />}
     <Text accessibilityRole="header" style={styles.emptyTitle}>{state.title}</Text>
     <Text style={styles.emptyHint}>{state.hint}</Text>
     <Pressable accessibilityRole="button" accessibilityLabel={state.action} onPress={state.onPress}
@@ -319,13 +362,9 @@ function EmptyDeck({ error, incomplete, refreshing, onRetry, onEdit, onRefresh, 
       {refreshing ? <ActivityIndicator color={colors.card} /> : <Ionicons name={state.icon} size={19} color={colors.card} />}
       <Text style={styles.primaryLabel}>{refreshing ? 'Refreshing…' : state.action}</Text>
     </Pressable>
-    {skippedCount > 1 ? <Pressable accessibilityRole="button" onPress={onReview}
-      style={({ pressed }) => [styles.emptyAction, pressed && styles.pressed]}>
-      <Text style={styles.emptyActionLabel}>Review skipped buddies ({skippedCount})</Text>
-    </Pressable> : null}
     {skippedCount > 0 && onClear ? <Pressable accessibilityRole="button" onPress={onClear}
-      style={({ pressed }) => [styles.emptyAction, pressed && styles.pressed]}>
-      <Text style={styles.emptyActionLabel}>Clear filters</Text>
+      style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
+      <Text style={styles.linkLabel}>Clear filters</Text>
     </Pressable> : null}
   </View>;
 }
@@ -338,50 +377,47 @@ function Filter({ label, hint, selected, disabled, onPress }: { label: string; h
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#F7F8FA' },
-  emptyScreen: { backgroundColor: colors.card },
-  panel: { flex: 1 },
-  cardPanel: { maxHeight: 770 },
-  visibility: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border, paddingTop: 14, paddingHorizontal: 4 },
-  compactVisibility: { marginBottom: 12, paddingHorizontal: 8 },
-  visibilityButton: { flexDirection: 'row', gap: 12, alignItems: 'center', minHeight: 44 },
-  eye: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
-  successIcon: { backgroundColor: colors.secondarySoft },
-  visibilityCopy: { flex: 1, gap: 3 },
-  visibilityLabel: { fontSize: 15, fontWeight: '600', color: colors.text },
-  visibilityHint: { color: colors.textMuted, fontSize: 13, lineHeight: 18 },
-  error: { color: colors.danger },
-  stage: { flex: 1, justifyContent: 'center' },
-  cardScroll: { flexGrow: 0 },
-  content: { flexGrow: 1, width: '100%', maxWidth: 496, alignSelf: 'center', paddingHorizontal: 16,
-    paddingTop: 12, paddingBottom: 18 },
-  heading: { width: '100%', maxWidth: 496, alignSelf: 'center', paddingHorizontal: 16,
-    flexDirection: 'row', alignItems: 'center', minHeight: 48 },
-  tightHeading: { minHeight: 44 },
-  title: { flex: 1, fontSize: 25, fontWeight: '700', letterSpacing: -0.7, color: colors.text },
-  narrowTitle: { fontSize: 21, letterSpacing: -0.55 },
+  screen: { flex: 1, backgroundColor: colors.card },
+  heading: { width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: 20,
+    flexDirection: 'row', alignItems: 'center', minHeight: 52 },
+  title: { flex: 1, fontSize: 30, fontWeight: '700', letterSpacing: -1, color: colors.text },
   shortcut: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  lastShortcut: { marginRight: -10 },
   dot: { position: 'absolute', top: 7, right: 7, width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary },
-  account: { width: 44, height: 44, alignItems: 'flex-end', justifyContent: 'center' },
-  filterGroup: { width: '100%', maxWidth: 496, alignSelf: 'center', paddingHorizontal: 16,
-    flexDirection: 'row', flexWrap: 'wrap', columnGap: 6, marginTop: 4 },
+  tabs: { width: '100%', maxWidth: 560, alignSelf: 'center', flexDirection: 'row', paddingHorizontal: 20,
+    gap: 26, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+  tab: { flexDirection: 'row', gap: 7, alignItems: 'center', paddingVertical: 12, minHeight: 48,
+    borderBottomWidth: 2, borderColor: 'transparent', flexShrink: 1 },
+  selectedTab: { borderColor: colors.primary },
+  tabText: { color: colors.textMuted, fontSize: 16, fontWeight: '500', flexShrink: 1 },
+  selectedText: { color: colors.text, fontWeight: '700' },
+  count: { color: colors.textMuted, fontSize: 13, fontVariant: ['tabular-nums'] },
+  content: { width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 18, paddingBottom: 24 },
+  option: { flexDirection: 'row', alignItems: 'center', gap: 15, paddingVertical: 17,
+    borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+  optionCopy: { flex: 1, gap: 4 },
+  optionLabel: { fontSize: 16, fontWeight: '600', color: colors.text },
+  hint: { color: colors.textMuted, fontSize: 14, lineHeight: 20 },
+  error: { color: colors.danger },
+  listHeader: { flexDirection: 'row', gap: 10, alignItems: 'center', minHeight: 48, marginBottom: 6 },
+  listTitle: { flex: 1, color: colors.text, fontWeight: '600', fontSize: 18 },
+  filterGroup: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 8, marginBottom: 14 },
   filter: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
-  filterLabel: { overflow: 'hidden', paddingHorizontal: 11, paddingVertical: 8, borderRadius: 18,
-    backgroundColor: '#EAECF1', fontSize: 13, fontWeight: '600', color: '#505566' },
-  filterLabelActive: { backgroundColor: colors.text, color: colors.card },
+  filterLabel: { overflow: 'hidden', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10,
+    backgroundColor: colors.background, fontSize: 14, fontWeight: '500', color: colors.textMuted },
+  filterLabelActive: { backgroundColor: colors.primarySoft, color: colors.primaryDark, fontWeight: '600' },
   toast: { position: 'absolute', top: 26, flexDirection: 'row', gap: 6, alignSelf: 'center', alignItems: 'center',
     maxWidth: '86%', paddingHorizontal: 14, paddingVertical: 9, backgroundColor: '#202430EF', borderRadius: 20, elevation: 8 },
-  sent: { color: '#FFFFFF', fontWeight: '600', fontSize: 13, flexShrink: 1 },
-  empty: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingTop: 24, paddingBottom: 36 },
-  emptyTitle: { textAlign: 'center', fontSize: 26, fontWeight: '700', color: colors.text, marginTop: 26, letterSpacing: -0.8 },
-  emptyHint: { fontSize: 15, lineHeight: 22, color: colors.textMuted, textAlign: 'center', marginTop: 8 },
-  primaryAction: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, borderRadius: 16,
-    minWidth: 208, maxWidth: '100%', paddingHorizontal: 24, paddingVertical: 12, minHeight: 52, marginTop: 26,
-    marginBottom: 6, backgroundColor: colors.primary },
-  primaryLabel: { fontSize: 16, fontWeight: '600', color: colors.card, textAlign: 'center', flexShrink: 1 },
-  emptyAction: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 10 },
-  emptyActionLabel: { color: colors.primaryDark, fontSize: 14, fontWeight: '600', textAlign: 'center' },
-  feedback: { alignSelf: 'center', width: '100%', maxWidth: 490, marginBottom: 8 },
-  loader: { marginTop: 26 },
-  pressed: { opacity: 0.73 },
+  sent: { color: colors.card, fontWeight: '600', fontSize: 13, flexShrink: 1 },
+  empty: { alignItems: 'flex-start', paddingTop: 24, paddingBottom: 40 },
+  emptyTitle: { fontSize: 24, fontWeight: '700', color: colors.text, letterSpacing: -0.6 },
+  emptyHint: { fontSize: 16, lineHeight: 23, color: colors.textMuted, marginTop: 8 },
+  primaryAction: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 12,
+    paddingHorizontal: 20, paddingVertical: 12, minHeight: 46, marginTop: 24, backgroundColor: colors.primary },
+  primaryLabel: { fontSize: 15, fontWeight: '600', color: colors.card, flexShrink: 1 },
+  link: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
+  linkLabel: { color: colors.primary, fontSize: 15, fontWeight: '600' },
+  feedback: { marginBottom: 10 },
+  loader: { marginTop: 40 },
+  pressed: { opacity: 0.6 },
 });

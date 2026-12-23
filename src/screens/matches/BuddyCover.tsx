@@ -10,21 +10,22 @@ function initials(name: string) {
   return (first + last).toUpperCase();
 }
 
-export function BuddyCover({ uid, name, small }: {
+export function BuddyCover({ uid, name, height }: {
   uid: string;
   name: string;
-  small: boolean;
+  height: number;
 }) {
   const photo = useProfilePhoto(uid);
   const [failedPhoto, setFailedPhoto] = useState<string | null>(null);
 
-  return <View style={[styles.cover, small && styles.smallCover]} pointerEvents="none"
+  const hasPhoto = photo && photo !== failedPhoto;
+  return <View style={[styles.cover, { height: hasPhoto ? height : Math.min(height, 184) }]} pointerEvents="none"
     accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-    {photo && photo !== failedPhoto ? (
+    {hasPhoto ? (
       <Image source={{ uri: photo }} resizeMode="cover" style={StyleSheet.absoluteFill}
         fadeDuration={0} onError={() => setFailedPhoto(photo)} />
     ) : (
-      <Text style={[styles.initials, small && styles.smallInitials]} numberOfLines={1} maxFontSizeMultiplier={1.2}>
+      <Text style={styles.initials} numberOfLines={1} maxFontSizeMultiplier={1.2}>
         {initials(name)}
       </Text>
     )}
@@ -33,10 +34,8 @@ export function BuddyCover({ uid, name, small }: {
 
 const styles = StyleSheet.create({
   cover: {
-    flexGrow: 1, minHeight: 116, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: colors.primarySoft, overflow: 'hidden',
+    alignItems: 'center', justifyContent: 'center', borderRadius: 18,
+    backgroundColor: colors.background, overflow: 'hidden',
   },
-  smallCover: { minHeight: 98 },
-  initials: { marginTop: 20, color: colors.primaryDark, fontSize: 44, fontWeight: '800', letterSpacing: -1 },
-  smallInitials: { fontSize: 34 },
+  initials: { color: colors.textMuted, fontSize: 52, fontWeight: '600', letterSpacing: -1 },
 });
