@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
-import { useProfilePhoto } from '../../components/ProfilePhoto';
-import { colors } from '../../theme/colors';
+import { useProfilePhoto } from './ProfilePhoto';
+import { colors } from '../theme/colors';
+import { serif } from '../theme/people';
 
 function initials(name: string) {
   const parts = name.trim().split(/\s+/);
@@ -10,22 +11,22 @@ function initials(name: string) {
   return (first + last).toUpperCase();
 }
 
-export function BuddyCover({ uid, name, height }: {
+export function ProfilePortrait({ uid, name, size }: {
   uid: string;
   name: string;
-  height: number;
+  size: number;
 }) {
   const photo = useProfilePhoto(uid);
   const [failedPhoto, setFailedPhoto] = useState<string | null>(null);
 
   const hasPhoto = photo && photo !== failedPhoto;
-  return <View style={[styles.cover, { height: hasPhoto ? height : Math.min(height, 184) }]} pointerEvents="none"
+  return <View style={[styles.cover, { width: size, height: size, borderRadius: size / 2 }]} pointerEvents="none"
     accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
     {hasPhoto ? (
       <Image source={{ uri: photo }} resizeMode="cover" style={StyleSheet.absoluteFill}
         fadeDuration={0} onError={() => setFailedPhoto(photo)} />
     ) : (
-      <Text style={styles.initials} numberOfLines={1} maxFontSizeMultiplier={1.2}>
+      <Text style={[styles.initials, { fontSize: size * 0.35 }]} numberOfLines={1} maxFontSizeMultiplier={1.2}>
         {initials(name)}
       </Text>
     )}
@@ -34,8 +35,8 @@ export function BuddyCover({ uid, name, height }: {
 
 const styles = StyleSheet.create({
   cover: {
-    alignItems: 'center', justifyContent: 'center', borderRadius: 18,
-    backgroundColor: colors.background, overflow: 'hidden',
+    alignSelf: 'center', alignItems: 'center', justifyContent: 'center',
+    backgroundColor: colors.primarySoft, overflow: 'hidden',
   },
-  initials: { color: colors.textMuted, fontSize: 52, fontWeight: '600', letterSpacing: -1 },
+  initials: { color: colors.primaryDark, fontFamily: serif, letterSpacing: -1 },
 });

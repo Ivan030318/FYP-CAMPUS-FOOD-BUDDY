@@ -5,7 +5,8 @@ import { GestureDetector } from 'react-native-gesture-handler';
 import type { MatchCandidate } from '../../services/matchService';
 import { colors } from '../../theme/colors';
 import { formatMealTime } from '../../types';
-import { BuddyCover } from './BuddyCover';
+import { ProfilePortrait } from '../../components/ProfilePortrait';
+import { ink, paper, people, rule } from '../../theme/people';
 import type { useBuddySwipe } from './useBuddySwipe';
 
 type SwipeProps = {
@@ -15,13 +16,13 @@ type SwipeProps = {
 };
 
 type Props = SwipeProps & {
-  height: number;
+  portraitSize: number;
   candidate: MatchCandidate;
   next?: MatchCandidate;
   onProfile: () => void;
 };
 
-export function BuddySwipeCard({ candidate, next, height, compact, busy, swipe, onProfile }: Props) {
+export function BuddySwipeCard({ candidate, next, portraitSize, compact, busy, swipe, onProfile }: Props) {
   const { x, y, pan, setWidth, threshold, canOpen } = swipe;
   const rotate = x.interpolate({ inputRange: [-260, 0, 260], outputRange: ['-7deg', '0deg', '7deg'], extrapolate: 'clamp' });
   const movement = (rest: number, revealed: number) => x.interpolate({
@@ -29,7 +30,7 @@ export function BuddySwipeCard({ candidate, next, height, compact, busy, swipe, 
   });
   const back = {
     transform: [{ translateY: movement(10, 0) }, { scale: movement(0.94, 1) }],
-    opacity: movement(0.65, 1),
+    opacity: movement(0, 1),
   };
   const front = { transform: [{ translateX: x }, { translateY: y }, { rotate }] };
 
@@ -43,13 +44,13 @@ export function BuddySwipeCard({ candidate, next, height, compact, busy, swipe, 
         importantForAccessibility={behind ? 'no-hide-descendants' : 'auto'} aria-hidden={behind}
         style={[styles.shell, behind ? [styles.back, back] : front]}>
         <Pressable disabled={behind || busy} accessibilityRole="button"
-          accessibilityLabel={[`View ${profile.display_name}'s profile`, profile.age, profile.dining_location,
+          accessibilityLabel={[`View ${profile.display_name}'s profile`, profile.age, profile.course, profile.bio, profile.dining_location,
             item.previousChatId && 'Dined together before', highlights.meal.label, highlights.food,
             `${item.score}% match`].filter(Boolean).join('. ')}
           accessibilityHint={item.previousChatId ? 'Swipe right to open your chat.' : 'Tap for the full profile. Swipe left to skip or right to send an invite.'}
           onPress={event => { if (canOpen(event)) onProfile(); }}
           style={styles.card}>
-          <BuddyCover uid={profile.user_id} name={profile.display_name} height={height} />
+          <ProfilePortrait uid={profile.user_id} name={profile.display_name} size={portraitSize} />
           <BuddyDetails candidate={item} compact={compact} highlights={highlights} />
         </Pressable>
         {!behind ? <>
@@ -65,12 +66,12 @@ export function BuddySwipeCard({ candidate, next, height, compact, busy, swipe, 
 export function BuddyActions({ returning, name, busy, compact, swipe, onUndo }: SwipeProps & { returning: boolean; name: string; onUndo?: () => void }) {
   const { choose, canAct } = swipe;
   return <View style={[styles.actions, compact && styles.compactActions]}>
+    <Action label="Skip" hint={`Skip ${name}`} icon="arrow-back" onPress={() => void choose(-1)} disabled={busy} />
     <Action label="Undo" hint="Undo last skip" icon="arrow-undo-outline"
       onPress={() => { if (canAct()) onUndo?.(); }} disabled={busy || !onUndo} iconOnly />
-    <Action label="Skip" hint={`Skip ${name}`} icon="close" onPress={() => void choose(-1)} disabled={busy} />
     <Action label={busy ? 'Sending…' : returning ? 'Chat' : 'Invite'}
       hint={returning ? `Open chat with ${name}` : `Send a buddy invite to ${name}`}
-      icon={returning ? 'chatbubble-outline' : 'paper-plane-outline'}
+      icon={returning ? 'chatbubble-outline' : 'arrow-forward'}
       onPress={() => void choose(1)} disabled={busy} primary busy={busy} />
   </View>;
 }
@@ -101,16 +102,16 @@ function BuddyDetails({ candidate, compact, highlights }: Pick<Props, 'candidate
   const { profile, sameDiningLocation } = candidate;
   const { meal, food } = highlights;
   const spot = profile.dining_location?.trim();
-  return <View style={[styles.details, compact && styles.compactDetails]}>
-    <View style={styles.identity}>
-      <Text numberOfLines={1} style={[styles.name, compact && styles.smallName]}>
-        {profile.display_name}{profile.age ? <Text style={styles.age}>, {profile.age}</Text> : null}
-      </Text>
-      <Text style={styles.score} maxFontSizeMultiplier={1.25}>{candidate.score}% match</Text>
-    </View>
-    {profile.course?.trim() ? <Text style={styles.course} numberOfLines={1}>{profile.course.trim()}</Text> : null}
-    {profile.bio?.trim() ? <Text style={styles.bio} numberOfLines={compact ? 2 : 3}>{profile.bio.trim()}</Text> : null}
-    <View style={styles.highlights}>
+  return <View style={styles.details}>
+    <Text numberOfLines={2} style={[people.name, compact && styles.smallName]}>
+      {profile.display_name}{profile.age ? <Text>, {profile.age}</Text> : null}
+    </Text>
+    <Text style={people.meta} numberOfLines={2}>
+      <Text style={styles.score}>{candidate.score}% match</Text>
+      {profile.course?.trim() ? '  ·  ' + profile.course.trim() : ''}
+    </Text>
+    {profile.bio?.trim() ? <Text style={people.bio} numberOfLines={compact ? 2 : 3}>{profile.bio.trim()}</Text> : null}
+    <View style={[styles.highlights, compact && styles.compactHighlights]}>
       {candidate.previousChatId ? <Detail icon="chatbubbles-outline" text="Dined together before" /> : null}
       <Detail icon={meal.icon} text={meal.label} />
       {food ? <Detail icon="restaurant-outline" text={food} /> : null}
@@ -118,7 +119,7 @@ function BuddyDetails({ candidate, compact, highlights }: Pick<Props, 'candidate
     </View>
     <View style={styles.more}>
       <Text style={styles.link}>View profile</Text>
-      <Ionicons name="chevron-forward" size={14} color={colors.primary} />
+      <Ionicons name="chevron-forward" size={13} color={colors.textMuted} />
     </View>
   </View>;
 }
@@ -137,9 +138,9 @@ function Action({ icon, label, hint, onPress, disabled, primary, iconOnly, busy 
   return <Pressable accessibilityLabel={hint} accessibilityRole="button" accessibilityState={{ disabled, busy }}
     disabled={disabled} onPress={onPress}
     style={({ pressed }) => [styles.control, iconOnly && styles.iconOnly, primary && styles.invite,
-      pressed && styles.pressed, disabled && !busy && styles.disabled]}>
+      pressed && people.pressed, disabled && !busy && styles.disabled]}>
     {busy ? <ActivityIndicator color={colors.card} /> :
-      <Ionicons name={icon} size={20} color={primary ? colors.card : colors.text} />}
+      <Ionicons name={icon} size={19} color={primary ? colors.card : ink} />}
     {!iconOnly ? <Text style={[styles.actionLabel, primary && styles.inviteLabel]}>{label}</Text> : null}
   </Pressable>;
 }
@@ -161,34 +162,28 @@ function SwipeCue({ x, ready, threshold, invite, returning }: { returning?: bool
 
 const styles = StyleSheet.create({
   deck: { width: '100%', alignSelf: 'center', ...(Platform.OS === 'web' ? { touchAction: 'pan-y' as const } : {}) },
-  shell: { backgroundColor: colors.card, borderRadius: 18 },
+  shell: { backgroundColor: paper },
   back: { ...StyleSheet.absoluteFill, overflow: 'hidden' },
-  card: { backgroundColor: colors.card, borderRadius: 18 },
-  details: { paddingTop: 19, paddingHorizontal: 2 },
-  compactDetails: { paddingTop: 12 },
-  identity: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  name: { flex: 1, color: colors.text, fontSize: 26, fontWeight: '700', letterSpacing: -0.7 },
-  smallName: { fontSize: 23 },
-  age: { fontWeight: '400' },
-  score: { fontSize: 14, fontWeight: '600', color: colors.primary },
-  course: { fontSize: 14, lineHeight: 20, color: colors.textMuted, marginTop: 3 },
-  bio: { fontSize: 16, lineHeight: 22, color: colors.text, marginTop: 12 },
-  highlights: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, rowGap: 10, marginTop: 16 },
-  detail: { flexDirection: 'row', gap: 6, alignItems: 'center', maxWidth: '100%' },
-  detailText: { flexShrink: 1, fontSize: 14, lineHeight: 20, color: colors.textMuted },
-  more: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 15, minHeight: 28 },
-  link: { fontWeight: '600', fontSize: 14, color: colors.primary },
-  actions: { flexDirection: 'row', alignSelf: 'center', width: '100%', maxWidth: 560, paddingHorizontal: 20,
-    gap: 10, paddingTop: 10, paddingBottom: 18 },
-  compactActions: { paddingTop: 4, paddingBottom: 10, gap: 8 },
-  control: { flex: 1, minHeight: 50, paddingVertical: 10, paddingHorizontal: 6, borderRadius: 13,
-    flexDirection: 'row', gap: 7, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background },
-  iconOnly: { flex: 0, width: 50, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
-  invite: { backgroundColor: colors.primary },
-  actionLabel: { fontSize: 16, fontWeight: '600', color: colors.text, flexShrink: 1 },
+  card: { backgroundColor: paper, paddingVertical: 8 },
+  details: { alignItems: 'center' },
+  smallName: { fontSize: 26, marginTop: 12 },
+  score: { color: colors.primaryDark, fontWeight: '600' },
+  highlights: { width: '100%', maxWidth: 310, borderTopWidth: 1, borderColor: rule, marginTop: 24, paddingTop: 19, gap: 14 },
+  compactHighlights: { marginTop: 16, paddingTop: 14, gap: 10 },
+  detail: { flexDirection: 'row', gap: 13, alignItems: 'center' },
+  detailText: { flexShrink: 1, fontSize: 16, lineHeight: 22, color: ink },
+  more: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 16, minHeight: 32 },
+  link: { fontSize: 14, color: colors.textMuted },
+  actions: { flexDirection: 'row', alignSelf: 'center', width: '100%', maxWidth: 480, paddingHorizontal: 24,
+    gap: 8, paddingTop: 10, paddingBottom: 20 },
+  compactActions: { paddingTop: 4, paddingBottom: 10, gap: 4, paddingHorizontal: 16 },
+  control: { flex: 1, minHeight: 50, paddingVertical: 10, paddingHorizontal: 6, borderRadius: 26,
+    flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#CFCFCF' },
+  iconOnly: { flex: 0, width: 46, borderWidth: 0 },
+  invite: { backgroundColor: ink, borderColor: ink, flexDirection: 'row-reverse' },
+  actionLabel: { fontSize: 16, fontWeight: '600', color: ink, flexShrink: 1, textAlign: 'center' },
   inviteLabel: { color: colors.card },
-  pressed: { opacity: 0.7 },
-  disabled: { opacity: 0.4 },
+  disabled: { opacity: 0.35 },
   cue: { position: 'absolute', top: 19, flexDirection: 'row', gap: 7, alignItems: 'center',
     borderRadius: 20, paddingHorizontal: 14, paddingVertical: 9 },
   skipCue: { right: 18, backgroundColor: '#242631', transform: [{ rotate: '8deg' }] },
