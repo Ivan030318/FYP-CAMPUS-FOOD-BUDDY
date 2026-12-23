@@ -199,61 +199,65 @@ export function DiscoverView({ profile, incomplete, matches, loading, refreshing
         </Pressable> : null}
       </>}
     </View>
-    <ScrollView ref={scroll} directionalLockEnabled showsVerticalScrollIndicator={false}
-      contentContainerStyle={[styles.content, browsing && styles.centered]}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} enabled={!sending && !filtering} />}>
-      {filtering ? <>
-        <Text style={styles.sectionTitle}>Match on</Text>
-        {available.map(filter => {
-          const checked = activeFilters.includes(filter.id);
-          return <Pressable key={filter.id} accessibilityRole="checkbox" accessibilityState={{ checked }}
-            onPress={() => changeFilters(checked ? activeFilters.filter(id => id !== filter.id) : [...activeFilters, filter.id])}
+    <View style={[styles.stage, browsing && styles.centered]}>
+      <ScrollView ref={scroll} directionalLockEnabled showsVerticalScrollIndicator={false}
+        style={browsing && styles.deckScroll}
+        contentContainerStyle={[styles.content, browsing && styles.deckContent,
+          !browsing && !filtering && !historyOpen && styles.centered]}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} enabled={!sending && !filtering} />}>
+        {filtering ? <>
+          <Text style={styles.sectionTitle}>Match on</Text>
+          {available.map(filter => {
+            const checked = activeFilters.includes(filter.id);
+            return <Pressable key={filter.id} accessibilityRole="checkbox" accessibilityState={{ checked }}
+              onPress={() => changeFilters(checked ? activeFilters.filter(id => id !== filter.id) : [...activeFilters, filter.id])}
+              style={({ pressed }) => [styles.option, pressed && people.pressed]}>
+              <Text style={styles.optionLabel}>{filter.hint}</Text>
+              <Ionicons name={checked ? 'checkmark-circle' : 'ellipse-outline'} size={23}
+                color={checked ? colors.primary : colors.textMuted} />
+            </Pressable>;
+          })}
+          <Text style={styles.sectionTitle}>My profile</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Edit dining preferences" onPress={onEdit}
             style={({ pressed }) => [styles.option, pressed && people.pressed]}>
-            <Text style={styles.optionLabel}>{filter.hint}</Text>
-            <Ionicons name={checked ? 'checkmark-circle' : 'ellipse-outline'} size={23}
-              color={checked ? colors.primary : colors.textMuted} />
-          </Pressable>;
-        })}
-        <Text style={styles.sectionTitle}>My profile</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Edit dining preferences" onPress={onEdit}
-          style={({ pressed }) => [styles.option, pressed && people.pressed]}>
-          <Ionicons name="restaurant-outline" size={20} color={ink} />
-          <View style={styles.optionCopy}>
-            <Text style={styles.optionLabel}>Dining preferences</Text>
-            <Text numberOfLines={1} style={styles.hint}>{profile?.available_meal_times.map(formatMealTime).join(', ')}</Text>
-          </View>
-          <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
-        </Pressable>
-      </> : null}
-      {!filtering && feedback?.tone === 'error' ? <View style={styles.feedback}><Notice {...feedback} /></View> : null}
-      {filtering ? null : isLoading ? <ActivityIndicator accessibilityLabel="Loading matches" color={colors.primary} style={styles.loader} /> :
-        historyOpen ? <SkippedList matches={skippedItems} onRestore={restore} filtered={!!activeFilters.length}
-          onClear={() => changeFilters([])} onReview={() => {
-            setPassed({ key: storageKey, ids: review() });
-            setShowSkipped(false);
-          }} /> :
-        !current ? <EmptyDeck error={error} incomplete={incomplete} refreshing={refreshing}
-          onEdit={onEdit} onRetry={onRetry} onRefresh={onRefresh}
-          onClear={activeFilters.length ? () => changeFilters([]) : undefined}
-          skippedCount={skippedCount} onUndo={undoSkip} onSkipped={() => setShowSkipped(true)} /> : null}
-      {profile ? <Rediscover key={profile.user_id} profile={profile} visible={showVisibility} compact={!filtering} /> : null}
-      {browsing && current ? <BuddySwipeCard candidate={current} next={items[1]} busy={sending}
-        portraitSize={portraitSize} compact={compact} swipe={swipe} onProfile={() => onSelect(current)} /> : null}
-      {sending || (feedback && feedback.tone !== 'error') ? <Animated.View pointerEvents="none"
-        style={[styles.toast, !sending && { opacity: swipe.restingOpacity }]}>
-        {sending ? <ActivityIndicator color="#FFFFFF" size="small" /> : <Ionicons name={feedback?.tone === 'info' ? 'information-circle' : 'checkmark-circle'} color="#FFFFFF" size={18} />}
-        <Text numberOfLines={2} accessibilityLiveRegion="polite" style={styles.sent}>
-          {sending ? `Inviting ${inviting}…` : feedback?.message}
-        </Text>
-      </Animated.View> : null}
-    </ScrollView>
-    {filtering ? <Pressable accessibilityRole="button" onPress={() => setFiltersOpen(false)}
-      style={({ pressed }) => [styles.primaryAction, styles.done, pressed && people.pressed]}>
-      <Text style={styles.primaryLabel}>{isLoading || !resultCount ? 'Done'
-        : historyOpen ? `View skipped (${resultCount})` : `Show ${resultCount} ${resultCount === 1 ? 'match' : 'matches'}`}</Text>
-    </Pressable> : null}
-    {browsing && current ? <BuddyActions returning={!!current.previousChatId} name={current.profile.display_name} busy={sending}
-      compact={compact} swipe={swipe} onUndo={lastSkipped ? undoSkip : undefined} /> : null}
+            <Ionicons name="restaurant-outline" size={20} color={ink} />
+            <View style={styles.optionCopy}>
+              <Text style={styles.optionLabel}>Dining preferences</Text>
+              <Text numberOfLines={1} style={styles.hint}>{profile?.available_meal_times.map(formatMealTime).join(', ')}</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+          </Pressable>
+        </> : null}
+        {!filtering && feedback?.tone === 'error' ? <View style={styles.feedback}><Notice {...feedback} /></View> : null}
+        {filtering ? null : isLoading ? <ActivityIndicator accessibilityLabel="Loading matches" color={colors.primary} style={styles.loader} /> :
+          historyOpen ? <SkippedList matches={skippedItems} onRestore={restore} filtered={!!activeFilters.length}
+            onClear={() => changeFilters([])} onReview={() => {
+              setPassed({ key: storageKey, ids: review() });
+              setShowSkipped(false);
+            }} /> :
+          !current ? <EmptyDeck error={error} incomplete={incomplete} refreshing={refreshing}
+            onEdit={onEdit} onRetry={onRetry} onRefresh={onRefresh}
+            onClear={activeFilters.length ? () => changeFilters([]) : undefined}
+            skippedCount={skippedCount} onUndo={undoSkip} onSkipped={() => setShowSkipped(true)} /> : null}
+        {profile ? <Rediscover key={profile.user_id} profile={profile} visible={showVisibility} compact={!filtering} /> : null}
+        {browsing && current ? <BuddySwipeCard candidate={current} next={items[1]} busy={sending}
+          portraitSize={portraitSize} compact={compact} swipe={swipe} onProfile={() => onSelect(current)} /> : null}
+        {sending || (feedback && feedback.tone !== 'error') ? <Animated.View pointerEvents="none"
+          style={[styles.toast, !sending && { opacity: swipe.restingOpacity }]}>
+          {sending ? <ActivityIndicator color="#FFFFFF" size="small" /> : <Ionicons name={feedback?.tone === 'info' ? 'information-circle' : 'checkmark-circle'} color="#FFFFFF" size={18} />}
+          <Text numberOfLines={2} accessibilityLiveRegion="polite" style={styles.sent}>
+            {sending ? `Inviting ${inviting}…` : feedback?.message}
+          </Text>
+        </Animated.View> : null}
+      </ScrollView>
+      {filtering ? <Pressable accessibilityRole="button" onPress={() => setFiltersOpen(false)}
+        style={({ pressed }) => [styles.primaryAction, styles.done, pressed && people.pressed]}>
+        <Text style={styles.primaryLabel}>{isLoading || !resultCount ? 'Done'
+          : historyOpen ? `View skipped (${resultCount})` : `Show ${resultCount} ${resultCount === 1 ? 'match' : 'matches'}`}</Text>
+      </Pressable> : null}
+      {browsing && current ? <BuddyActions returning={!!current.previousChatId} name={current.profile.display_name} busy={sending}
+        compact={compact} swipe={swipe} onUndo={lastSkipped ? undoSkip : undefined} /> : null}
+    </View>
   </GestureHandlerRootView>;
 }
 
@@ -395,7 +399,11 @@ const styles = StyleSheet.create({
   lastShortcut: { marginRight: -10 },
   dot: { position: 'absolute', top: 7, right: 7, width: 7, height: 7, borderRadius: 4, backgroundColor: colors.primary },
   content: { flexGrow: 1, width: '100%', maxWidth: 520, alignSelf: 'center', paddingHorizontal: 24, paddingVertical: 16 },
+  stage: { flex: 1 },
   centered: { justifyContent: 'center' },
+  // Keep actions close to short cards and reachable when a long card scrolls.
+  deckScroll: { flexGrow: 0, flexShrink: 1 },
+  deckContent: { maxWidth: 408 },
   option: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 16, justifyContent: 'space-between',
     borderTopWidth: 1, borderColor: rule },
   optionCopy: { flex: 1, gap: 4 },
@@ -408,7 +416,7 @@ const styles = StyleSheet.create({
   toast: { position: 'absolute', top: 12, flexDirection: 'row', gap: 6, alignSelf: 'center', alignItems: 'center',
     maxWidth: '90%', paddingHorizontal: 14, paddingVertical: 10, backgroundColor: ink, borderRadius: 20, elevation: 8 },
   sent: { color: colors.card, fontWeight: '600', fontSize: 13, flexShrink: 1 },
-  empty: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingVertical: 32 },
+  empty: { alignItems: 'center', paddingTop: 20, paddingBottom: 8 },
   emptyTitle: { fontFamily: serif, fontSize: 30, color: ink, textAlign: 'center', letterSpacing: -0.6 },
   emptyHint: { fontSize: 15, lineHeight: 22, color: colors.textMuted, marginTop: 9, textAlign: 'center', maxWidth: 300 },
   primaryAction: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 25,

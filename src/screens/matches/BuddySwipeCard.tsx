@@ -6,7 +6,7 @@ import type { MatchCandidate } from '../../services/matchService';
 import { colors } from '../../theme/colors';
 import { formatMealTime } from '../../types';
 import { ProfilePortrait } from '../../components/ProfilePortrait';
-import { ink, paper, people, rule } from '../../theme/people';
+import { ink, people, rule } from '../../theme/people';
 import type { useBuddySwipe } from './useBuddySwipe';
 
 type SwipeProps = {
@@ -49,7 +49,7 @@ export function BuddySwipeCard({ candidate, next, portraitSize, compact, busy, s
             `${item.score}% match`].filter(Boolean).join('. ')}
           accessibilityHint={item.previousChatId ? 'Swipe right to open your chat.' : 'Tap for the full profile. Swipe left to skip or right to send an invite.'}
           onPress={event => { if (canOpen(event)) onProfile(); }}
-          style={styles.card}>
+          style={[styles.card, compact && styles.compactCard]}>
           <ProfilePortrait uid={profile.user_id} name={profile.display_name} size={portraitSize} />
           <BuddyDetails candidate={item} compact={compact} highlights={highlights} />
         </Pressable>
@@ -162,23 +162,25 @@ function SwipeCue({ x, ready, threshold, invite, returning }: { returning?: bool
 
 const styles = StyleSheet.create({
   deck: { width: '100%', alignSelf: 'center', ...(Platform.OS === 'web' ? { touchAction: 'pan-y' as const } : {}) },
-  shell: { backgroundColor: paper },
+  shell: { backgroundColor: colors.card, borderRadius: 24, borderWidth: 1, borderColor: rule,
+    shadowColor: ink, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.045, shadowRadius: 10, elevation: 2 },
   back: { ...StyleSheet.absoluteFill, overflow: 'hidden' },
-  card: { backgroundColor: paper, paddingVertical: 4 },
+  card: { paddingTop: 24, paddingBottom: 14, paddingHorizontal: 18 },
+  compactCard: { paddingTop: 16, paddingBottom: 8, paddingHorizontal: 12 },
   details: { alignItems: 'center', alignSelf: 'center', width: '100%', maxWidth: 288 },
   name: { fontSize: 25, marginTop: 12 },
   smallName: { fontSize: 23, marginTop: 9 },
   bio: { fontSize: 15, lineHeight: 21, marginTop: 10 },
   score: { color: colors.primaryDark, fontWeight: '600' },
-  highlights: { width: '100%', maxWidth: 260, borderTopWidth: 1, borderColor: rule, marginTop: 16, paddingTop: 14, gap: 9 },
+  highlights: { width: '100%', maxWidth: 260, borderTopWidth: 1, borderColor: rule, marginTop: 18, paddingTop: 16, gap: 12 },
   compactHighlights: { marginTop: 12, paddingTop: 10, gap: 7 },
   detail: { flexDirection: 'row', gap: 10, alignItems: 'center' },
   detailText: { flexShrink: 1, fontSize: 15, lineHeight: 20, color: ink },
   more: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 8, minHeight: 32 },
   link: { fontSize: 14, color: colors.textMuted },
-  actions: { flexDirection: 'row', alignSelf: 'center', width: '100%', maxWidth: 480, paddingHorizontal: 24,
-    gap: 8, paddingTop: 10, paddingBottom: 20 },
-  compactActions: { paddingTop: 4, paddingBottom: 10, gap: 4, paddingHorizontal: 16 },
+  actions: { flexDirection: 'row', alignSelf: 'center', width: '100%', maxWidth: 408, paddingHorizontal: 24,
+    gap: 8, paddingTop: 8, paddingBottom: 20 },
+  compactActions: { paddingTop: 0, paddingBottom: 10, gap: 4, paddingHorizontal: 16 },
   control: { flex: 1, minHeight: 50, paddingVertical: 10, paddingHorizontal: 6, borderRadius: 26,
     flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#CFCFCF' },
   iconOnly: { flex: 0, width: 46, borderWidth: 0 },
