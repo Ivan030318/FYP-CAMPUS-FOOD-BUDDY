@@ -23,5 +23,25 @@ jobs:
         run: npm run doctor
       - name: Check TypeScript
         run: npm run typecheck
+      - name: Run unit tests
+        run: node --test tests/*.test.mjs
       - name: Build web bundle
         run: npm run build:web
+      - name: Bundle Android with phone alerts enabled
+        run: npx expo export --platform android --output-dir dist/android-check
+        env:
+          EXPO_PUBLIC_ENABLE_PUSH_NOTIFICATIONS: 'true'
+      - name: Check Firebase function entry points
+        run: |
+          npm install --prefix functions --ignore-scripts --no-audit --no-fund --no-package-lock
+          node -e "import('./functions/index.mjs')"
+      - name: Set up Java for Firestore
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Test matching, meals, chat and phone alerts with the Firestore emulator
+        run: >-
+          npx --yes firebase-tools@16.0.1 emulators:exec
+          --config firebase.emulator.json --only firestore --project demo-campus-dining
+          "node tests/discover.emulator.mjs 8207 && node tests/meal-plan.emulator.mjs 8207 && node tests/dining.emulator.mjs 8207 && node tests/push.emulator.mjs 8207"

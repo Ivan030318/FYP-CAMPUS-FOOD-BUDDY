@@ -52,11 +52,20 @@ service cloud.firestore {
           'available_meal_times', 'dining_location', 'created_at', 'age', 'gender', 'course', 'bio'
         ])
         && isValidPublicProfile(request.resource.data, uid);
+      function validRediscovery() {
+        let next = request.resource.data.get('discover_again_at', 0);
+        let previous = resource.data.get('discover_again_at', 0);
+        return next == previous || (next is int && next >= previous + 86400000
+          && next <= request.time.toMillis() + 60000 && next >= request.time.toMillis() - 60000);
+      }
+
       allow update: if isSelf(uid) && isActiveUser()
         && request.resource.data.keys().hasOnly([
           'user_id', 'display_name', 'profile_photo_url', 'food_preferences',
-          'available_meal_times', 'dining_location', 'created_at', 'age', 'gender', 'course', 'bio'
+          'available_meal_times', 'dining_location', 'created_at', 'age', 'gender', 'course', 'bio',
+          'discover_again_at'
         ])
+        && validRediscovery()
         && request.resource.data.user_id == resource.data.user_id
         && request.resource.data.created_at == resource.data.created_at
         && isValidPublicProfile(request.resource.data, uid);
@@ -75,8 +84,16 @@ service cloud.firestore {
       allow read: if isAdmin() || (isActiveUser()
         && (resource.data.requester_id == request.auth.uid || resource.data.recipient_id == request.auth.uid));
 
-      // The deterministic pair id is supplied by the client; each document can only be created once.
-      allow create: if isActiveUser()
+      allow create: if validInvite();
+      // Reuse only the same rejected pair. Pending requests and established chats stay intact.
+      allow update: if resource.data.status == 'rejected'
+        && resource.data.responded_at is number && resource.data.responded_at > 0
+        && request.time.toMillis() >= resource.data.responded_at + 604800000
+        && request.resource.data.participant_ids == resource.data.participant_ids
+        && validInvite();
+
+      function validInvite() {
+        return isActiveUser()
         && request.resource.data.keys().hasOnly([
           'participant_ids', 'requester_id', 'recipient_id', 'status', 'created_at'
         ])
@@ -92,6 +109,7 @@ service cloud.firestore {
         && !exists(/databases/$(database)/documents/blocks/$(request.resource.data.recipient_id + '_' + request.resource.data.requester_id))
         && request.resource.data.status == 'pending'
         && request.resource.data.created_at is number;
+      }
 
       // Only the recipient may make the one-way pending -> accepted/rejected decision.
       allow update: if isActiveUser()
@@ -99,8 +117,11 @@ service cloud.firestore {
         && resource.data.status == 'pending'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'responded_at'])
         && (request.resource.data.status == 'accepted' || request.resource.data.status == 'rejected')
-        && request.resource.data.responded_at is number;
-      // The sender can withdraw an unanswered request; accepted/rejected records stay immutable.
+        && request.resource.data.responded_at is number
+        && (request.resource.data.status != 'rejected'
+          || (request.resource.data.responded_at >= request.time.toMillis() - 60000
+            && request.resource.data.responded_at <= request.time.toMillis() + 60000));
+      // The sender can withdraw an unanswered request; accepted records stay immutable.
       allow delete: if isActiveUser()
         && resource.data.requester_id == request.auth.uid
         && resource.data.status == 'pending';
@@ -190,12 +211,20 @@ service cloud.firestore {
               && data.restaurant in previous.options));
       }
 
+      // Once either buddy marks a meal finished, both must confirm before
+      // the current plan can be replaced. Keep older clients consistent too.
+      function canReplacePlan(previous) {
+        let result = /databases/$(database)/documents/mealResults/$(previous.venueId);
+        return previous.status != 'confirmed' || !exists(result) || get(result).data.completed_at is timestamp;
+      }
+
       match /meeting/{meetingId} {
         allow get: if meetingId == 'current' && chatCanShareArrival();
         allow create: if meetingId == 'current' && chatCanShareArrival()
           && isRestaurantProposal(request.resource.data);
         allow update: if meetingId == 'current' && chatCanShareArrival() && (
-          (isRestaurantProposal(request.resource.data) && request.resource.data.venueId != resource.data.venueId)
+          (isRestaurantProposal(request.resource.data) && request.resource.data.venueId != resource.data.venueId
+            && canReplacePlan(resource.data))
           || isRestaurantDecision(request.resource.data, resource.data)
         );
         allow delete: if false;
@@ -296,7 +325,7 @@ service cloud.firestore {
 
       function isCurrentMeal(data) {
         let chat = get(/databases/$(database)/documents/chats/$(data.chat_id));
-        let plan = get(/databases/$(database)/documents/chats/$(data.chat_id)/meeting/current).data;
+        let plan = getAfter(/databases/$(database)/documents/chats/$(data.chat_id)/meeting/current).data;
         return isChatMember(chat) && !isChatBlocked(chat) && data.participants == chat.data.user_ids
           && plan.venueId == mealId && plan.status == 'confirmed'
           && data.restaurant == ('options' in plan ? plan.restaurant.name : plan.name);

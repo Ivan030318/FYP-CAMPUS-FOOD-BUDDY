@@ -9,7 +9,7 @@ import { mealDecision, readMealPlan, restaurantKey, restaurantOptions, type Meal
 import { colors } from '../theme/colors';
 import { Button } from './Button';
 import { NearbyRestaurants } from './NearbyRestaurants';
-import { confirmMealFinished, watchMealResult, type MealResult } from '../services/diningService';
+import { checkMealReplacement, confirmMealFinished, watchMealResult, WAIT_FOR_MEAL, type MealResult } from '../services/diningService';
 import { RateMeal } from './RateMeal';
 import { useConfirmAction } from './ConfirmAction';
 
@@ -28,7 +28,7 @@ const labels: Record<VisibleStatus, string> = {
   checking: 'Checking…',
 };
 
-export function LiveArrival({ chatId, uid, otherUid, otherName }: { chatId: string; uid: string; otherUid: string; otherName: string }) {
+export function LiveArrival({ onDiscover, chatId, uid, otherUid, otherName }: { onDiscover: () => void; chatId: string; uid: string; otherUid: string; otherName: string }) {
   const [plan, setPlan] = useState<MealPlan | null>(null);
   const [planReady, setPlanReady] = useState(false);
   const [buddy, setBuddy] = useState<{ planId: string; connected: boolean; arrival: Arrival | null } | null>(null);
@@ -52,6 +52,8 @@ export function LiveArrival({ chatId, uid, otherUid, otherName }: { chatId: stri
   const currentOutcome = outcome?.id === confirmedId ? outcome : undefined;
   const completed = currentOutcome?.meal?.completed_at ? currentOutcome.meal : null;
   const iFinished = !!currentOutcome?.meal?.finished_by.includes(uid);
+  const awaitingFinish = !!currentOutcome?.meal && !completed;
+  const canPropose = !confirmedId || (!!currentOutcome && !currentOutcome.error && !awaitingFinish);
 
   const stop = useCallback((render = true) => {
     generation.current += 1;
@@ -124,7 +126,7 @@ export function LiveArrival({ chatId, uid, otherUid, otherName }: { chatId: stri
   }
 
   async function changePlan(change: PlanChange) {
-    if (!planReady || savingRef.current) return;
+    if (!planReady || savingRef.current || finishing) return;
     savingRef.current = true;
     setSaving(true);
     setActionError('');
@@ -140,6 +142,9 @@ export function LiveArrival({ chatId, uid, otherUid, otherName }: { chatId: stri
           if (!decision) throw new Error('The meal plan changed. Check the latest options.');
           transaction.update(ref, { ...decision, decidedAt: serverTimestamp() });
         } else {
+          if (current?.status === 'confirmed') {
+            await checkMealReplacement(firestore, transaction, current.venueId);
+          }
           const options = restaurantOptions(change.places);
           if (options.length === 0) throw new Error('Choose at least one restaurant.');
           transaction.set(ref, {
@@ -152,7 +157,7 @@ export function LiveArrival({ chatId, uid, otherUid, otherName }: { chatId: stri
       });
       setExpanded(false);
     } catch (error) {
-      if (error instanceof Error && (error.message.startsWith('The meal plan changed') || error.message.startsWith('Choose at least'))) {
+      if (error instanceof Error && (error.message === WAIT_FOR_MEAL || error.message.startsWith('The meal plan changed') || error.message.startsWith('Choose at least'))) {
         setActionError(error.message);
       } else if ((error as { code?: string } | null)?.code === 'permission-denied') {
         setActionError('Could not save the meal plan. Check that the latest Firestore rules are published.');
@@ -235,7 +240,7 @@ export function LiveArrival({ chatId, uid, otherUid, otherName }: { chatId: stri
   const subtitle = completed ? 'Meal completed' : confirmedId ? null : awaitingMe ? `From ${otherName}` : pending ? `Waiting for ${otherName} to confirm` :
     plan?.status === 'declined' ? 'Proposal declined' : 'Meal plan';
   const title = plan?.restaurant?.name ?? (pending ? (plan.options.length === 1 ? plan.options[0].name : `${plan.options.length} restaurant options`) : 'Choose a restaurant');
-  const shownError = planError || actionError;
+  const shownError = planError || (completed && actionError === WAIT_FOR_MEAL ? '' : actionError);
   const hasDetails = pending || !!confirmedId;
   const showChooser = !hasDetails || expanded;
 
@@ -269,6 +274,7 @@ export function LiveArrival({ chatId, uid, otherUid, otherName }: { chatId: stri
         <Button title={currentOutcome.meal ? 'Confirm you finished' : 'Mark meal finished'} onPress={finishMeal}
           variant="quiet" loading={finishing} disabled={!planReady || saving} style={styles.finishButton} />}
     </View> : null}
+    {completed ? <Button title="Find a new buddy" onPress={onDiscover} variant="quiet" style={styles.finishButton} /> : null}
     {showChooser ? <View style={styles.details}>
       {pending ? <View style={styles.options}>
         {plan.options.map((option, index) => awaitingMe ? <Pressable key={restaurantKey(option)} accessibilityRole="radio"
@@ -294,7 +300,8 @@ export function LiveArrival({ chatId, uid, otherUid, otherName }: { chatId: stri
       </View> : null}
       {currentOutcome?.error ? <Text style={styles.note}>Meal confirmations are unavailable. Check that the latest Firestore rules are published.</Text> : null}
       {completed ? <RateMeal key={completed.id} meal={completed} uid={uid} buddyName={otherName} /> : null}
-      {planReady && !saving ? <NearbyRestaurants key={`${plan?.venueId ?? 'new'}:${plan?.status ?? ''}`}
+      {awaitingFinish ? <Text style={styles.note}>{WAIT_FOR_MEAL}</Text> : null}
+      {planReady && canPropose && !saving && !finishing ? <NearbyRestaurants key={`${plan?.venueId ?? 'new'}:${plan?.status ?? ''}`}
         autoLocate renderTrigger={open => <Button title={completed ? 'Plan another meal' : hasDetails ? 'Suggest different restaurants' : 'Suggest restaurants'}
           variant="outline" style={styles.suggest} onPress={open} />}
         onSelectMany={places => { void changePlan({ type: 'propose', places }); }} /> : null}

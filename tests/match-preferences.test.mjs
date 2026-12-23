@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildMatchList, hasDiningPreferences, scoreMatch } from '../src/services/matchService.ts';
+import { canRetryInvite, canRediscoverMeal, buildMatchList, hasDiningPreferences, requestedBuddyIds, scoreMatch, specificFoods } from '../src/services/matchService.ts';
 import { formatMealTime, MEAL_TIMES } from '../src/types/index.ts';
 
 const student = {
@@ -9,6 +9,24 @@ const student = {
 };
 const buddy = { ...student, user_id: 'two' };
 
+test('cooldowns include the boundary and do not override pending, accepted or blocked states', () => {
+  const now = Date.now(), day = 86_400_000;
+  assert.equal(canRediscoverMeal(now - day + 1, now), false);
+  assert.equal(canRediscoverMeal(now - day, now), true);
+  assert.equal(canRediscoverMeal(undefined, now), false);
+  assert.equal(canRediscoverMeal(undefined, now, now), false);
+  assert.equal(canRediscoverMeal(now - 100, now, now - 101), false);
+  assert.equal(canRediscoverMeal(now - 100, now, now - 10), true);
+  const old = { requester_id: 'two', recipient_id: 'one', status: 'rejected', responded_at: now - 7 * day };
+  assert.equal(canRetryInvite(old, now - 1), false);
+  assert.equal(canRetryInvite(old, now), true);
+  assert.deepEqual(requestedBuddyIds('one', [old]), []);
+  for (const status of ['pending', 'accepted']) {
+    assert.deepEqual(requestedBuddyIds('one', [{ ...old, status }]), ['two']);
+  }
+  assert.deepEqual(buildMatchList({ ...student, blocked_users: ['two'] }, [buddy]), []);
+});
+
 test('can find buddies with no saved dining spot', () => {
   assert.equal(hasDiningPreferences(student), true);
   assert.equal(hasDiningPreferences({ ...student, available_meal_times: [] }), false);
@@ -16,6 +34,40 @@ test('can find buddies with no saved dining spot', () => {
   const [match] = buildMatchList(student, [buddy]);
   assert.equal(match.score, 100);
   assert.equal(match.sameDiningLocation, false);
+});
+
+test('no preference is valid but never supplies food points or a shared tag', () => {
+  const flexible = { ...student, food_preferences: ['No Specific Preference'] };
+  const dinner = { ...buddy, food_preferences: flexible.food_preferences, available_meal_times: ['Dinner'] };
+  assert.equal(hasDiningPreferences(flexible), true);
+  assert.deepEqual(specificFoods(flexible), []);
+  const match = scoreMatch(flexible, dinner);
+  assert.equal(match.score, 0);
+  assert.deepEqual(match.sharedFoodPreferences, []);
+  assert.deepEqual(match.sharedMealTimes, []);
+  assert.deepEqual(buildMatchList(flexible, [dinner]), []);
+  const [lunch] = buildMatchList(flexible, [{ ...dinner, available_meal_times: ['Lunch'] }]);
+  assert.deepEqual(lunch.sharedMealTimes, ['Lunch']);
+  assert.deepEqual(lunch.sharedFoodPreferences, []);
+  assert.equal(lunch.score, scoreMatch(flexible, buddy).score);
+});
+
+test('old profiles mixing no preference with a real choice only score that choice', () => {
+  const foods = ['No Specific Preference', 'Asian Food'];
+  const match = scoreMatch({ ...student, food_preferences: foods }, { ...buddy, food_preferences: foods });
+  assert.equal(match.score, 100);
+  assert.deepEqual(match.sharedFoodPreferences, ['Asian Food']);
+});
+
+test('existing requests in either direction keep the pair out of Discover until withdrawn', () => {
+  for (const status of ['pending', 'accepted', 'rejected']) {
+    for (const [requester_id, recipient_id] of [['one', 'two'], ['two', 'one']]) {
+      const ids = requestedBuddyIds('one', [{ requester_id, recipient_id, status }]);
+      assert.deepEqual(buildMatchList(student, [buddy], ids), []);
+    }
+  }
+  assert.equal(buildMatchList(student, [buddy], requestedBuddyIds('one', [])).length, 1);
+  assert.deepEqual(buildMatchList({ ...student, blocked_users: ['two'] }, [student, buddy]), []);
 });
 
 test('location contributes only if both profiles specify it', () => {

@@ -35,6 +35,11 @@ yarn-error.*
 .env*.local
 service-account*.json
 firebase-service-account*.json
+*firebase-adminsdk*.json
+google-services.json
+GoogleService-Info.plist
+functions/.env*
+functions/.secret*
 
 # typescript
 *.tsbuildinfo

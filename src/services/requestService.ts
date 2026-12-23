@@ -11,32 +11,16 @@ import {
 } from 'firebase/firestore';
 import { firestore } from '../config/firebase';
 import type { FoodBuddyRequest, RequestStatus } from '../types';
+import { findBuddyRequest, getBuddyRequestId } from './requestLookup';
+export { getBuddyRequestId } from './requestLookup';
 
 const requestsCol = collection(firestore, 'foodBuddyRequests');
 const chatsCol = collection(firestore, 'chats');
 
 export class BuddyRequestError extends Error {}
 
-/** One deterministic document for a pair prevents same-direction and reverse duplicates. */
-export function getBuddyRequestId(firstUid: string, secondUid: string): string {
-  return [firstUid, secondUid].sort().join('_');
-}
-
-export async function getBuddyRequest(
-  firstUid: string,
-  secondUid: string
-): Promise<FoodBuddyRequest | null> {
-  const requestId = getBuddyRequestId(firstUid, secondUid);
-  // Query only records involving the signed-in user. This avoids a denied read when the
-  // deterministic document does not exist yet, while preserving private request visibility.
-  const snapshot = await getDocs(
-    query(
-      requestsCol,
-      or(where('requester_id', '==', firstUid), where('recipient_id', '==', firstUid))
-    )
-  );
-  const match = snapshot.docs.find((item) => item.id === requestId);
-  return match ? ({ request_id: match.id, ...match.data() } as FoodBuddyRequest) : null;
+export function getBuddyRequest(firstUid: string, secondUid: string) {
+  return findBuddyRequest(firestore, firstUid, secondUid);
 }
 
 export async function sendBuddyRequest(requesterId: string, recipientId: string): Promise<string> {
@@ -46,8 +30,7 @@ export async function sendBuddyRequest(requesterId: string, recipientId: string)
 
   try {
     await runTransaction(firestore, async (transaction) => {
-      // With the Phase 1 Rules, this is permitted only when the document is new. If another
-      // request wins the race first, the attempted write is an update and Rules rejects it.
+      // Rules allow creation or a retry after the rejection cooldown, never a pending overwrite.
       transaction.set(requestRef, {
         participant_ids: [requesterId, recipientId].sort(),
         requester_id: requesterId,
@@ -57,14 +40,15 @@ export async function sendBuddyRequest(requesterId: string, recipientId: string)
       });
     });
   } catch (error: any) {
-    if (
-      error?.code === 'already-exists' ||
-      error?.code === 'failed-precondition' ||
-      error?.code === 'permission-denied'
-    ) {
-      throw new BuddyRequestError('A request or buddy connection between you already exists.');
+    // The pair may have an existing request or a privacy restriction.
+    // Do not disclose who blocked whom or present every denial as a duplicate.
+    if (error?.code === 'already-exists' || error?.code === 'permission-denied') {
+      throw new BuddyRequestError('This buddy is unavailable for invites.');
     }
-    throw error;
+    if (error?.code === 'unavailable' || error?.code === 'deadline-exceeded') {
+      throw new Error('Couldn’t confirm the invite. Check your connection and try again.');
+    }
+    throw new Error('Couldn’t send the invite. Please try again.');
   }
   return requestId;
 }
@@ -106,6 +90,7 @@ export async function cancelBuddyRequest(request: FoodBuddyRequest, requesterId:
     const current = await transaction.get(requestRef);
     if (!current.exists()) throw new BuddyRequestError('This request no longer exists.');
     const data = current.data() as Omit<FoodBuddyRequest, 'request_id'>;
+    if (data.created_at !== request.created_at) throw new BuddyRequestError('This invitation has changed.');
     if (data.requester_id !== requesterId) throw new BuddyRequestError('Only the sender can cancel this request.');
     if (data.status !== 'pending') throw new BuddyRequestError('Only pending requests can be cancelled.');
     transaction.delete(requestRef);
@@ -128,6 +113,7 @@ export async function respondToRequest(
     const current = await transaction.get(requestRef);
     if (!current.exists()) throw new BuddyRequestError('This request no longer exists.');
     const data = current.data() as Omit<FoodBuddyRequest, 'request_id'>;
+    if (data.created_at !== request.created_at) throw new BuddyRequestError('This invitation has changed.');
     if (data.recipient_id !== responderId) throw new BuddyRequestError('Only the recipient can respond.');
     if (data.status !== 'pending') throw new BuddyRequestError('This request has already been handled.');
 

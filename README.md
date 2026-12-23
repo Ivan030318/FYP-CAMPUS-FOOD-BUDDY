@@ -8,22 +8,28 @@ Built with **React Native (Expo)** and **Firebase** per the FYP1 system design
 ## Features implemented
 
 - **Auth** — email/password registration & login (Firebase Authentication), session persists
-  across app restarts; new users receive an email-verification link and can resend or refresh
-  their verification status from Profile. Users can also request a password-reset email from login.
+  across app restarts. If signup is interrupted, the app restores missing profile documents
+  without replacing saved preferences or blocked users. Verification email delivery runs separately.
+  Use **Profile → Settings → Email verification** to resend the link or check your status.
 - **Profile** — set food preferences and available meal times; a usual dining spot is optional.
   Students can upload one photo or keep their initials. The app resizes and compresses photos before
   saving them in Firestore; this feature does not need Cloud Storage or a separate billing plan.
 - **Accessibility** — reusable buttons, tags and avatars expose descriptive labels for screen readers.
 - **Matching** — shared meal times (50 points), food preferences (30 points), and a shared usual
   dining spot (20 points when both profiles specify one). With either spot blank, the score is
-  calculated out of 80 instead. Swipe left to skip a candidate on this device; swipe right or tap
-  Interested to send a buddy request. Skipped buddies can be reviewed again. Meal plans use the
-  separately confirmed restaurant in chat.
+  calculated out of 80. “No preference” adds no food points. The card shows shared meal times or
+  **Times differ**. Tap for details, swipe left to skip, or swipe right to invite. A check mark
+  appears when you can release. The buttons also let you skip, undo a skip or send an invite.
+  You can review skipped buddies. Pending, accepted and declined requests hide that pair from
+  Discover. Withdrawing a pending request makes the pair eligible again. Firestore only returns
+  students with a matching meal time or specific food choice. These results are reused for up to
+  30 seconds on return. Pull down to refresh them immediately.
 - **Food buddy requests** — one request per pair; only the recipient can accept/reject a
-  pending request. Accepting atomically creates the pair's one chat and records the response time.
+  pending request. **Sent** shows **Awaiting reply**, **Accepted** or **Declined**.
+  You can open an accepted request’s chat directly from this list.
 - **Real-time chat** — one chat per accepted match. A message and its chat-list preview are saved
-  atomically, so they cannot become inconsistent. Unread messages show a live Chats badge and are
-  marked read when the conversation is opened.
+  atomically. The chat starts with the latest 40 messages. Scroll up for earlier messages, or tap
+  **New messages** to return to the latest ones. Incoming messages stay unread while you read older ones.
 - **Meal plan and live arrival** — in a chat, one student suggests a restaurant and the other
   confirms it. Either student can then share their arrival status while the chat is open. The
   phone checks whether it is within 150 m of the confirmed restaurant; only a status and
@@ -31,18 +37,19 @@ Built with **React Native (Expo)** and **Firebase** per the FYP1 system design
   do not count as arrivals.
 - **Updates** — a free in-app activity feed for buddy-request outcomes and chat activity, with a
   live badge for pending incoming requests.
+- **Optional phone alerts** — on configured native builds, use **Profile → Settings → Phone alerts**
+  for new meal invitations and chat messages. Alerts are off by default. See the
+  [setup and testing guide](docs/PUSH_NOTIFICATIONS.md) before enabling them.
 - **Dining history and ratings** — both buddies confirm they finished the agreed meal. The app
-  records one completed meal for each student. Each can then leave one 1–5 star rating for the other,
+  locks the restaurant after the first confirmation and lets you plan another meal after the second.
+  It records one completed meal for each student. Each can then leave one 1–5 star rating for the other,
   either in that chat or in Dining history. Profiles show completed-meal totals and average ratings;
   individual meal records are readable only by the participants.
 - **Report / Block** — report a user once per pair or block/unblock them. A block hides the user
   from matching and prevents new requests in either direction.
 - **Admin safety console** — a role-protected dashboard shows pending, resolved, and suspended-account
-  counts. An assigned admin can resolve reports, suspend a reported account, and later restore it.
-
-Not yet built (see FYP1 Chapter 6 "Future Work" — beyond the core-features pass done here):
-push notifications (FCM), richer admin analytics/search, and refinements
-from usability testing (SUS).
+  counts and seven days of activity. Open a count to filter the queue or search by name, ID or
+  reason. An assigned admin can resolve reports, suspend a reported account, and later restore it.
 
 ## Project structure
 
@@ -79,6 +86,18 @@ firestore.rules            Security rules matching the ERD (users/requests/chats
 On an existing project, publish the latest rules before testing profile photos, meal confirmations,
 or ratings. The new collections are created on first use and do not require a data migration for this
 update. Past chat matches are not counted as completed meals.
+
+### Run local checks
+
+Use Node.js 22.18 or newer and Java 25 for the Firebase emulator. These tests use the
+demo project and a local Firestore instance. They do not deploy rules or use production data.
+
+```bash
+npm ci
+npm run typecheck
+node --test tests/*.test.mjs
+npx --yes firebase-tools@16.0.1 emulators:exec --config firebase.emulator.json --only firestore --project demo-campus-dining "node tests/discover.emulator.mjs 8207 && node tests/meal-plan.emulator.mjs 8207 && node tests/dining.emulator.mjs 8207 && node tests/push.emulator.mjs 8207"
+```
 
 ### Phase 1 data migration (required for existing accounts)
 
@@ -169,7 +188,7 @@ preferences without creating hidden accounts or writing any data until you save.
 
 ### Quality checks
 
-Run the same checks used by GitHub Actions before a demo or push:
+For a quick TypeScript check and web bundle before a demo, run
 
 ```bash
 npm run verify
@@ -196,8 +215,8 @@ Matches the ERD/Data Dictionary in FYP1 Chapter 4, implemented as Firestore coll
 
 ## Known limitations (matches FYP1 Chapter 6 scope)
 
-- No device-level push notifications yet — request outcomes appear in the in-app Updates tab while
-  the app is open.
+- Expo Go and web use the in-app Updates tab. Device alerts require a separate native build and
+  deployed notification functions. Request outcomes remain in Updates.
 - Matching is a simple weighted rule-based score, not a learned/optimized algorithm.
 
 ## Demonstration testing

@@ -2,7 +2,11 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
 import { resolveReport, subscribeToReports, suspendReportedAccount } from '../../services/reportService';
-import { getUsersByIds } from '../../services/userService';
+import { useBuddyProfiles } from '../../components/useBuddyProfiles';
+import { searchReports } from '../../services/adminOverview';
+import { AdminSearch } from './AdminSearch';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import type { AdminStackParamList } from '../../navigation/AdminNavigator';
 import { Button } from '../../components/Button';
 import { LoadError } from '../../components/LoadError';
 import { ScreenHeading } from '../../components/ScreenHeading';
@@ -10,7 +14,7 @@ import { Notice } from '../../components/Notice';
 import { EmptyState } from '../../components/EmptyState';
 import { useConfirmAction } from '../../components/ConfirmAction';
 import { colors } from '../../theme/colors';
-import type { PublicUserProfile, Report } from '../../types';
+import type { Report } from '../../types';
 
 function formatDate(timestamp: number): string {
   return new Date(timestamp).toLocaleDateString(undefined, {
@@ -18,17 +22,17 @@ function formatDate(timestamp: number): string {
   });
 }
 
-export default function AdminReportsScreen() {
+export default function AdminReportsScreen({ route }: NativeStackScreenProps<AdminStackParamList, 'AdminReports'>) {
   const { firebaseUser } = useAuth();
   const [reports, setReports] = useState<Report[]>([]);
-  const [usersById, setUsersById] = useState<Record<string, PublicUserProfile>>({});
+  const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [outcome, setOutcome] = useState('');
   const { confirm, dialog } = useConfirmAction();
   const [resolvingId, setResolvingId] = useState<string | null>(null);
   const [suspendingId, setSuspendingId] = useState<string | null>(null);
-  const [filter, setFilter] = useState<'pending' | 'resolved' | 'all'>('pending');
+  const [filter, setFilter] = useState<'pending' | 'resolved' | 'all'>(route.params?.filter ?? 'pending');
   const [loadError, setLoadError] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
 
@@ -48,16 +52,10 @@ export default function AdminReportsScreen() {
     return unsubscribe;
   }, [retryKey]);
 
-  useEffect(() => {
-    const ids = Array.from(new Set(reports.flatMap((report) => [report.reporter_id, report.reported_user_id])));
-    if (ids.length) getUsersByIds(ids).then(setUsersById).catch(() => setError('Could not load user names.'));
-  }, [reports]);
-
-  const pendingCount = useMemo(() => reports.filter((report) => report.status === 'pending').length, [reports]);
-  const visibleReports = useMemo(
-    () => filter === 'all' ? reports : reports.filter((report) => report.status === filter),
-    [reports, filter]
-  );
+  const usersById = useBuddyProfiles(reports.flatMap(r => [r.reporter_id, r.reported_user_id]), retryKey);
+  const pendingCount = useMemo(() => reports.filter(report => report.status === 'pending').length, [reports]);
+  const selected = useMemo(() => filter === 'all' ? reports : reports.filter(r => r.status === filter), [reports, filter]);
+  const visibleReports = useMemo(() => searchReports(selected, usersById, search), [selected, usersById, search]);
 
   const handleResolve = async (reportId: string) => {
     if (!firebaseUser) return;
@@ -106,11 +104,14 @@ export default function AdminReportsScreen() {
     {error || outcome ? <View style={styles.feedback}><Notice message={error || outcome} tone={error ? 'error' : 'success'} /></View> : null}
     <FlatList
       data={visibleReports}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
       keyExtractor={(item) => item.report_id}
       contentContainerStyle={styles.list}
       ListHeaderComponent={
         <View style={styles.intro}>
           <ScreenHeading title="Reports" icon="flag-outline" />
+          <AdminSearch value={search} onChange={setSearch} count={visibleReports.length} total={selected.length} />
           <View style={styles.filters}>
             {(['pending', 'resolved', 'all'] as const).map((option) => (
               <Pressable
@@ -121,14 +122,16 @@ export default function AdminReportsScreen() {
                 style={[styles.filter, filter === option && styles.filterActive]}
               >
                 <Text style={[styles.filterText, filter === option && styles.filterTextActive]}>
-                  {option === 'all' ? 'All' : option === 'pending' ? `Pending (${pendingCount})` : 'Resolved'}
+                  {option === 'all' ? `All (${reports.length})` : option === 'pending' ? `Pending (${pendingCount})` : `Resolved (${reports.length - pendingCount})`}
                 </Text>
               </Pressable>
             ))}
           </View>
         </View>
       }
-      ListEmptyComponent={<EmptyState icon="flag-outline" title={filter === 'all' ? 'No reports' : `No ${filter} reports`} />}
+      ListEmptyComponent={search.trim()
+        ? <EmptyState icon="search-outline" title="No matching reports" action={{ label: 'Clear search', onPress: () => setSearch('') }} />
+        : <EmptyState icon="flag-outline" title={filter === 'all' ? 'No reports' : `No ${filter} reports`} />}
       renderItem={({ item }) => {
         const reporter = usersById[item.reporter_id]?.display_name ?? 'Unknown student';
         const reported = usersById[item.reported_user_id]?.display_name ?? 'Unknown student';
@@ -157,13 +160,13 @@ const styles = StyleSheet.create({
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 },
   list: { padding: 20, flexGrow: 1, width: '100%', maxWidth: 880, alignSelf: 'center' },
   intro: { paddingBottom: 20 },
-  filters: { flexDirection: 'row', gap: 8, marginTop: 16 },
+  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
   filter: { minHeight: 44, justifyContent: 'center', borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingHorizontal: 11, backgroundColor: colors.card },
   filterActive: { backgroundColor: colors.primarySoft, borderColor: '#BCC8FA' },
   filterText: { color: colors.textMuted, fontSize: 12, fontWeight: '700' },
   filterTextActive: { color: colors.primaryDark },
   card: { backgroundColor: colors.card, borderRadius: 16, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: colors.border },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
   status: { fontSize: 12, fontWeight: '800', color: colors.warning, backgroundColor: colors.warningSoft, paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8 },
   statusResolved: { color: colors.success, backgroundColor: colors.secondarySoft },
   date: { fontSize: 11, color: colors.textMuted },
