@@ -11,6 +11,7 @@ import {
 } from 'firebase/auth';
 import { auth, firestore } from '../config/firebase';
 import { getUserProfile } from '../services/userService';
+import { partnerAccount, type Partner } from '../services/promotions';
 import { ensureUserProfile } from '../services/accountProfile';
 import { isAdmin as checkIsAdmin } from '../services/reportService';
 import { getMySuspension } from '../services/suspensionService';
@@ -20,6 +21,7 @@ import type { UserProfile } from '../types';
 interface AuthContextValue {
   firebaseUser: User | null;
   profile: UserProfile | null;
+  partner: Partner | null;
   initializing: boolean;
   isAdmin: boolean;
   accountSuspended: boolean;
@@ -29,7 +31,7 @@ interface AuthContextValue {
   phoneAlerts: ReturnType<typeof usePhoneAlerts>;
   refreshProfile: () => Promise<void>;
   retryProfile: () => Promise<void>;
-  register: (email: string, password: string, displayName: string) => Promise<void>;
+  register: (email: string, password: string, displayName: string, address?: string) => Promise<void>;
   login: (identifier: string, password: string) => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
   sendVerificationEmail: () => Promise<void>;
@@ -48,6 +50,7 @@ function adminLoginError(code: 'admin-login/not-configured' | 'admin-login/not-a
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
+  const [partner, setPartner] = useState<Partner | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [initializing, setInitializing] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -57,7 +60,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const pendingAdminLogin = useRef<Promise<string> | null>(null);
 
   const [verificationFailed, setVerificationFailed] = useState(false);
-  const registration = useRef<{ email: string; displayName: string } | null>(null);
+  const registration = useRef<{ email: string; displayName: string; address?: string } | null>(null);
   const loadVersion = useRef(0);
   const phoneAlerts = usePhoneAlerts(!initializing && !isAdmin && !accountSuspended ? profile?.user_id : undefined);
 
@@ -76,6 +79,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       const signup = registration.current?.email === user.email?.toLowerCase() ? registration.current : null;
+      const business = await partnerAccount(firestore, user.uid, signup?.address ? {
+        name: signup.displayName, address: signup.address, email: signup.email,
+      } : undefined);
+      if (!isCurrent()) return;
+      setPartner(business);
+      if (business) {
+        setProfile(null);
+        setProfileError(null);
+        setIsAdmin(false);
+        if (signup) {
+          registration.current = null;
+          void sendEmailVerification(user).catch(() => {
+            if (auth.currentUser === user) setVerificationFailed(true);
+          });
+        }
+        return;
+      }
       let loaded = signup ? null : await getUserProfile(user.uid);
       if (!isCurrent()) return;
       if (!loaded) {
@@ -123,6 +143,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setVerificationFailed(false);
       if (!user) {
         ++loadVersion.current;
+        setPartner(null);
         registration.current = null;
         setProfile(null);
         setIsAdmin(false);
@@ -154,10 +175,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [firebaseUser, loadProfile]);
 
   const register = useCallback(
-    async (email: string, password: string, displayName: string) => {
+    async (email: string, password: string, displayName: string, address?: string) => {
       // Firebase can notify the observer before account creation resolves.
       // Only that observer creates the profile, including on a later retry.
-      const signup = { email: email.trim().toLowerCase(), displayName: displayName.trim() };
+      const signup = { email: email.trim().toLowerCase(), displayName: displayName.trim(), address: address?.trim() };
       registration.current = signup;
       try {
         const { user } = await createUserWithEmailAndPassword(auth, signup.email, password);
@@ -213,6 +234,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await firebaseUser.reload();
     if (auth.currentUser?.uid !== firebaseUser.uid) throw new Error('The signed-in account changed.');
     const verified = auth.currentUser.emailVerified;
+    if (verified) await firebaseUser.getIdToken(true);
     setEmailVerified(verified);
     if (verified) setVerificationFailed(false);
     return verified;
@@ -226,7 +248,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ firebaseUser, profile, phoneAlerts, initializing, isAdmin, accountSuspended, emailVerified, verificationFailed, profileError, refreshProfile, retryProfile, register, login, resetPassword, sendVerificationEmail, refreshEmailVerification, logout }}
+      value={{ firebaseUser, profile, partner, phoneAlerts, initializing, isAdmin, accountSuspended, emailVerified, verificationFailed, profileError, refreshProfile, retryProfile, register, login, resetPassword, sendVerificationEmail, refreshEmailVerification, logout }}
     >
       {children}
     </AuthContext.Provider>

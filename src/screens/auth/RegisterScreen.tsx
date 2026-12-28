@@ -7,12 +7,15 @@ import { PasswordField } from '../../components/PasswordField';
 import { Button } from '../../components/Button';
 import { colors } from '../../theme/colors';
 import { AuthFrame } from '../../components/AuthFrame';
+import { Choices } from '../offers/OfferUI';
 import type { AuthStackParamList } from '../../navigation/AuthStack';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Register'>;
 
 export default function RegisterScreen({ navigation }: Props) {
   const { register } = useAuth();
+  const [restaurant, setRestaurant] = useState(false);
+  const [address, setAddress] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -23,12 +26,12 @@ export default function RegisterScreen({ navigation }: Props) {
   const handleRegister = async () => {
     const normalizedName = displayName.trim();
     const normalizedEmail = email.trim().toLowerCase();
-    if (!normalizedName || !normalizedEmail || !password) {
+    if (!normalizedName || !normalizedEmail || !password || (restaurant && !address.trim())) {
       setError('Please fill in all fields.');
       return;
     }
     if (normalizedName.length < 2 || normalizedName.length > 50) {
-      setError('Display name must be between 2 and 50 characters.');
+      setError('Name must be between 2 and 50 characters.');
       return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
@@ -46,7 +49,7 @@ export default function RegisterScreen({ navigation }: Props) {
     setError('');
     setLoading(true);
     try {
-      await register(normalizedEmail, password, normalizedName);
+      await register(normalizedEmail, password, normalizedName, restaurant ? address.trim() : undefined);
     } catch (err: any) {
       setError(
         err?.code === 'auth/email-already-in-use'
@@ -62,9 +65,14 @@ export default function RegisterScreen({ navigation }: Props) {
 
   return (
     <AuthFrame mode="register">
+          <Choices options={['Student', 'Restaurant'] as const} selected={restaurant ? 'Restaurant' : 'Student'}
+            select={value => {
+              if (loading || (value === 'Restaurant') === restaurant) return;
+              setRestaurant(value === 'Restaurant'); setError(''); setDisplayName('');
+            }} />
           <TextField
-            label="Display Name"
-            placeholder="Name other students see"
+            label={restaurant ? 'Restaurant name' : 'Display Name'}
+            placeholder={restaurant ? 'Public business name' : 'Name other students see'}
             value={displayName}
             maxLength={50}
             onChangeText={(value) => {
@@ -72,9 +80,11 @@ export default function RegisterScreen({ navigation }: Props) {
               setError('');
             }}
           />
+          {restaurant ? <TextField label="Restaurant address" placeholder="Branch, street and town"
+            value={address} onChangeText={setAddress} maxLength={140} /> : null}
           <TextField
-            label="University Email"
-            placeholder="you@student.mmu.edu.my"
+            label={restaurant ? 'Business email' : 'University Email'}
+            placeholder={restaurant ? 'owner@restaurant.com' : 'you@student.mmu.edu.my'}
             autoCapitalize="none"
             keyboardType="email-address"
             value={email}
@@ -102,7 +112,8 @@ export default function RegisterScreen({ navigation }: Props) {
             }}
           />
           {error ? <Text accessibilityRole="alert" style={styles.errorText}>{error}</Text> : null}
-          <Button title="Sign Up" onPress={handleRegister} loading={loading} />
+          {restaurant ? <Text style={styles.note}>Use a separate business account. Verify your email and wait for approval before submitting offers.</Text> : null}
+          <Button title={restaurant ? 'Apply as a restaurant' : 'Sign Up'} onPress={handleRegister} loading={loading} />
           <Button
             title="Already have an account? Log in"
             variant="quiet"
@@ -114,6 +125,7 @@ export default function RegisterScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
+  note: { color: colors.textMuted, lineHeight: 20, marginBottom: 12 },
   errorText: {
     color: colors.danger,
     fontSize: 13,

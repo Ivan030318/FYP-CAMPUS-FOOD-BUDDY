@@ -12,6 +12,7 @@ import { colors } from '../../theme/colors';
 import { Ionicons } from '@expo/vector-icons';
 import { LoadError } from '../../components/LoadError';
 import { ScreenHeading } from '../../components/ScreenHeading';
+import { OffersPreview } from '../offers/StudentOffers';
 import { EmptyState } from '../../components/EmptyState';
 import type { MainTabParamList } from '../../navigation/MainTabs';
 import type { Chat, FoodBuddyRequest } from '../../types';
@@ -141,7 +142,10 @@ export default function UpdatesScreen() {
       keyExtractor={(item) => item.id}
       contentContainerStyle={styles.list}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
-      ListHeaderComponent={<View style={[styles.intro, { paddingTop: insets.top + 14 }]}><ScreenHeading title="Updates" icon="notifications-outline" /></View>}
+      ListHeaderComponent={<View style={[styles.intro, { paddingTop: insets.top + 14 }]}>
+        <ScreenHeading title="Updates" icon="notifications-outline" />
+        <OffersPreview open={() => navigation.navigate('ProfileTab', { screen: 'Offers', initial: false, params: { wallet: false } })} />
+      </View>}
       ListEmptyComponent={<EmptyState icon="notifications-outline" title="You’re all caught up" />}
       renderItem={({ item }) => {
         const other = usersById[item.otherUserId];

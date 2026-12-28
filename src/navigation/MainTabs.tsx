@@ -12,6 +12,7 @@ import RequestProfileScreen from '../screens/requests/RequestProfileScreen';
 import ChatListScreen from '../screens/chat/ChatListScreen';
 import ChatRoomScreen from '../screens/chat/ChatRoomScreen';
 import ProfileScreen from '../screens/profile/ProfileScreen';
+import { StudentOffers } from '../screens/offers/StudentOffers';
 import EditProfileScreen from '../screens/profile/EditProfileScreen';
 import DiningHistoryScreen from '../screens/history/DiningHistoryScreen';
 import BlockedUsersScreen from '../screens/profile/BlockedUsersScreen';
@@ -43,6 +44,7 @@ export type RequestsStackParamList = {
 
 export type ProfileStackParamList = {
   ProfileHome: undefined;
+  Offers: { wallet?: boolean } | undefined;
   Settings: undefined;
   EditProfile: { selectedRestaurant?: string } | undefined;
   DiningHistory: undefined;
@@ -130,6 +132,7 @@ function ProfileStack() {
         component={DiningHistoryScreen}
         options={{ title: 'Dining History' }}
       />
+      <ProfileStackNav.Screen name="Offers" component={StudentOffers} options={{ title: 'Offers & coupons' }} />
       <ProfileStackNav.Screen name="BlockedUsers" component={BlockedUsersScreen} options={{ title: 'Blocked Users' }} />
     </ProfileStackNav.Navigator>
   );

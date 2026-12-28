@@ -57,6 +57,12 @@ export default function ProfileScreen({ navigation }: Props) {
       <Detail icon="restaurant-outline" label="Food" value={foods} onEdit={edit} />
       <Detail icon="location-outline" label="Usual spot" value={profile.dining_location.trim()} onEdit={edit} />
     </View>
+    <Pressable accessibilityRole="button" onPress={() => navigation.navigate('Offers', { wallet: true })}
+      style={({ pressed }) => [styles.row, styles.history, pressed && people.pressed]}>
+      <Ionicons name="ticket-outline" size={19} color={ink} />
+      <Text style={styles.historyLabel}>My coupons</Text>
+      <Ionicons name="chevron-forward" size={17} color={colors.textMuted} />
+    </Pressable>
     <Pressable accessibilityRole="button" onPress={() => navigation.navigate('DiningHistory')}
       style={({ pressed }) => [styles.row, styles.history, pressed && people.pressed]}>
       <Ionicons name="calendar-outline" size={19} color={ink} />

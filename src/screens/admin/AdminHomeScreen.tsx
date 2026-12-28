@@ -75,7 +75,7 @@ export default function AdminHomeScreen({ navigation }: Props) {
       <View style={styles.header}>
         <CampusBrand reversed />
         <Text accessibilityRole="header" style={styles.title}>Admin Console</Text>
-        <Text style={styles.subtitle}>Reports and account safety</Text>
+        <Text style={styles.subtitle}>Community safety and restaurant partners</Text>
       </View>
 
       <View style={styles.statsRow}>
@@ -127,6 +127,14 @@ export default function AdminHomeScreen({ navigation }: Props) {
       </View>
 
       <Text accessibilityRole="header" style={styles.sectionTitle}>Manage</Text>
+      <Pressable accessibilityRole="button" style={styles.moduleCard} onPress={() => navigation.navigate('Promotions')}>
+        <View style={styles.moduleIcon}><Feather name="tag" size={21} color={colors.primary} /></View>
+        <View style={styles.moduleText}>
+          <Text style={styles.moduleTitle}>Restaurants & offers</Text>
+          <Text style={styles.moduleSubtitle}>Review partners, publish ads and issue coupons.</Text>
+        </View>
+        <Feather name="chevron-right" size={20} color={colors.textMuted} />
+      </Pressable>
       <Pressable accessibilityRole="button" style={styles.moduleCard} onPress={() => navigation.navigate('AdminReports')}>
         <View style={styles.moduleIcon}><Feather name="shield" size={21} color={colors.primary} /></View>
         <View style={styles.moduleText}>

@@ -79,7 +79,7 @@ export default function LoginScreen({ navigation }: Props) {
           <TextField
             label="Email or admin username"
             accessibilityLabel="Email or admin username"
-            placeholder="you@student.mmu.edu.my or admin"
+            placeholder="Student or restaurant email, or admin"
             autoCapitalize="none"
             autoComplete="username"
             autoCorrect={false}
@@ -115,7 +115,7 @@ export default function LoginScreen({ navigation }: Props) {
             style={styles.resetButton}
           />
           <Button
-            title="Create an account"
+            title="Sign up as a student or restaurant"
             variant="outline"
             onPress={() => navigation.navigate('Register')}
             disabled={loading || resetting}

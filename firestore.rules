@@ -9,9 +9,13 @@ service cloud.firestore {
       return isSignedIn()
         && exists(/databases/$(database)/documents/adminUsers/$(request.auth.uid));
     }
-    function isActiveUser() {
+    function enabledAccount() {
       return isSignedIn()
         && !exists(/databases/$(database)/documents/accountSuspensions/$(request.auth.uid));
+    }
+    function isActiveUser() {
+      return enabledAccount()
+        && !exists(/databases/$(database)/documents/partners/$(request.auth.uid));
     }
     function isBlockedBetween(firstUid, secondUid) {
       return exists(/databases/$(database)/documents/blocks/$(firstUid + '_' + secondUid))
@@ -377,6 +381,96 @@ service cloud.firestore {
         return isRatingMeal(old, request.resource.data) && !isBlockedBetween(request.auth.uid, other)
           && statsChangedBy(other, mealId, 0, 1, request.resource.data.scores[request.auth.uid]);
       }
+    }
+
+    function approvedPartner(uid) {
+      return !exists(/databases/$(database)/documents/accountSuspensions/$(uid))
+        && get(/databases/$(database)/documents/partners/$(uid)).data.status == 'approved';
+    }
+    function validText(value, limit) {
+      return value is string && value.size() > 0 && value.size() <= limit;
+    }
+    match /partners/{uid} {
+      allow get: if isSelf(uid) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isSelf(uid) && enabledAccount() && !isAdmin()
+        && !existsAfter(/databases/$(database)/documents/users/$(uid))
+        && request.resource.data.keys().hasOnly(['name', 'address', 'email', 'status', 'createdAt'])
+        && request.resource.data.email == request.auth.token.email
+        && validText(request.resource.data.name, 50)
+        && validText(request.resource.data.address, 140)
+        && request.resource.data.createdAt == request.time && request.resource.data.status == 'pending';
+      allow update: if enabledAccount() && isAdmin() && uid != request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && resource.data.status == 'pending' && request.resource.data.status in ['approved', 'declined'];
+    }
+
+    match /promotions/{id} {
+      function validSource(p) {
+        return (p.owner == 'platform' && isAdmin())
+          || (p.owner != 'platform' && approvedPartner(p.owner)
+            && p.name == get(/databases/$(database)/documents/partners/$(p.owner)).data.name
+            && p.address == get(/databases/$(database)/documents/partners/$(p.owner)).data.address);
+      }
+      function validPromotion(p) {
+        return p.keys().hasOnly(['owner', 'name', 'address', 'title', 'terms', 'kind', 'area', 'endsAt', 'status', 'createdAt'])
+          && validText(p.name, 50) && validText(p.address, 140)
+          && validText(p.title, 65) && validText(p.terms, 300)
+          && p.area in ['All campuses', 'Cyberjaya', 'Melaka'] && p.kind in ['coupon', 'ad']
+          && p.createdAt == request.time && p.endsAt is int && p.endsAt > request.time.toMillis()
+          && p.endsAt <= request.time.toMillis() + 31622400000
+          && ((isAdmin() && p.status == 'live')
+            || (p.owner == request.auth.uid && p.status == 'pending' && request.auth.token.email_verified == true))
+          && validSource(p);
+      }
+      allow read: if enabledAccount() && (isAdmin() || resource.data.owner == request.auth.uid
+        || (resource.data.status == 'live' && isActiveUser()));
+      allow create: if enabledAccount() && validPromotion(request.resource.data);
+      allow update: if enabledAccount()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && ((isAdmin() && resource.data.status == 'pending'
+          && (request.resource.data.status == 'declined' || (request.resource.data.status == 'live'
+            && resource.data.endsAt > request.time.toMillis() && validSource(resource.data))))
+          || ((isAdmin() || (resource.data.owner == request.auth.uid && approvedPartner(request.auth.uid)))
+            && resource.data.status in ['live', 'pending'] && request.resource.data.status == 'closed'));
+    }
+
+    // One immutable receipt per account and promotion. Both documents must be created together.
+    match /couponReceipts/{uid}/items/{id} {
+      function pairedCode(code) {
+        let path = /databases/$(database)/documents/couponCodes/$(code);
+        return !exists(path) && getAfter(path).data.student == uid && getAfter(path).data.promotionId == id;
+      }
+      allow get: if isSelf(uid) && isActiveUser();
+      allow create: if isSelf(uid) && isActiveUser()
+        && request.resource.data.keys().hasOnly(['code']) && pairedCode(request.resource.data.code);
+    }
+    match /couponCodes/{code} {
+      function issuer(owner) {
+        return owner == 'platform' ? isAdmin() : (owner == request.auth.uid
+          && request.auth.token.email_verified == true && approvedPartner(owner));
+      }
+      function validClaim(c) {
+        let p = get(/databases/$(database)/documents/promotions/$(c.promotionId)).data;
+        let receipt = /databases/$(database)/documents/couponReceipts/$(request.auth.uid)/items/$(c.promotionId);
+        return c.keys().hasOnly(['student', 'promotionId', 'offer', 'usedAt', 'claimedAt'])
+          && c.student == request.auth.uid && c.usedAt == null && c.claimedAt == request.time
+          && code.matches('[A-Z0-9]{12}') && !exists(receipt) && getAfter(receipt).data.code == code
+          && c.offer == p && p.kind == 'coupon' && p.status == 'live' && p.endsAt > request.time.toMillis()
+          && (p.owner == 'platform' || approvedPartner(p.owner));
+      }
+      allow create: if isActiveUser() && !isAdmin()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && validClaim(request.resource.data);
+      allow get: if enabledAccount() && (resource.data.student == request.auth.uid || issuer(resource.data.offer.owner));
+      allow list: if isActiveUser() && resource.data.student == request.auth.uid;
+      // Stopping distribution preserves previously issued coupons until their original expiry.
+      allow update: if enabledAccount() && issuer(resource.data.offer.owner)
+        && !exists(/databases/$(database)/documents/accountSuspensions/$(resource.data.student))
+        && resource.data.usedAt == null && resource.data.offer.endsAt > request.time.toMillis()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedAt', 'cardChecked'])
+        && request.resource.data.cardChecked == true
+        && request.resource.data.usedAt == request.time;
     }
 
     match /adminUsers/{uid} {

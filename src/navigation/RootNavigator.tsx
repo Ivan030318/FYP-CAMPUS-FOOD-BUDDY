@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import AuthStack from './AuthStack';
 import MainTabs from './MainTabs';
 import AdminNavigator from './AdminNavigator';
+import { MerchantHome } from '../screens/offers/PromotionConsole';
 import { colors } from '../theme/colors';
 import { LoadError } from '../components/LoadError';
 import { AccountSuspended } from '../components/AccountSuspended';
@@ -15,7 +16,7 @@ const theme = { ...DefaultTheme, colors: {
 } };
 
 export default function RootNavigator() {
-  const { firebaseUser, initializing, isAdmin, accountSuspended, profileError, retryProfile, logout } = useAuth();
+  const { firebaseUser, initializing, isAdmin, partner, accountSuspended, profileError, retryProfile, logout } = useAuth();
 
   if (initializing) {
     return (
@@ -32,7 +33,8 @@ export default function RootNavigator() {
   }
 
   return (
-    <NavigationContainer theme={theme}>{firebaseUser ? (isAdmin ? <AdminNavigator /> : <MainTabs />) : <AuthStack />}</NavigationContainer>
+    <NavigationContainer theme={theme}>{!firebaseUser ? <AuthStack /> : isAdmin ? <AdminNavigator />
+      : partner ? <MerchantHome /> : <MainTabs />}</NavigationContainer>
   );
 }
 
