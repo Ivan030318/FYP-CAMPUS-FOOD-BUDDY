@@ -41,7 +41,7 @@
     "migrate:profiles": "node scripts/migrate-user-profiles.mjs",
     "doctor": "npx expo-doctor",
     "typecheck": "tsc --noEmit",
-    "build:web": "expo export --platform web --output-dir dist",
+    "build:web": "expo export --platform web --output-dir dist && node scripts/web-portals.mjs",
     "verify": "npm run typecheck && npm run build:web"
   },
   "private": true

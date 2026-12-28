@@ -11,6 +11,7 @@ import {
 } from 'firebase/auth';
 import { auth, firestore } from '../config/firebase';
 import { getUserProfile } from '../services/userService';
+import { verifyPortal, type Portal } from '../services/accessPortal';
 import { partnerAccount, type Partner } from '../services/promotions';
 import { ensureUserProfile } from '../services/accountProfile';
 import { isAdmin as checkIsAdmin } from '../services/reportService';
@@ -32,7 +33,7 @@ interface AuthContextValue {
   refreshProfile: () => Promise<void>;
   retryProfile: () => Promise<void>;
   register: (email: string, password: string, displayName: string, address?: string) => Promise<void>;
-  login: (identifier: string, password: string) => Promise<void>;
+  login: (identifier: string, password: string, portal: Portal) => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
   sendVerificationEmail: () => Promise<void>;
   refreshEmailVerification: () => Promise<boolean>;
@@ -43,10 +44,9 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 export const ADMIN_USERNAME = 'admin';
 const adminLoginEmail = process.env.EXPO_PUBLIC_ADMIN_LOGIN_EMAIL?.trim().toLowerCase();
+export const adminAliasEnabled = !!adminLoginEmail;
 
-function adminLoginError(code: 'admin-login/not-configured' | 'admin-login/not-authorized') {
-  return Object.assign(new Error(code), { code });
-}
+type CheckedLogin = { uid: string; admin: boolean; partner: Partner | null };
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
@@ -57,14 +57,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [accountSuspended, setAccountSuspended] = useState(false);
   const [emailVerified, setEmailVerified] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
-  const pendingAdminLogin = useRef<Promise<string> | null>(null);
+  const pendingLogin = useRef<Promise<CheckedLogin> | null>(null);
 
   const [verificationFailed, setVerificationFailed] = useState(false);
   const registration = useRef<{ email: string; displayName: string; address?: string } | null>(null);
   const loadVersion = useRef(0);
   const phoneAlerts = usePhoneAlerts(!initializing && !isAdmin && !accountSuspended ? profile?.user_id : undefined);
 
-  const loadProfile = useCallback(async (user: User, roleVerified = false) => {
+  const loadProfile = useCallback(async (user: User, checked?: CheckedLogin) => {
     const version = ++loadVersion.current;
     const isCurrent = () => version === loadVersion.current && auth.currentUser?.uid === user.uid;
     try {
@@ -79,11 +79,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       const signup = registration.current?.email === user.email?.toLowerCase() ? registration.current : null;
-      const business = await partnerAccount(firestore, user.uid, signup?.address ? {
+      const business = checked ? checked.partner : await partnerAccount(firestore, user.uid, signup?.address ? {
         name: signup.displayName, address: signup.address, email: signup.email,
       } : undefined);
       if (!isCurrent()) return;
+      const admin = checked ? checked.admin : !business && await checkIsAdmin(user.uid, 'server');
+      if (!isCurrent()) return;
       setPartner(business);
+      if (admin) {
+        setProfile(null);
+        setProfileError(null);
+        setIsAdmin(true);
+        return;
+      }
       if (business) {
         setProfile(null);
         setProfileError(null);
@@ -103,11 +111,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         loaded = await ensureUserProfile(firestore, user.uid, user.email, signup?.displayName ?? user.displayName);
       }
       if (!isCurrent()) return;
-      const admin = roleVerified || await checkIsAdmin(user.uid).catch(() => false);
-      if (!isCurrent()) return;
       setProfile(loaded);
       setProfileError(null);
-      setIsAdmin(admin);
+      setIsAdmin(false);
 
       if (signup && registration.current === signup) {
         registration.current = null;
@@ -127,15 +133,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let active = true;
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      const adminCheck = pendingAdminLogin.current;
-      let roleVerified = false;
-      if (user && adminCheck) {
-        try {
-          roleVerified = (await adminCheck) === user.uid;
-        } catch {
-          return;
-        }
-        if (!roleVerified) return;
+      // Firebase can notify before signIn resolves. Never open a dashboard
+      // or repair a student profile while the portal check is in flight.
+      const pending = pendingLogin.current;
+      let checked: CheckedLogin | undefined;
+      if (user && pending) {
+        try { checked = await pending; } catch { return; }
+        if (checked.uid !== user.uid) return;
       }
       if (!active || auth.currentUser !== user) return;
       setFirebaseUser(user);
@@ -153,7 +157,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       setInitializing(true);
-      await loadProfile(user, roleVerified);
+      await loadProfile(user, checked);
       if (active && auth.currentUser === user) setInitializing(false);
     });
     return () => {
@@ -192,30 +196,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  const login = useCallback(async (identifier: string, password: string) => {
+  const login = useCallback(async (identifier: string, password: string, portal: Portal) => {
     const normalized = identifier.trim().toLowerCase();
-    if (normalized !== ADMIN_USERNAME) {
-      await signInWithEmailAndPassword(auth, normalized, password);
-      return;
-    }
-    if (!adminLoginEmail) throw adminLoginError('admin-login/not-configured');
+    const alias = portal === 'admin' && normalized === ADMIN_USERNAME;
+    const email = alias ? adminLoginEmail : normalized;
+    if (!email) throw Object.assign(new Error('Missing admin email'), { code: 'admin-login/not-configured' });
+    if (pendingLogin.current) throw new Error('Sign in already in progress');
 
-    const approval = signInWithEmailAndPassword(auth, adminLoginEmail, password).then(async ({ user }) => {
-      try {
-        if (!await checkIsAdmin(user.uid, 'server')) {
-          throw adminLoginError('admin-login/not-authorized');
-        }
-        return user.uid;
-      } catch (error) {
-        await firebaseSignOut(auth);
-        throw error;
-      }
+    const approval = signInWithEmailAndPassword(auth, email, password).then(async ({ user }) => {
+      const role = await verifyPortal(portal,
+        () => checkIsAdmin(user.uid, 'server'),
+        () => partnerAccount(firestore, user.uid),
+        async () => { if (auth.currentUser === user) await firebaseSignOut(auth); });
+      return { uid: user.uid, ...role };
     });
-    pendingAdminLogin.current = approval;
+    pendingLogin.current = approval;
     try {
       await approval;
     } finally {
-      if (pendingAdminLogin.current === approval) pendingAdminLogin.current = null;
+      pendingLogin.current = null;
     }
   }, []);
 

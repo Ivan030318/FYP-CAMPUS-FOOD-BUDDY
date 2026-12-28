@@ -7,14 +7,14 @@ import { PasswordField } from '../../components/PasswordField';
 import { Button } from '../../components/Button';
 import { colors } from '../../theme/colors';
 import { AuthFrame } from '../../components/AuthFrame';
-import { Choices } from '../offers/OfferUI';
 import type { AuthStackParamList } from '../../navigation/AuthStack';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Register'>;
 
-export default function RegisterScreen({ navigation }: Props) {
+export default function RegisterScreen({ navigation, route }: Props) {
   const { register } = useAuth();
-  const [restaurant, setRestaurant] = useState(false);
+  const { portal } = route.params;
+  const restaurant = portal === 'restaurant';
   const [address, setAddress] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
@@ -64,12 +64,7 @@ export default function RegisterScreen({ navigation }: Props) {
   };
 
   return (
-    <AuthFrame mode="register">
-          <Choices options={['Student', 'Restaurant'] as const} selected={restaurant ? 'Restaurant' : 'Student'}
-            select={value => {
-              if (loading || (value === 'Restaurant') === restaurant) return;
-              setRestaurant(value === 'Restaurant'); setError(''); setDisplayName('');
-            }} />
+    <AuthFrame mode="register" portal={portal}>
           <TextField
             label={restaurant ? 'Restaurant name' : 'Display Name'}
             placeholder={restaurant ? 'Public business name' : 'Name other students see'}
@@ -113,7 +108,7 @@ export default function RegisterScreen({ navigation }: Props) {
           />
           {error ? <Text accessibilityRole="alert" style={styles.errorText}>{error}</Text> : null}
           {restaurant ? <Text style={styles.note}>Use a separate business account. Verify your email and wait for approval before submitting offers.</Text> : null}
-          <Button title={restaurant ? 'Apply as a restaurant' : 'Sign Up'} onPress={handleRegister} loading={loading} />
+          <Button style={restaurant ? { backgroundColor: colors.secondary } : undefined} title={restaurant ? 'Submit application' : 'Create student account'} onPress={handleRegister} loading={loading} />
           <Button
             title="Already have an account? Log in"
             variant="quiet"
