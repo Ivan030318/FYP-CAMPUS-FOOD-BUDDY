@@ -1,6 +1,8 @@
 import type { FoodBuddyRequest, PublicUserProfile, UserProfile } from '../types';
 
 export interface MatchCandidate {
+  areaLabel: string;
+  distanceKm: number;
   previousChatId?: string;
   profile: PublicUserProfile;
   /** Explainable 0–100 compatibility score. */
@@ -19,11 +21,47 @@ export function specificFoods(profile: PublicUserProfile): string[] {
   return profile.food_preferences.filter(food => food !== 'No Specific Preference');
 }
 
-/**
- * Explainable rule-based matching. Meal time is weighted most heavily because it is the
- * hardest constraint for arranging a shared meal; food preference and location follow.
- */
-export function scoreMatch(current: UserProfile, candidate: PublicUserProfile): MatchCandidate {
+export const radii = [1, 3, 5, 10] as const;
+export type Radius = typeof radii[number];
+export const campuses = {
+  cyberjaya: { name: 'MMU Cyberjaya', latitude: 2.926, longitude: 101.642 },
+  melaka: { name: 'MMU Melaka', latitude: 2.249, longitude: 102.277 },
+};
+export type Campus = keyof typeof campuses;
+export type DiscoveryArea = { campus: Campus } | { latCell: number; lonCell: number };
+export type TimedArea = DiscoveryArea & { updatedAt: number };
+export const areaLifetime = 86_400_000;
+
+// Round on device. Never send a device position to Firestore.
+export function approximateArea(latitude: number, longitude: number): DiscoveryArea {
+  if (!Number.isFinite(latitude) || Math.abs(latitude) > 90 ||
+      !Number.isFinite(longitude) || Math.abs(longitude) > 180) throw new Error('Invalid position');
+  return { latCell: Math.round(latitude * 200), lonCell: Math.round(longitude * 200) };
+}
+
+export function isCurrentArea(area: TimedArea | undefined, now = Date.now()): area is TimedArea {
+  if (!area) return false;
+  if ('campus' in area) return Object.prototype.hasOwnProperty.call(campuses, area.campus);
+  return Number.isInteger(area.latCell) && Math.abs(area.latCell) <= 18000
+    && Number.isInteger(area.lonCell) && Math.abs(area.lonCell) <= 36000
+    && area.updatedAt + areaLifetime > now;
+}
+
+function center(area: DiscoveryArea) {
+  return 'campus' in area ? campuses[area.campus] :
+    { latitude: area.latCell / 200, longitude: area.lonCell / 200 };
+}
+
+export function distanceKm(from: DiscoveryArea, to: DiscoveryArea) {
+  const a = center(from), b = center(to);
+  const rad = Math.PI / 180;
+  const h = Math.sin((a.latitude - b.latitude) * rad / 2) ** 2
+    + Math.cos(a.latitude * rad) * Math.cos(b.latitude * rad)
+    * Math.sin((a.longitude - b.longitude) * rad / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(Math.min(1, h)));
+}
+
+export function scoreMatch(current: UserProfile, candidate: PublicUserProfile, km: number) {
   const foods = specificFoods(current);
   const sharedFoodPreferences = candidate.food_preferences.filter(food => foods.includes(food));
   const sharedMealTimes = candidate.available_meal_times.filter((t) =>
@@ -35,15 +73,15 @@ export function scoreMatch(current: UserProfile, candidate: PublicUserProfile): 
   const sameDiningLocation = compareLocation && currentSpot === candidateSpot;
 
   const mealTimeScore = current.available_meal_times.length
-    ? (sharedMealTimes.length / current.available_meal_times.length) * 50
+    ? (sharedMealTimes.length / current.available_meal_times.length) * 40
     : 0;
   const foodPreferenceScore = foods.length
     ? (sharedFoodPreferences.length / foods.length) * 30
     : 0;
-  const locationScore = sameDiningLocation ? 20 : 0;
-  const possibleScore = compareLocation ? 100 : 80;
-  const score = Math.round(Math.min(100, (mealTimeScore + foodPreferenceScore + locationScore) / possibleScore * 100));
-
+  const proximityScore = Math.max(0, 20 - 2 * km);
+  const possibleScore = compareLocation ? 100 : 90;
+  const total = mealTimeScore + foodPreferenceScore + proximityScore + (sameDiningLocation ? 10 : 0);
+  const score = Math.round(Math.min(100, total / possibleScore * 100));
   return { profile: candidate, score, sharedFoodPreferences, sharedMealTimes, sameDiningLocation };
 }
 
@@ -68,12 +106,26 @@ export function requestedBuddyIds(uid: string, requests: FoodBuddyRequest[]): st
 export function buildMatchList(
   current: UserProfile,
   others: PublicUserProfile[],
-  excludedUserIds: string[] = []
+  areas: ReadonlyMap<string, TimedArea>,
+  radius: Radius,
+  excludedUserIds: string[] = [],
+  now = Date.now(),
 ): MatchCandidate[] {
+  const origin = areas.get(current.user_id);
+  if (!isCurrentArea(origin, now)) return [];
   const excluded = new Set([current.user_id, ...current.blocked_users, ...excludedUserIds]);
-  return others
-    .filter(user => !excluded.has(user.user_id))
-    .map((u) => scoreMatch(current, u))
-    .filter((candidate) => candidate.score >= 25)
-    .sort((a, b) => b.score - a.score);
+  const results: MatchCandidate[] = [];
+  for (const user of others) {
+    if (excluded.has(user.user_id)) continue;
+    const area = areas.get(user.user_id);
+    if (!isCurrentArea(area, now)) continue;
+    const km = distanceKm(origin, area);
+    if (!(km <= radius)) continue;
+    const match = scoreMatch(current, user, km);
+    if (match.score < 25 || !(match.sharedMealTimes.length || match.sharedFoodPreferences.length)) continue;
+    const areaLabel = 'campus' in area ? campuses[area.campus].name
+      : km < 1 ? 'Under 1 km away' : `≈ ${km.toFixed(1)} km away`;
+    results.push({ ...match, distanceKm: km, areaLabel });
+  }
+  return results.sort((a, b) => b.score - a.score || a.distanceKm - b.distanceKm);
 }

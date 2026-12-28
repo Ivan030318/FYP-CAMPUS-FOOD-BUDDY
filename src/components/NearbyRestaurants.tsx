@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
+import { getPosition } from '../services/currentPosition';
 import { colors } from '../theme/colors';
 import { MAX_MEAL_OPTIONS, restaurantKey, type Restaurant } from '../services/mealPlan';
 import { createRestaurantSearch, distanceInMeters, makePinnedPlace, restaurantsNearSpot, SEARCH_RADIUS, type MapViewport, type NearbyPlace, type Point } from '../services/nearbyPlaces';
@@ -37,19 +38,6 @@ export function NearbyRestaurants({ onSelect, onSelectMany, buttonTitle = 'Find 
       </SafeAreaProvider> : null}
     </Modal>
   </>;
-}
-
-async function getPosition(): Promise<Point> {
-  const permission = await Location.requestForegroundPermissionsAsync();
-  if (!permission.granted) throw new Error('Allow location access to see what’s nearby.');
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    const location = await Promise.race([
-      Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
-      new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('Could not get your location in time. Check that location services are on, then try again.')), 12_000); }),
-    ]);
-    return { latitude: location.coords.latitude, longitude: location.coords.longitude };
-  } finally { if (timer) clearTimeout(timer); }
 }
 
 function RestaurantPicker({ topInset, bottomInset, autoLocate, close, onSelect, onSelectMany }: {

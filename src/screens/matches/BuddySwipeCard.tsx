@@ -44,7 +44,7 @@ export function BuddySwipeCard({ candidate, next, portraitSize, compact, busy, s
         importantForAccessibility={behind ? 'no-hide-descendants' : 'auto'} aria-hidden={behind}
         style={[styles.shell, behind ? [styles.back, back] : front]}>
         <Pressable disabled={behind || busy} accessibilityRole="button"
-          accessibilityLabel={[`View ${profile.display_name}'s profile`, profile.age, profile.course, profile.bio, profile.dining_location,
+          accessibilityLabel={[`View ${profile.display_name}'s profile`, profile.age, profile.course, profile.bio, item.areaLabel, profile.dining_location,
             item.previousChatId && 'Dined together before', highlights.meal.label, highlights.food,
             `${item.score}% match`].filter(Boolean).join('. ')}
           accessibilityHint={item.previousChatId ? 'Swipe right to open your chat.' : 'Tap for the full profile. Swipe left to skip or right to send an invite.'}
@@ -108,6 +108,7 @@ function BuddyDetails({ candidate, compact, highlights }: Pick<Props, 'candidate
     </Text>
     <Text style={people.meta} numberOfLines={2}>
       <Text style={styles.score}>{candidate.score}% match</Text>
+      {'  ·  ' + candidate.areaLabel}
       {profile.course?.trim() ? '  ·  ' + profile.course.trim() : ''}
     </Text>
     {profile.bio?.trim() ? <Text style={[people.bio, styles.bio]} numberOfLines={2}>{profile.bio.trim()}</Text> : null}

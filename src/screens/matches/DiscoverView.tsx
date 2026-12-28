@@ -7,7 +7,8 @@ import { ProfileAvatar } from '../../components/ProfilePhoto';
 import { NearbyRestaurants } from '../../components/NearbyRestaurants';
 import { colors } from '../../theme/colors';
 import { people, ink, rule, serif } from '../../theme/people';
-import { specificFoods, type MatchCandidate } from '../../services/matchService';
+import { AreaPicker, type AreaProps } from './AreaPicker';
+import { campuses, isCurrentArea, radii, type Radius, specificFoods, type MatchCandidate } from '../../services/matchService';
 import { formatMealTime, type PublicUserProfile } from '../../types';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BuddyRequestError, sendBuddyRequest } from '../../services/requestService';
@@ -24,7 +25,7 @@ const filters = [
   { id: 'spot', hint: 'Same dining spot', includes: (m: MatchCandidate) => m.sameDiningLocation },
 ] as const;
 type FilterId = typeof filters[number]['id'];
-type Props = {
+type Props = AreaProps & {
   profile: PublicUserProfile | null;
   incomplete: boolean;
   matches: MatchCandidate[];
@@ -40,7 +41,7 @@ type Props = {
   onRemoveCandidate: (uid: string) => void;
 };
 
-export function DiscoverView({ profile, incomplete, matches, loading, refreshing, error, onRefresh, onRetry, onEdit, onChooseRestaurant, onChat, onSelect, onRemoveCandidate }: Props) {
+export function DiscoverView({ area, onChangeArea, profile, incomplete, matches, loading, refreshing, error, onRefresh, onRetry, onEdit, onChooseRestaurant, onChat, onSelect, onRemoveCandidate }: Props) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const desktop = width >= 1000;
@@ -76,6 +77,23 @@ export function DiscoverView({ profile, incomplete, matches, loading, refreshing
     }
   }, [passed, storageKey]);
 
+  const radiusKey = `buddy-radius:${uid}`;
+  const [radius, setRadius] = useState<Radius>(5);
+  useEffect(() => {
+    if (!uid) return;
+    let current = true;
+    void AsyncStorage.getItem(radiusKey).then(value => {
+      const saved = radii.find(km => String(km) === value);
+      if (saved && current) setRadius(saved);
+    }).catch(() => undefined);
+    return () => { current = false; };
+  }, [radiusKey, uid]);
+
+  function changeRadius(km: Radius) {
+    setRadius(km);
+    void AsyncStorage.setItem(radiusKey, String(km)).catch(() => undefined);
+  }
+
   const location = profile?.dining_location.trim();
   const available = filters.filter(filter => {
     if (filter.id === 'spot') return !!location;
@@ -83,8 +101,9 @@ export function DiscoverView({ profile, incomplete, matches, loading, refreshing
     return true;
   });
   const activeFilters = active.filter(id => available.some(filter => filter.id === id));
-  const canBrowse = !incomplete && !error;
-  const eligible = canBrowse ? matches.filter(match => available.every(filter => !activeFilters.includes(filter.id) || filter.includes(match))) : [];
+  const canBrowse = !incomplete && !error && isCurrentArea(area);
+  const areaName = area && 'campus' in area ? campuses[area.campus]?.name : 'Near me';
+  const eligible = canBrowse ? matches.filter(match => match.distanceKm <= radius && available.every(filter => !activeFilters.includes(filter.id) || filter.includes(match))) : [];
   const skipped = passed?.key === storageKey ? passed.ids : [];
   const isLoading = loading || (!!storageKey && passed?.key !== storageKey);
   const { items, lastSkipped, skippedCount, skippedItems, review } = buddyDeck(eligible, skipped, passed?.restored);
@@ -163,7 +182,8 @@ export function DiscoverView({ profile, incomplete, matches, loading, refreshing
   }
 
   const historyOpen = canBrowse && showSkipped;
-  const filtering = canBrowse && filtersOpen;
+  const filtering = !!profile && filtersOpen && !error;
+  const needsArea = !filtering && !error && !incomplete && !isLoading && !canBrowse;
   const browsing = !isLoading && !historyOpen && !filtering && !!current;
   const resultCount = historyOpen ? skippedCount : items.length;
   const showVisibility = canBrowse && !isLoading && (filtering || (!historyOpen && !current));
@@ -178,7 +198,7 @@ export function DiscoverView({ profile, incomplete, matches, loading, refreshing
       <Text accessibilityRole="header" style={[people.title, width < 360 && styles.smallTitle]}>
         {filtering ? 'Filters' : historyOpen ? 'Skipped' : 'Discover'}
       </Text>
-      {filtering ? <Pressable accessibilityRole="button" onPress={() => changeFilters([])}
+      {filtering ? <Pressable accessibilityRole="button" onPress={() => { changeFilters([]); changeRadius(5); }}
         style={({ pressed }) => [styles.link, pressed && people.pressed]}>
         <Text style={styles.linkLabel}>Reset</Text>
       </Pressable> : <>
@@ -192,19 +212,26 @@ export function DiscoverView({ profile, incomplete, matches, loading, refreshing
             <Ionicons name="map-outline" size={21} color={ink} />
           </Pressable>
         )} /> : null}
-        {canBrowse ? <Pressable accessibilityRole="button" accessibilityLabel="Filter buddies" disabled={sending}
+        {profile && !error && !needsArea ? <Pressable accessibilityRole="button" accessibilityLabel="Filter buddies" disabled={sending}
           onPress={() => setFiltersOpen(true)} style={({ pressed }) => [people.icon, styles.lastShortcut, pressed && people.pressed]}>
           <Ionicons name="options-outline" size={23} color={activeFilters.length ? colors.primary : ink} />
           {activeFilters.length ? <View style={styles.dot} /> : null}
         </Pressable> : null}
       </>}
     </View>
+    {canBrowse && !filtering && !historyOpen && !isLoading ? <Pressable accessibilityRole="button" disabled={sending}
+      onPress={() => setFiltersOpen(true)} style={({ pressed }) => [styles.heading, styles.area, pressed && people.pressed]}>
+      <Ionicons name="location-outline" color={colors.textMuted} size={16} />
+      <Text style={styles.hint}>{areaName} · Within {radius} km</Text>
+      <Ionicons name="chevron-down" color={colors.textMuted} size={14} />
+    </Pressable> : null}
     <View style={[styles.stage, browsing && styles.centered]}>
       <ScrollView ref={scroll} directionalLockEnabled showsVerticalScrollIndicator={false}
         style={browsing && styles.deckScroll}
         contentContainerStyle={[styles.content, browsing && styles.deckContent,
-          !browsing && !filtering && !historyOpen && styles.centered]}
+          !browsing && !filtering && !historyOpen && !needsArea && styles.centered]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} enabled={!sending && !filtering} />}>
+        {needsArea || filtering ? <AreaPicker area={area} onChangeArea={onChangeArea} radius={radius} onRadius={changeRadius} /> : null}
         {filtering ? <>
           <Text style={styles.sectionTitle}>Match on</Text>
           {available.map(filter => {
@@ -229,14 +256,14 @@ export function DiscoverView({ profile, incomplete, matches, loading, refreshing
           </Pressable>
         </> : null}
         {!filtering && feedback?.tone === 'error' ? <View style={styles.feedback}><Notice {...feedback} /></View> : null}
-        {filtering ? null : isLoading ? <ActivityIndicator accessibilityLabel="Loading matches" color={colors.primary} style={styles.loader} /> :
+        {filtering || needsArea ? null : isLoading ? <ActivityIndicator accessibilityLabel="Loading matches" color={colors.primary} style={styles.loader} /> :
           historyOpen ? <SkippedList matches={skippedItems} onRestore={restore} filtered={!!activeFilters.length}
             onClear={() => changeFilters([])} onReview={() => {
               setPassed({ key: storageKey, ids: review() });
               setShowSkipped(false);
             }} /> :
-          !current ? <EmptyDeck error={error} incomplete={incomplete} refreshing={refreshing}
-            onEdit={onEdit} onRetry={onRetry} onRefresh={onRefresh}
+          !current ? <EmptyDeck radius={radius} onArea={() => setFiltersOpen(true)} error={error} incomplete={incomplete} refreshing={refreshing}
+            onEdit={onEdit} onRetry={onRetry}
             onClear={activeFilters.length ? () => changeFilters([]) : undefined}
             skippedCount={skippedCount} onUndo={undoSkip} onSkipped={() => setShowSkipped(true)} /> : null}
         {profile ? <Rediscover key={profile.user_id} profile={profile} visible={showVisibility} compact={!filtering} /> : null}
@@ -351,14 +378,16 @@ function Rediscover({ profile, visible, compact }: { profile: PublicUserProfile;
   </>;
 }
 
-type EmptyDeckProps = Pick<Props, 'error' | 'incomplete' | 'refreshing' | 'onRetry' | 'onEdit' | 'onRefresh'> & {
+type EmptyDeckProps = Pick<Props, 'error' | 'incomplete' | 'refreshing' | 'onRetry' | 'onEdit'> & {
+  radius: Radius;
+  onArea: () => void;
   skippedCount: number;
   onUndo: () => void;
   onSkipped: () => void;
   onClear?: () => void;
 };
 
-function EmptyDeck({ error, incomplete, refreshing, onRetry, onEdit, onRefresh, skippedCount, onUndo, onSkipped, onClear }: EmptyDeckProps) {
+function EmptyDeck({ radius, onArea, error, incomplete, refreshing, onRetry, onEdit, skippedCount, onUndo, onSkipped, onClear }: EmptyDeckProps) {
   const state: { icon: React.ComponentProps<typeof Ionicons>['name']; title: string; hint: string; action: string; onPress: () => void } = error ? {
     icon: 'refresh', title: 'Couldn’t load buddies', hint: 'Check your connection and try again.', action: 'Try again', onPress: onRetry,
   } : incomplete ? {
@@ -369,7 +398,7 @@ function EmptyDeck({ error, incomplete, refreshing, onRetry, onEdit, onRefresh, 
   } : onClear ? {
     icon: 'options-outline', title: 'No matches yet', hint: 'Try fewer filters to see more buddies.', action: 'Clear filters', onPress: onClear,
   } : {
-    icon: 'refresh', title: 'No new buddies yet', hint: 'Check back before your next meal.', action: 'Refresh matches', onPress: onRefresh,
+    icon: 'location-outline', title: `No matches within ${radius} km`, hint: 'Try another area or pull down to refresh.', action: 'Change area', onPress: onArea,
   };
 
   return <View style={styles.empty}>
@@ -394,6 +423,7 @@ function EmptyDeck({ error, incomplete, refreshing, onRetry, onEdit, onRefresh, 
 
 const styles = StyleSheet.create({
   heading: { width: '100%', maxWidth: 520, alignSelf: 'center', paddingHorizontal: 24 },
+  area: { flexDirection: 'row', gap: 5, alignItems: 'center', minHeight: 40 },
   smallTitle: { fontSize: 26 },
   back: { marginLeft: -14 },
   lastShortcut: { marginRight: -10 },
