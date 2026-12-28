@@ -17,9 +17,9 @@ export function useNow() {
 export function Choices<T extends string>({ options, selected, select }: {
   options: readonly T[]; selected: T; select: (value: T) => void;
 }) {
-  return <View style={ui.choices}>
+  return <View style={ui.choices} accessibilityRole="radiogroup">
     {options.map(option => <Pressable key={option} accessibilityRole="radio"
-      accessibilityState={{ checked: selected === option }} onPress={() => select(option)}
+      aria-checked={selected === option} onPress={() => select(option)}
       style={({ pressed }) => [ui.choice, option === selected && ui.active, pressed && people.pressed]}>
       <Text style={[ui.choiceLabel, option === selected && ui.selected]}>{option}</Text>
     </Pressable>)}

@@ -44,7 +44,7 @@ export function Redeem() {
       <OfferCard offer={coupon.offer}>
         {coupon.usedAt ? <Text style={ui.error}>Already redeemed</Text>
           : coupon.offer.endsAt <= now ? <Text style={ui.error}>This coupon has expired.</Text> : <>
-            <Pressable accessibilityRole="checkbox" accessibilityState={{ checked }} disabled={busy}
+            <Pressable accessibilityRole="checkbox" aria-checked={checked} disabled={busy}
               onPress={() => setChecked(!checked)} style={[ui.horizontal, { minHeight: 54 }]}>
               <Ionicons name={checked ? 'checkbox' : 'square-outline'} color={ink} size={23} />
               <Text style={[ui.terms, { flex: 1 }]}>I checked the student’s physical or digital student ID.</Text>
