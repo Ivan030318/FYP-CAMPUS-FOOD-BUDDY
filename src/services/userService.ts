@@ -2,7 +2,6 @@ import {
   collection,
   doc,
   getDoc,
-  getDocs,
   updateDoc,
   writeBatch,
   arrayUnion,
@@ -17,31 +16,6 @@ const blocksCol = collection(firestore, 'blocks');
 
 export function getBlockId(blockerUid: string, blockedUid: string): string {
   return `${blockerUid}_${blockedUid}`;
-}
-
-export async function createUserProfile(
-  uid: string,
-  data: { display_name: string; university_email: string }
-): Promise<UserProfile> {
-  const publicProfile: PublicUserProfile = {
-    user_id: uid,
-    display_name: data.display_name,
-    profile_photo_url: null,
-    food_preferences: [],
-    available_meal_times: [],
-    dining_location: '',
-    created_at: Date.now(),
-  };
-  const privateData: PrivateUserData = {
-    university_email: data.university_email,
-    blocked_users: [],
-  };
-
-  const batch = writeBatch(firestore);
-  batch.set(doc(usersCol, uid), publicProfile);
-  batch.set(doc(privateUsersCol, uid), privateData);
-  await batch.commit();
-  return { ...publicProfile, ...privateData };
 }
 
 export async function getPublicUserProfile(uid: string): Promise<PublicUserProfile | null> {
@@ -75,13 +49,6 @@ export async function updateUserProfile(
   data: Partial<Omit<PublicUserProfile, 'user_id' | 'created_at'>>
 ): Promise<void> {
   await updateDoc(doc(usersCol, uid), data);
-}
-
-export async function getAllOtherUsers(excludeUid: string): Promise<PublicUserProfile[]> {
-  const snap = await getDocs(usersCol);
-  return snap.docs
-    .map((item) => item.data() as PublicUserProfile)
-    .filter((profile) => profile.user_id !== excludeUid);
 }
 
 export async function getUsersByIds(

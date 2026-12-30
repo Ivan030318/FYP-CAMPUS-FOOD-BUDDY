@@ -36,6 +36,15 @@ function incrementStats(db: Firestore, tx: Transaction, uid: string, meal: strin
   tx.set(summaryRef(db, uid), { meals: increment(meals), ratings: increment(ratings), stars: increment(stars), last_meal: meal }, { merge: true });
 }
 
+export const WAIT_FOR_MEAL = 'Both buddies need to finish this meal before planning another.';
+
+// Re-read the result in the plan transaction. The other buddy can finish while
+// the restaurant picker is still open, even if the original screen was current.
+export async function checkMealReplacement(db: Firestore, tx: Transaction, id: string) {
+  const result = await tx.get(resultRef(db, id));
+  if (result.exists() && !result.data().completed_at) throw new Error(WAIT_FOR_MEAL);
+}
+
 export function confirmMealFinished(db: Firestore, chatId: string, id: string, uid: string) {
   return runTransaction(db, async tx => {
     const ref = resultRef(db, id);

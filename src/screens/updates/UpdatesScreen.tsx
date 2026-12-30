@@ -6,15 +6,16 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../context/AuthContext';
 import { subscribeToMyRequests } from '../../services/requestService';
 import { subscribeToMyChats } from '../../services/chatService';
-import { getUsersByIds } from '../../services/userService';
-import { Avatar } from '../../components/Avatar';
+import { useBuddyProfiles } from '../../components/useBuddyProfiles';
+import { ProfileAvatar } from '../../components/ProfilePhoto';
 import { colors } from '../../theme/colors';
 import { Ionicons } from '@expo/vector-icons';
 import { LoadError } from '../../components/LoadError';
 import { ScreenHeading } from '../../components/ScreenHeading';
+import { OffersPreview } from '../offers/StudentOffers';
 import { EmptyState } from '../../components/EmptyState';
 import type { MainTabParamList } from '../../navigation/MainTabs';
-import type { Chat, FoodBuddyRequest, PublicUserProfile } from '../../types';
+import type { Chat, FoodBuddyRequest } from '../../types';
 
 type UpdateItem = {
   id: string;
@@ -39,7 +40,6 @@ export default function UpdatesScreen() {
   const { firebaseUser, profile } = useAuth();
   const [requests, setRequests] = useState<FoodBuddyRequest[]>([]);
   const [chats, setChats] = useState<Chat[]>([]);
-  const [usersById, setUsersById] = useState<Record<string, PublicUserProfile>>({});
   const [requestsLoaded, setRequestsLoaded] = useState(false);
   const [chatsLoaded, setChatsLoaded] = useState(false);
   const [loadError, setLoadError] = useState(false);
@@ -117,12 +117,7 @@ export default function UpdatesScreen() {
     return [...requestUpdates, ...chatUpdates].sort((a, b) => b.timestamp - a.timestamp);
   }, [requests, chats, firebaseUser, profile]);
 
-  useEffect(() => {
-    const ids = Array.from(new Set(updates.map((item) => item.otherUserId)));
-    let active = true;
-    if (ids.length) void getUsersByIds(ids).then(users => { if (active) setUsersById(users); });
-    return () => { active = false; };
-  }, [updates]);
+  const usersById = useBuddyProfiles(updates.map(item => item.otherUserId), retryKey);
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
@@ -147,7 +142,10 @@ export default function UpdatesScreen() {
       keyExtractor={(item) => item.id}
       contentContainerStyle={styles.list}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
-      ListHeaderComponent={<View style={[styles.intro, { paddingTop: insets.top + 14 }]}><ScreenHeading title="Updates" icon="notifications-outline" /></View>}
+      ListHeaderComponent={<View style={[styles.intro, { paddingTop: insets.top + 14 }]}>
+        <ScreenHeading title="Updates" icon="notifications-outline" />
+        <OffersPreview open={() => navigation.navigate('ProfileTab', { screen: 'Offers', initial: false, params: { wallet: false } })} />
+      </View>}
       ListEmptyComponent={<EmptyState icon="notifications-outline" title="You’re all caught up" />}
       renderItem={({ item }) => {
         const other = usersById[item.otherUserId];
@@ -158,7 +156,7 @@ export default function UpdatesScreen() {
           : requestTab ? () => navigation.navigate('RequestsTab', { screen: 'RequestsList', initial: false, params: { tab: requestTab } }) : undefined;
         const content = <>
             <View>
-              <Avatar name={otherName} uri={other?.profile_photo_url} />
+              <ProfileAvatar uid={item.otherUserId} name={otherName} />
               <View style={[styles.updateMark, item.kind === 'accepted' && styles.acceptedMark]}>
                 <Ionicons name={item.kind === 'chat' ? 'chatbubble' : item.kind === 'accepted' ? 'checkmark' : item.kind === 'rejected' ? 'close' : 'person-add'} size={11}
                   color={item.kind === 'accepted' ? colors.success : colors.primaryDark} />

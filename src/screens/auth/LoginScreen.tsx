@@ -1,17 +1,23 @@
 import React, { useState } from 'react';
 import { Text, StyleSheet } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { ADMIN_USERNAME, useAuth } from '../../context/AuthContext';
+import { ADMIN_USERNAME, adminAliasEnabled, useAuth } from '../../context/AuthContext';
 import { TextField } from '../../components/TextField';
 import { PasswordField } from '../../components/PasswordField';
 import { Button } from '../../components/Button';
 import { colors } from '../../theme/colors';
 import { AuthFrame } from '../../components/AuthFrame';
+import type { Portal } from '../../services/accessPortal';
 import type { AuthStackParamList } from '../../navigation/AuthStack';
 
-type Props = NativeStackScreenProps<AuthStackParamList, 'Login'>;
+type Props = NativeStackScreenProps<AuthStackParamList, 'Login'> & {
+  portal: Portal;
+  backToStudents: () => void;
+};
 
-export default function LoginScreen({ navigation }: Props) {
+export default function LoginScreen({ navigation, portal, backToStudents }: Props) {
+  const admin = portal === 'admin';
+  const restaurant = portal === 'restaurant';
   const { login, resetPassword } = useAuth();
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
@@ -19,29 +25,30 @@ export default function LoginScreen({ navigation }: Props) {
   const [resetting, setResetting] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const isAdminLogin = identifier.trim().toLowerCase() === ADMIN_USERNAME;
+  const isAdminLogin = admin && identifier.trim().toLowerCase() === ADMIN_USERNAME;
 
   const handleLogin = async () => {
     if (loading || resetting) return;
     if (!identifier.trim() || !password) {
-      setError('Enter your email or admin username and your password.');
+      setError('Enter your sign-in details and password.');
       return;
     }
     setError('');
     setNotice('');
     setLoading(true);
     try {
-      await login(identifier, password);
+      await login(identifier, password, portal);
     } catch (err: any) {
       const code = err?.code;
       if (code === 'admin-login/not-configured') {
         setError('Admin username login isn’t set up. Use the admin account email to log in.');
-      } else if (code === 'admin-login/not-authorized') {
-        setError('This account does not have admin access.');
+      } else if (code === 'portal/mismatch') {
+        setError(admin ? 'This account does not have administrator access.' : restaurant
+          ? 'Use your restaurant account to sign in here.' : 'Use your student account to sign in here.');
       } else if (['auth/invalid-credential', 'auth/user-not-found', 'auth/wrong-password'].includes(code)) {
         setError(isAdminLogin ? 'Incorrect admin password.' : 'Incorrect email or password. Please try again.');
       } else if (code === 'auth/invalid-email') {
-        setError('Enter a valid email address, or type admin for admin sign-in.');
+        setError('Enter a valid email address.');
       } else {
         setError('Could not log in. Please try again.');
       }
@@ -75,11 +82,10 @@ export default function LoginScreen({ navigation }: Props) {
   };
 
   return (
-    <AuthFrame mode="login">
+    <AuthFrame mode="login" portal={portal}>
           <TextField
-            label="Email or admin username"
-            accessibilityLabel="Email or admin username"
-            placeholder="you@student.mmu.edu.my or admin"
+            label={admin ? (adminAliasEnabled ? 'Admin email or username' : 'Admin email') : restaurant ? 'Business email' : 'Student email'}
+            placeholder={admin ? 'Administrator email' : restaurant ? 'owner@restaurant.com' : 'you@example.com'}
             autoCapitalize="none"
             autoComplete="username"
             autoCorrect={false}
@@ -105,7 +111,9 @@ export default function LoginScreen({ navigation }: Props) {
           />
           {error ? <Text accessibilityRole="alert" style={styles.errorText}>{error}</Text> : null}
           {notice ? <Text accessibilityRole="alert" style={styles.noticeText}>{notice}</Text> : null}
-          <Button title="Log In" onPress={handleLogin} loading={loading} disabled={resetting} />
+          <Button title={admin ? 'Open admin console' : restaurant ? 'Log in to restaurant' : 'Log in'}
+            onPress={handleLogin} loading={loading} disabled={resetting}
+            style={restaurant ? { backgroundColor: colors.secondary } : admin ? { backgroundColor: colors.navy } : undefined} />
           <Button
             title="Forgot password?"
             variant="quiet"
@@ -114,13 +122,15 @@ export default function LoginScreen({ navigation }: Props) {
             disabled={loading}
             style={styles.resetButton}
           />
-          <Button
-            title="Create an account"
+          {portal !== 'admin' ? <Button
+            title={restaurant ? 'Apply as a restaurant' : 'Create student account'}
             variant="outline"
-            onPress={() => navigation.navigate('Register')}
+            onPress={() => navigation.navigate('Register', { portal })}
             disabled={loading || resetting}
             style={styles.secondaryButton}
-          />
+          /> : null}
+          {portal !== 'student' ? <Button title="Back to student login" variant="quiet"
+            disabled={loading || resetting} onPress={backToStudents} /> : null}
     </AuthFrame>
   );
 }

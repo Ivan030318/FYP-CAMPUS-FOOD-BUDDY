@@ -2,7 +2,7 @@ import { VectorTile } from '@mapbox/vector-tile';
 import { PbfReader } from 'pbf';
 
 export type Point = { latitude: number; longitude: number };
-export type NearbyPlace = Point & { id: string; name: string; distance: number };
+export type NearbyPlace = Point & { id: string; name: string; distance: number; cuisine?: string; halal?: string; vegetarian?: string };
 export type MapViewport = { north: number; south: number; east: number; west: number };
 type Tile = { x: number; y: number };
 type TileCache = Record<string, { expires: number; places: NearbyPlace[] }>;
@@ -14,7 +14,7 @@ const zoom = 14;
 const dimension = 2 ** zoom;
 const tileSource = process.env.EXPO_PUBLIC_OSM_VECTOR_TILE_BASE || 'https://vector.openstreetmap.org/shortbread_v1';
 const appUserAgent = 'CampusFoodBuddy/1.0 (+https://github.com/Ivan030318/FYP-CAMPUS-FOOD-BUDDY)';
-const cacheKey = `restaurant-tiles:${tileSource}`;
+const cacheKey = `restaurant-tiles:v2:${tileSource}`;
 const standaloneCacheTime = 7 * 24 * 60 * 60 * 1000;
 
 export function distanceInMeters(from: Point, to: Point): number {
@@ -80,7 +80,7 @@ export function readRestaurantTile(bytes: ArrayBuffer, { x, y }: Tile): NearbyPl
   const places: NearbyPlace[] = [];
   for (let i = 0; pois && i < pois.length; i++) {
     const feature = pois.feature(i);
-    const { amenity, name } = feature.properties;
+    const { amenity, name, cuisine, 'diet:halal': halal, 'diet:vegetarian': vegetarian } = feature.properties;
     if (feature.type !== 1 || typeof name !== 'string' || !name.trim()
       || !['restaurant', 'cafe', 'fast_food', 'food_court'].some(kind => kind === amenity)) continue;
     const { geometry } = feature.toGeoJSON(x, y, zoom);
@@ -89,7 +89,11 @@ export function readRestaurantTile(bytes: ArrayBuffer, { x, y }: Tile): NearbyPl
     if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) continue;
     const label = name.trim().slice(0, 100);
     const lng = (longitude + 540) % 360 - 180;
-    places.push({ id: `osm/${latitude.toFixed(5)}/${lng.toFixed(5)}/${label}`, name: label, latitude, longitude: lng, distance: 0 });
+    places.push({ id: `osm/${latitude.toFixed(5)}/${lng.toFixed(5)}/${label}`, name: label, latitude, longitude: lng, distance: 0,
+      ...(typeof cuisine === 'string' && { cuisine }),
+      ...(typeof halal === 'string' && { halal }),
+      ...(typeof vegetarian === 'string' && { vegetarian }),
+    });
   }
   return places;
 }
@@ -149,6 +153,11 @@ export function createRestaurantSearch(storage: TileStorage, native: boolean) {
   }
 
   return {
+    // Search the full picker radius for a joint meal, including the far side of tile boundaries.
+    // The request bounds depend only on the person opening the map.
+    async forMeal(origin: Point, cancel: AbortSignal) {
+      return rankAround(origin, await lookup(origin, around(origin, SEARCH_RADIUS), cancel), SEARCH_RADIUS);
+    },
     async nearby(origin: Point, cancel: AbortSignal, viewport?: MapViewport) {
       return rankAround(origin, await lookup(origin, viewport, cancel), SEARCH_RADIUS);
     },

@@ -8,10 +8,14 @@ import {
   StyleSheet,
   Platform,
   ActivityIndicator,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
 } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAuth } from '../../context/AuthContext';
-import { markChatRead, subscribeToMessages, sendMessage } from '../../services/chatService';
+import { markChatRead, sendMessage } from '../../services/chatService';
+import { firestore } from '../../config/firebase';
+import { getEarlierMessages, mergeLivePage, mergeMessages, MESSAGE_PAGE_SIZE, subscribeToMessages, type MessagePage } from '../../services/chatMessages';
 import { submitReport } from '../../services/reportService';
 import { blockUser } from '../../services/userService';
 import { LoadError } from '../../components/LoadError';
@@ -20,9 +24,10 @@ import { useConfirmAction } from '../../components/ConfirmAction';
 import { Button } from '../../components/Button';
 import { colors } from '../../theme/colors';
 import type { Message } from '../../types';
-import type { ChatsStackParamList } from '../../navigation/MainTabs';
+import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
+import type { MainTabParamList, ChatsStackParamList } from '../../navigation/MainTabs';
 import { LiveArrival } from '../../components/LiveArrival';
-import { Avatar } from '../../components/Avatar';
+import { ProfileAvatar } from '../../components/ProfilePhoto';
 import { useIsFocused } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { ChatKeyboardView } from './ChatKeyboardView';
@@ -47,12 +52,27 @@ function sameMessageGroup(a?: Message, b?: Message): boolean {
   return !!a && !!b && a.sender_id === b.sender_id && sameDay(a.sent_at, b.sent_at) && b.sent_at - a.sent_at < 5 * 60_000;
 }
 
-export default function ChatRoomScreen({ route, navigation }: Props) {
+export default function ChatRoomScreen(props: Props) {
+  return <Conversation key={props.route.params.chatId} {...props} />;
+}
+
+function Conversation({ route, navigation }: Props) {
   const { chatId, otherUserId, otherUserName } = route.params;
   const isFocused = useIsFocused();
   const { firebaseUser, profile, refreshProfile } = useAuth();
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [readyChatId, setReadyChatId] = useState<string | null>(null);
+  const [history, setHistory] = useState<MessagePage | null>(null);
+  const messages = history?.messages ?? [];
+  const messagesReady = !!history;
+  const hasEarlier = !!history?.hasEarlier;
+  const [loadingEarlier, setLoadingEarlier] = useState(false);
+  const [earlierError, setEarlierError] = useState(false);
+  const [readingFrom, setReadingFrom] = useState<string | null>(null);
+  const following = useRef(true);
+  const readAt = useRef<number | undefined>(undefined);
+  const paging = useRef(false);
+  const pageVersion = useRef(0);
+  const position = useRef({ offset: 0, height: 0 });
+  const prepend = useRef<{ offset: number; height: number } | null>(null);
   const [draft, setDraft] = useState('');
   const [composerFocused, setComposerFocused] = useState(false);
   const [sending, setSending] = useState(false);
@@ -71,7 +91,6 @@ export default function ChatRoomScreen({ route, navigation }: Props) {
   const isBlocked = profile?.blocked_users.includes(otherUserId) ?? false;
   const canSend = !!draft.trim() && !sending && !isBlocked;
   const greeting = `Hi ${otherUserName.trim().split(/\s+/)[0] || 'there'}!`;
-  const messagesReady = readyChatId === chatId;
   const latestMessage = messagesReady ? messages[messages.length - 1] : undefined;
   const uid = firebaseUser?.uid;
 
@@ -84,24 +103,98 @@ export default function ChatRoomScreen({ route, navigation }: Props) {
   }, [navigation]);
 
   useEffect(() => {
+    const version = ++pageVersion.current;
+    let live = false;
     setLoadError('');
-    setReadyChatId(null);
-    const unsubscribe = subscribeToMessages(chatId, (nextMessages) => {
-      setMessages(nextMessages);
-      setReadyChatId(chatId);
+    setHistory(null);
+    setEarlierError(false);
+    setLoadingEarlier(false);
+    setReadingFrom(null);
+    following.current = true;
+    paging.current = false;
+    prepend.current = null;
+    position.current = { offset: 0, height: 0 };
+    const unsubscribe = subscribeToMessages(firestore, chatId, (page, cached) => {
+      if (pageVersion.current !== version || (live && cached)) return;
+      const firstServerPage = !live && !cached;
+      if (!cached) live = true;
+      setHistory(previous => firstServerPage ? page : mergeLivePage(previous, page));
     }, () => {
-      setLoadError('Could not load messages. Check your connection and try again.');
+      if (pageVersion.current === version) setLoadError('Could not load messages. Check your connection and try again.');
     });
-    return unsubscribe;
+    return () => {
+      ++pageVersion.current;
+      unsubscribe();
+    };
   }, [chatId, uid, retryKey]);
+
+  const loadEarlier = async () => {
+    if (!messages[0] || !hasEarlier || paging.current) return;
+    const version = pageVersion.current;
+    paging.current = true;
+    setLoadingEarlier(true);
+    setEarlierError(false);
+    try {
+      const before = messages[0];
+      const page = await getEarlierMessages(firestore, chatId, before);
+      if (pageVersion.current !== version) return;
+      if (page.messages.length) {
+        // Native lists preserve the first visible item. Web needs a scroll offset.
+        if (Platform.OS === 'web') prepend.current = { ...position.current };
+      }
+      setHistory(previous => previous?.messages[0]?.message_id === before.message_id ? {
+        messages: mergeMessages(previous.messages, page.messages), hasEarlier: page.hasEarlier,
+      } : previous);
+    } catch {
+      if (pageVersion.current === version) setEarlierError(true);
+    } finally {
+      if (pageVersion.current === version) {
+        paging.current = false;
+        setLoadingEarlier(false);
+      }
+    }
+  };
+
+  const jumpToLatest = () => {
+    following.current = true;
+    setReadingFrom(null);
+    listRef.current?.scrollToEnd({ animated: false });
+  };
+
+  const onScroll = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { contentOffset, layoutMeasurement, contentSize } = nativeEvent;
+    const offset = Math.max(0, contentOffset.y);
+    const movingUp = offset < position.current.offset;
+    position.current.offset = offset;
+    const nearBottom = contentSize.height - layoutMeasurement.height - offset <= 48;
+    if (following.current !== nearBottom) {
+      following.current = nearBottom;
+      setReadingFrom(nearBottom ? null : latestMessage?.message_id ?? '');
+    }
+    if (!nearBottom && movingUp && offset < 60 && !earlierError) void loadEarlier();
+  };
+
+  const onContentSizeChange = (_width: number, height: number) => {
+    position.current.height = height;
+    const before = prepend.current;
+    prepend.current = null;
+    if (before && !following.current) {
+      listRef.current?.scrollToOffset({ offset: Math.max(0, before.offset + height - before.height), animated: false });
+    } else if (following.current) {
+      listRef.current?.scrollToEnd({ animated: false });
+    }
+  };
 
   const readThrough = latestMessage?.sent_at;
   const latestSender = latestMessage?.sender_id;
   useEffect(() => {
-    if (isFocused && !isBlocked && !loadError && uid && readThrough !== undefined && latestSender !== uid) {
-      void markChatRead(chatId, uid, readThrough).catch(() => undefined);
-    }
-  }, [chatId, uid, isFocused, isBlocked, loadError, readThrough, latestSender]);
+    if (readingFrom !== null || !isFocused || isBlocked || loadError || !uid || readThrough === undefined
+      || latestSender === uid || (readAt.current !== undefined && readAt.current >= readThrough)) return;
+    readAt.current = readThrough;
+    void markChatRead(chatId, uid, readThrough).catch(() => {
+      if (readAt.current === readThrough) readAt.current = undefined;
+    });
+  }, [chatId, uid, isFocused, isBlocked, loadError, readThrough, latestSender, readingFrom]);
 
   if (loadError) {
     return <LoadError title="Could not load messages" message={loadError} onRetry={() => setRetryKey((key) => key + 1)} />;
@@ -109,12 +202,13 @@ export default function ChatRoomScreen({ route, navigation }: Props) {
 
   const handleSend = async () => {
     const text = draft.trim();
-    if (!text || !firebaseUser || isBlocked) return;
+    if (!text || !firebaseUser || isBlocked || sending) return;
     setSendError('');
     setSending(true);
     try {
       await sendMessage(chatId, firebaseUser.uid, text);
       setDraft('');
+      jumpToLatest();
     } catch (error: any) {
       setSendError(error?.message === 'Messages cannot be empty.' ? error.message : 'Message failed to send. Please try again.');
     } finally {
@@ -165,7 +259,9 @@ export default function ChatRoomScreen({ route, navigation }: Props) {
 
   return (
     <ChatKeyboardView focused={isFocused} style={styles.flex}>
-      {firebaseUser && otherUserId && !isBlocked && isFocused ? <LiveArrival key={chatId} chatId={chatId} uid={firebaseUser.uid} otherUid={otherUserId} otherName={otherUserName} /> : null}
+      {firebaseUser && otherUserId && !isBlocked && isFocused ? <LiveArrival key={chatId}
+        onDiscover={() => navigation.getParent<BottomTabNavigationProp<MainTabParamList>>()?.navigate('MatchesTab', { screen: 'MatchList' })}
+        chatId={chatId} uid={firebaseUser.uid} otherUid={otherUserId} otherName={otherUserName} /> : null}
       <FlatList
         ref={listRef}
         style={styles.messageList}
@@ -174,10 +270,19 @@ export default function ChatRoomScreen({ route, navigation }: Props) {
         contentContainerStyle={styles.list}
         keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
         keyboardShouldPersistTaps="handled"
-        onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
+        initialNumToRender={MESSAGE_PAGE_SIZE}
+        onScroll={onScroll}
+        scrollEventThrottle={32}
+        maintainVisibleContentPosition={{ minIndexForVisible: hasEarlier ? 1 : 0 }}
+        onContentSizeChange={onContentSizeChange}
+        ListHeaderComponent={hasEarlier ? <Pressable onPress={() => void loadEarlier()}
+          accessibilityRole="button" disabled={loadingEarlier} style={styles.earlier}>
+          {loadingEarlier ? <ActivityIndicator color={colors.primary} /> :
+            <Text style={styles.greetingText}>{earlierError ? 'Couldn’t load earlier messages. Retry' : 'Load earlier messages'}</Text>}
+        </Pressable> : undefined}
         ListEmptyComponent={messagesReady ? <View style={styles.empty}>
           {!isBlocked ? <>
-            <View style={styles.emptyAvatar}><Avatar name={otherUserName} size={47} /></View>
+            <View style={styles.emptyAvatar}><ProfileAvatar uid={otherUserId} name={otherUserName} size={47} /></View>
             <Text style={styles.emptyTitle}>Say hi to {otherUserName}</Text>
             {!draft.trim() ? <Pressable accessibilityRole="button" accessibilityLabel="Add a greeting to the message"
               onPress={() => { setDraft(greeting); composerRef.current?.focus(); }}
@@ -212,6 +317,14 @@ export default function ChatRoomScreen({ route, navigation }: Props) {
           );
         }}
       />
+      {readingFrom !== null && latestMessage ? (
+        <Pressable onPress={jumpToLatest} accessibilityRole="button" style={styles.jump}>
+          <Ionicons name="arrow-down" size={17} color={colors.primaryDark} />
+          <Text accessibilityLiveRegion="polite" style={styles.greetingText}>
+            {readingFrom === latestMessage.message_id ? 'Jump to latest' : 'New messages'}
+          </Text>
+        </Pressable>
+      ) : null}
       {reportSent ? <Notice message="Report submitted" style={styles.reportNotice} /> : null}
       {safety ? <View style={styles.safetyPanel}>
         <View style={styles.safetyHeader}><Text style={styles.safetyTitle}>{safety === 'report' ? 'Report user' : 'Chat safety'}</Text><Pressable accessibilityRole="button" onPress={() => setSafety(null)} style={styles.closeControl}><Text style={styles.closeSafety}>Close</Text></Pressable></View>
@@ -258,6 +371,9 @@ export default function ChatRoomScreen({ route, navigation }: Props) {
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: colors.card, width: '100%', maxWidth: 860, alignSelf: 'center' },
   messageList: { flex: 1, minHeight: 0 },
+  earlier: { minHeight: 44, justifyContent: 'center', alignItems: 'center' },
+  jump: { flexDirection: 'row', gap: 6, alignSelf: 'center', alignItems: 'center', paddingHorizontal: 16,
+    minHeight: 44, marginVertical: 4, borderRadius: 24, backgroundColor: colors.primarySoft },
   list: { paddingHorizontal: 16, paddingVertical: 12, flexGrow: 1 },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 12, gap: 8 },
   emptyAvatar: { padding: 4, borderRadius: 32, borderWidth: 1, borderColor: colors.border, marginTop: 4 },

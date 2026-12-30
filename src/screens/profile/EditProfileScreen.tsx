@@ -125,7 +125,7 @@ export default function EditProfileScreen({ route, navigation }: NativeStackScre
             </Pressable>
             {showSpot ? <View style={styles.locationFields}>
               <Text style={styles.spotHint}>For matching only. Choose the restaurant for a meetup in chat.</Text>
-              <TextField label="Spot name" accessibilityLabel="Spot name" placeholder="e.g. MMU Food Court" value={diningLocation} onChangeText={setDiningLocation} maxLength={100} />
+              <TextField label="Spot name" accessibilityLabel="Spot name" placeholder="e.g. Main Food Court" value={diningLocation} onChangeText={setDiningLocation} maxLength={100} />
               {diningLocation ? <Pressable accessibilityRole="button" onPress={() => setDiningLocation('')} style={styles.removeSpot}><Text style={styles.link}>Remove spot</Text></Pressable> : null}
               <NearbyRestaurants onSelect={chooseRestaurant} />
             </View> : null}

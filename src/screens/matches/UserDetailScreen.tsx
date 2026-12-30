@@ -3,6 +3,8 @@ import { View, Text, StyleSheet, ScrollView, TextInput, Pressable } from 'react-
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAuth } from '../../context/AuthContext';
+import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
+import { canRetryInvite } from '../../services/matchService';
 import { getBuddyRequest, sendBuddyRequest } from '../../services/requestService';
 import { submitReport } from '../../services/reportService';
 import { blockUser } from '../../services/userService';
@@ -12,7 +14,7 @@ import { Button } from '../../components/Button';
 import { Notice } from '../../components/Notice';
 import { useConfirmAction } from '../../components/ConfirmAction';
 import { colors } from '../../theme/colors';
-import type { MatchesStackParamList } from '../../navigation/MainTabs';
+import type { MainTabParamList, MatchesStackParamList } from '../../navigation/MainTabs';
 import { formatMealTime, type FoodBuddyRequest } from '../../types';
 
 type Props = NativeStackScreenProps<MatchesStackParamList, 'UserDetail'>;
@@ -44,7 +46,7 @@ export default function UserDetailScreen({ route, navigation }: Props) {
     setRequestLoadError('');
     setLoadingRequest(true);
     getBuddyRequest(firebaseUser.uid, candidateProfile.user_id)
-      .then(setExistingRequest)
+      .then(request => setExistingRequest(request && canRetryInvite(request) ? null : request))
       .catch(() => setRequestLoadError('Could not check the request status. Please try again before sending a request.'))
       .finally(() => setLoadingRequest(false));
   }, [candidateProfile.user_id, firebaseUser, requestRetryKey]);
@@ -145,7 +147,11 @@ export default function UserDetailScreen({ route, navigation }: Props) {
     </ScrollView>
 
     <View style={styles.footer}><View style={styles.footerInner}>
-      {existingRequest ? <Notice tone={existingRequest.status === 'rejected' ? 'info' : 'success'} message={existingRequest.status === 'accepted' ? 'Already connected'
+      {candidate.previousChatId && existingRequest?.status === 'accepted' ? <Button title="Open chat"
+        onPress={() => navigation.getParent<BottomTabNavigationProp<MainTabParamList>>()?.navigate('ChatsTab', {
+          screen: 'ChatRoom', initial: false, params: { chatId: existingRequest.request_id,
+            otherUserName: candidateProfile.display_name, otherUserId: candidateProfile.user_id },
+        })} /> : existingRequest ? <Notice tone={existingRequest.status === 'rejected' ? 'info' : 'success'} message={existingRequest.status === 'accepted' ? 'Already connected'
         : existingRequest.status === 'rejected' ? 'Request declined'
           : existingRequest.requester_id === firebaseUser?.uid ? 'Request sent' : 'Request received'} /> : <Button
         title="Send buddy request"

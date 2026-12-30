@@ -5,13 +5,12 @@ import {
   onSnapshot,
   query,
   where,
-  orderBy,
   updateDoc,
   writeBatch,
   type Unsubscribe,
 } from 'firebase/firestore';
 import { firestore } from '../config/firebase';
-import type { Chat, Message } from '../types';
+import type { Chat } from '../types';
 
 const chatsCol = collection(firestore, 'chats');
 
@@ -41,19 +40,6 @@ export function subscribeToMyChats(
 
 function messagesCol(chatId: string) {
   return collection(firestore, 'chats', chatId, 'messages');
-}
-
-export function subscribeToMessages(
-  chatId: string,
-  callback: (messages: Message[]) => void,
-  onError?: (error: Error) => void
-): Unsubscribe {
-  const q = query(messagesCol(chatId), orderBy('sent_at', 'asc'));
-  return onSnapshot(
-    q,
-    (snap) => callback(snap.docs.map((d) => ({ message_id: d.id, ...d.data() } as Message))),
-    onError
-  );
 }
 
 export async function sendMessage(

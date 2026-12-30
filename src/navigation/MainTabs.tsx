@@ -12,19 +12,21 @@ import RequestProfileScreen from '../screens/requests/RequestProfileScreen';
 import ChatListScreen from '../screens/chat/ChatListScreen';
 import ChatRoomScreen from '../screens/chat/ChatRoomScreen';
 import ProfileScreen from '../screens/profile/ProfileScreen';
+import { StudentOffers } from '../screens/offers/StudentOffers';
 import EditProfileScreen from '../screens/profile/EditProfileScreen';
 import DiningHistoryScreen from '../screens/history/DiningHistoryScreen';
 import BlockedUsersScreen from '../screens/profile/BlockedUsersScreen';
 import SettingsScreen from '../screens/profile/SettingsScreen';
 import UpdatesScreen from '../screens/updates/UpdatesScreen';
 import { colors } from '../theme/colors';
+import { ink, paper } from '../theme/people';
 import type { MatchCandidate } from '../services/matchService';
 import { useAuth } from '../context/AuthContext';
 import { subscribeToMyRequests } from '../services/requestService';
 import { hasUnreadMessage, subscribeToMyChats } from '../services/chatService';
 import type { Chat, FoodBuddyRequest } from '../types';
 import { CampusBrand } from '../components/CampusBrand';
-import { Avatar } from '../components/Avatar';
+import { ProfileAvatar } from '../components/ProfilePhoto';
 
 export type MatchesStackParamList = {
   MatchList: undefined;
@@ -43,6 +45,7 @@ export type RequestsStackParamList = {
 
 export type ProfileStackParamList = {
   ProfileHome: undefined;
+  Offers: { wallet?: boolean } | undefined;
   Settings: undefined;
   EditProfile: { selectedRestaurant?: string } | undefined;
   DiningHistory: undefined;
@@ -50,7 +53,7 @@ export type ProfileStackParamList = {
 };
 
 export type MainTabParamList = {
-  MatchesTab: undefined;
+  MatchesTab: NavigatorScreenParams<MatchesStackParamList> | undefined;
   RequestsTab: NavigatorScreenParams<RequestsStackParamList> | undefined;
   ChatsTab: NavigatorScreenParams<ChatsStackParamList> | undefined;
   UpdatesTab: undefined;
@@ -130,6 +133,10 @@ function ProfileStack() {
         component={DiningHistoryScreen}
         options={{ title: 'Dining History' }}
       />
+      <ProfileStackNav.Screen name="Offers" component={StudentOffers} options={{
+        title: 'Offers & coupons', headerBackButtonDisplayMode: 'minimal', headerTitleAlign: 'center',
+        headerStyle: { backgroundColor: paper }, headerTintColor: ink,
+      }} />
       <ProfileStackNav.Screen name="BlockedUsers" component={BlockedUsersScreen} options={{ title: 'Blocked Users' }} />
     </ProfileStackNav.Navigator>
   );
@@ -177,7 +184,7 @@ function DesktopRail({ state, navigation, descriptors, insets }: BottomTabBarPro
       })}
     </View>
     {profile ? <View style={railStyles.account}>
-      <Avatar name={profile.display_name} uri={profile.profile_photo_url} size={34} />
+      <ProfileAvatar uid={profile.user_id} name={profile.display_name} size={34} />
       <Text style={railStyles.accountName} numberOfLines={1}>{profile.display_name}</Text>
     </View> : null}
   </View>;

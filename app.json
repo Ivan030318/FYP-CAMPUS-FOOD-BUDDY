@@ -2,6 +2,7 @@
   "expo": {
     "name": "CampusFoodBuddy",
     "slug": "CampusFoodBuddy",
+    "scheme": "campusfoodbuddy",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -23,7 +24,8 @@
     },
     "plugins": [
       "expo-status-bar",
-      ["expo-location", { "locationWhenInUsePermission": "Allow Campus Food Buddy to find restaurants near you." }],
+      ["expo-notifications", { "defaultChannel": "food-buddies" }],
+      ["expo-location", { "locationWhenInUsePermission": "Find restaurants nearby or choose your approximate area for buddy matching." }],
       ["expo-image-picker", { "photosPermission": "Choose a profile photo for Campus Food Buddy.", "cameraPermission": false, "microphonePermission": false }]
     ]
   }

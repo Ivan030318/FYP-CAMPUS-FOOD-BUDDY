@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
-import { Avatar } from '../../components/Avatar';
+import { ProfileAvatar } from '../../components/ProfilePhoto';
 import { ScreenHeading } from '../../components/ScreenHeading';
 import { Button } from '../../components/Button';
 import { colors } from '../../theme/colors';
@@ -71,7 +71,7 @@ export default function BlockedUsersScreen() {
       }
       renderItem={({ item }) => (
         <View style={styles.card}>
-          <Avatar name={item.display_name} uri={item.profile_photo_url} />
+          <ProfileAvatar uid={item.user_id} name={item.display_name} />
           <View style={styles.body}>
             <Text style={styles.name}>{item.display_name}</Text>
             <Text style={styles.location}>{item.dining_location || 'Campus Food Buddy user'}</Text>

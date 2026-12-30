@@ -7,19 +7,25 @@ interface Props {
   title?: string;
   message?: string;
   onRetry: () => void;
+  onLogout?: () => Promise<void>;
 }
 
 export function LoadError({
   title = 'Could not load this page',
   message = 'Check your internet connection, then try again.',
   onRetry,
+  onLogout,
 }: Props) {
+  const [logoutFailed, setLogoutFailed] = React.useState(false);
   return (
     <View style={styles.container}>
       <View style={styles.icon}><Text style={styles.iconText}>!</Text></View>
       <Text style={styles.title}>{title}</Text>
       <Text style={styles.message}>{message}</Text>
       <Button title="Try Again" variant="outline" onPress={onRetry} style={styles.button} />
+      {onLogout ? <Button title="Log out" variant="quiet" style={styles.button}
+        onPress={() => { void onLogout().catch(() => setLogoutFailed(true)); }} /> : null}
+      {logoutFailed ? <Text accessibilityRole="alert" style={styles.message}>Could not log out. Please try again.</Text> : null}
     </View>
   );
 }

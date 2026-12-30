@@ -4,14 +4,14 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { useAuth } from '../../context/AuthContext';
 import { hasUnreadMessage, subscribeToMyChats } from '../../services/chatService';
-import { getUsersByIds } from '../../services/userService';
-import { Avatar } from '../../components/Avatar';
+import { useBuddyProfiles } from '../../components/useBuddyProfiles';
+import { ProfileAvatar } from '../../components/ProfilePhoto';
 import { colors } from '../../theme/colors';
 import { Ionicons } from '@expo/vector-icons';
 import { LoadError } from '../../components/LoadError';
 import { ScreenHeading } from '../../components/ScreenHeading';
 import { EmptyState } from '../../components/EmptyState';
-import type { Chat, PublicUserProfile } from '../../types';
+import type { Chat } from '../../types';
 import type { ChatsStackParamList, MainTabParamList } from '../../navigation/MainTabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -29,7 +29,6 @@ export default function ChatListScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
   const { firebaseUser, profile } = useAuth();
   const [chats, setChats] = useState<Chat[]>([]);
-  const [usersById, setUsersById] = useState<Record<string, PublicUserProfile>>({});
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
@@ -58,13 +57,9 @@ export default function ChatListScreen({ navigation }: Props) {
     return unsubscribe;
   }, [firebaseUser, retryKey]);
 
-  useEffect(() => {
-    const otherIds = Array.from(
-      new Set(visibleChats.flatMap((c) => c.user_ids).filter((id) => id !== firebaseUser?.uid))
-    );
-    if (otherIds.length === 0) return;
-    getUsersByIds(otherIds).then(setUsersById);
-  }, [visibleChats, firebaseUser]);
+  const usersById = useBuddyProfiles(
+    visibleChats.flatMap(chat => chat.user_ids).filter(id => id !== firebaseUser?.uid), retryKey
+  );
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
@@ -130,7 +125,7 @@ export default function ChatListScreen({ navigation }: Props) {
               })
             }
           >
-            <Avatar name={otherName} uri={other?.profile_photo_url} size={54} />
+            <ProfileAvatar uid={otherId ?? ''} name={otherName} size={54} />
             <View style={styles.cardBody}>
               <View style={styles.rowBetween}>
                 <Text style={[styles.name, unread && styles.nameUnread]} numberOfLines={1}>{otherName}</Text>
@@ -165,7 +160,7 @@ const styles = StyleSheet.create({
     borderRadius: 15,
     marginBottom: 8,
     borderWidth: 1,
-    borderBottomColor: colors.border,
+    borderColor: colors.border,
   },
   cardUnread: { borderColor: '#BCC8FA', backgroundColor: '#F8F9FF' },
   pressed: { opacity: 0.7 },

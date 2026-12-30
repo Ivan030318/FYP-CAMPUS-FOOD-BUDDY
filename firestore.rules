@@ -9,9 +9,13 @@ service cloud.firestore {
       return isSignedIn()
         && exists(/databases/$(database)/documents/adminUsers/$(request.auth.uid));
     }
-    function isActiveUser() {
+    function enabledAccount() {
       return isSignedIn()
         && !exists(/databases/$(database)/documents/accountSuspensions/$(request.auth.uid));
+    }
+    function isActiveUser() {
+      return enabledAccount()
+        && !exists(/databases/$(database)/documents/partners/$(request.auth.uid));
     }
     function isBlockedBetween(firstUid, secondUid) {
       return exists(/databases/$(database)/documents/blocks/$(firstUid + '_' + secondUid))
@@ -52,11 +56,20 @@ service cloud.firestore {
           'available_meal_times', 'dining_location', 'created_at', 'age', 'gender', 'course', 'bio'
         ])
         && isValidPublicProfile(request.resource.data, uid);
+      function validRediscovery() {
+        let next = request.resource.data.get('discover_again_at', 0);
+        let previous = resource.data.get('discover_again_at', 0);
+        return next == previous || (next is int && next >= previous + 86400000
+          && next <= request.time.toMillis() + 60000 && next >= request.time.toMillis() - 60000);
+      }
+
       allow update: if isSelf(uid) && isActiveUser()
         && request.resource.data.keys().hasOnly([
           'user_id', 'display_name', 'profile_photo_url', 'food_preferences',
-          'available_meal_times', 'dining_location', 'created_at', 'age', 'gender', 'course', 'bio'
+          'available_meal_times', 'dining_location', 'created_at', 'age', 'gender', 'course', 'bio',
+          'discover_again_at'
         ])
+        && validRediscovery()
         && request.resource.data.user_id == resource.data.user_id
         && request.resource.data.created_at == resource.data.created_at
         && isValidPublicProfile(request.resource.data, uid);
@@ -71,12 +84,44 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // A chosen meeting area is separate from the searchable profile directory.
+    match /discoveryAreas/{uid} {
+      function validArea(data) {
+        return data.updatedAt == request.time
+          && ((data.keys().hasOnly(['campus', 'updatedAt'])
+              && data.campus in ['cyberjaya', 'melaka'])
+            || (data.keys().hasOnly(['latCell', 'lonCell', 'updatedAt'])
+              && data.latCell is int && data.latCell >= -18000 && data.latCell <= 18000
+              && data.lonCell is int && data.lonCell >= -36000 && data.lonCell <= 36000));
+      }
+      function currentArea(data) {
+        return 'campus' in data || data.updatedAt + duration.value(24, 'h') > request.time;
+      }
+      allow get: if isActiveUser() && (isSelf(uid) || (
+        !isBlockedBetween(request.auth.uid, uid)
+        && !exists(/databases/$(database)/documents/accountSuspensions/$(uid))
+        && currentArea(get(/databases/$(database)/documents/discoveryAreas/$(request.auth.uid)).data)
+        && currentArea(resource.data)));
+      allow create, update: if isSelf(uid) && isActiveUser()
+        && exists(/databases/$(database)/documents/users/$(uid))
+        && validArea(request.resource.data);
+      allow delete: if isSelf(uid);
+    }
+
     match /foodBuddyRequests/{requestId} {
       allow read: if isAdmin() || (isActiveUser()
         && (resource.data.requester_id == request.auth.uid || resource.data.recipient_id == request.auth.uid));
 
-      // The deterministic pair id is supplied by the client; each document can only be created once.
-      allow create: if isActiveUser()
+      allow create: if validInvite();
+      // Reuse only the same rejected pair. Pending requests and established chats stay intact.
+      allow update: if resource.data.status == 'rejected'
+        && resource.data.responded_at is number && resource.data.responded_at > 0
+        && request.time.toMillis() >= resource.data.responded_at + 604800000
+        && request.resource.data.participant_ids == resource.data.participant_ids
+        && validInvite();
+
+      function validInvite() {
+        return isActiveUser()
         && request.resource.data.keys().hasOnly([
           'participant_ids', 'requester_id', 'recipient_id', 'status', 'created_at'
         ])
@@ -92,6 +137,7 @@ service cloud.firestore {
         && !exists(/databases/$(database)/documents/blocks/$(request.resource.data.recipient_id + '_' + request.resource.data.requester_id))
         && request.resource.data.status == 'pending'
         && request.resource.data.created_at is number;
+      }
 
       // Only the recipient may make the one-way pending -> accepted/rejected decision.
       allow update: if isActiveUser()
@@ -99,8 +145,11 @@ service cloud.firestore {
         && resource.data.status == 'pending'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'responded_at'])
         && (request.resource.data.status == 'accepted' || request.resource.data.status == 'rejected')
-        && request.resource.data.responded_at is number;
-      // The sender can withdraw an unanswered request; accepted/rejected records stay immutable.
+        && request.resource.data.responded_at is number
+        && (request.resource.data.status != 'rejected'
+          || (request.resource.data.responded_at >= request.time.toMillis() - 60000
+            && request.resource.data.responded_at <= request.time.toMillis() + 60000));
+      // The sender can withdraw an unanswered request; accepted records stay immutable.
       allow delete: if isActiveUser()
         && resource.data.requester_id == request.auth.uid
         && resource.data.status == 'pending';
@@ -190,12 +239,20 @@ service cloud.firestore {
               && data.restaurant in previous.options));
       }
 
+      // Once either buddy marks a meal finished, both must confirm before
+      // the current plan can be replaced. Keep older clients consistent too.
+      function canReplacePlan(previous) {
+        let result = /databases/$(database)/documents/mealResults/$(previous.venueId);
+        return previous.status != 'confirmed' || !exists(result) || get(result).data.completed_at is timestamp;
+      }
+
       match /meeting/{meetingId} {
         allow get: if meetingId == 'current' && chatCanShareArrival();
         allow create: if meetingId == 'current' && chatCanShareArrival()
           && isRestaurantProposal(request.resource.data);
         allow update: if meetingId == 'current' && chatCanShareArrival() && (
-          (isRestaurantProposal(request.resource.data) && request.resource.data.venueId != resource.data.venueId)
+          (isRestaurantProposal(request.resource.data) && request.resource.data.venueId != resource.data.venueId
+            && canReplacePlan(resource.data))
           || isRestaurantDecision(request.resource.data, resource.data)
         );
         allow delete: if false;
@@ -296,7 +353,7 @@ service cloud.firestore {
 
       function isCurrentMeal(data) {
         let chat = get(/databases/$(database)/documents/chats/$(data.chat_id));
-        let plan = get(/databases/$(database)/documents/chats/$(data.chat_id)/meeting/current).data;
+        let plan = getAfter(/databases/$(database)/documents/chats/$(data.chat_id)/meeting/current).data;
         return isChatMember(chat) && !isChatBlocked(chat) && data.participants == chat.data.user_ids
           && plan.venueId == mealId && plan.status == 'confirmed'
           && data.restaurant == ('options' in plan ? plan.restaurant.name : plan.name);
@@ -324,6 +381,96 @@ service cloud.firestore {
         return isRatingMeal(old, request.resource.data) && !isBlockedBetween(request.auth.uid, other)
           && statsChangedBy(other, mealId, 0, 1, request.resource.data.scores[request.auth.uid]);
       }
+    }
+
+    function approvedPartner(uid) {
+      return !exists(/databases/$(database)/documents/accountSuspensions/$(uid))
+        && get(/databases/$(database)/documents/partners/$(uid)).data.status == 'approved';
+    }
+    function validText(value, limit) {
+      return value is string && value.size() > 0 && value.size() <= limit;
+    }
+    match /partners/{uid} {
+      allow get: if isSelf(uid) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isSelf(uid) && enabledAccount() && !isAdmin()
+        && !existsAfter(/databases/$(database)/documents/users/$(uid))
+        && request.resource.data.keys().hasOnly(['name', 'address', 'email', 'status', 'createdAt'])
+        && request.resource.data.email == request.auth.token.email
+        && validText(request.resource.data.name, 50)
+        && validText(request.resource.data.address, 140)
+        && request.resource.data.createdAt == request.time && request.resource.data.status == 'pending';
+      allow update: if enabledAccount() && isAdmin() && uid != request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && resource.data.status == 'pending' && request.resource.data.status in ['approved', 'declined'];
+    }
+
+    match /promotions/{id} {
+      function validSource(p) {
+        return (p.owner == 'platform' && isAdmin())
+          || (p.owner != 'platform' && approvedPartner(p.owner)
+            && p.name == get(/databases/$(database)/documents/partners/$(p.owner)).data.name
+            && p.address == get(/databases/$(database)/documents/partners/$(p.owner)).data.address);
+      }
+      function validPromotion(p) {
+        return p.keys().hasOnly(['owner', 'name', 'address', 'title', 'terms', 'kind', 'endsAt', 'status', 'createdAt'])
+          && validText(p.name, 50) && validText(p.address, 140)
+          && validText(p.title, 65) && validText(p.terms, 300)
+          && p.kind in ['coupon', 'ad']
+          && p.createdAt == request.time && p.endsAt is int && p.endsAt > request.time.toMillis()
+          && p.endsAt <= request.time.toMillis() + 31622400000
+          && ((isAdmin() && p.status == 'live')
+            || (p.owner == request.auth.uid && p.status == 'pending' && request.auth.token.email_verified == true))
+          && validSource(p);
+      }
+      allow read: if enabledAccount() && (isAdmin() || resource.data.owner == request.auth.uid
+        || (resource.data.status == 'live' && isActiveUser()));
+      allow create: if enabledAccount() && validPromotion(request.resource.data);
+      allow update: if enabledAccount()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && ((isAdmin() && resource.data.status == 'pending'
+          && (request.resource.data.status == 'declined' || (request.resource.data.status == 'live'
+            && resource.data.endsAt > request.time.toMillis() && validSource(resource.data))))
+          || ((isAdmin() || (resource.data.owner == request.auth.uid && approvedPartner(request.auth.uid)))
+            && resource.data.status in ['live', 'pending'] && request.resource.data.status == 'closed'));
+    }
+
+    // One immutable receipt per account and promotion. Both documents must be created together.
+    match /couponReceipts/{uid}/items/{id} {
+      function pairedCode(code) {
+        let path = /databases/$(database)/documents/couponCodes/$(code);
+        return !exists(path) && getAfter(path).data.student == uid && getAfter(path).data.promotionId == id;
+      }
+      allow get: if isSelf(uid) && isActiveUser();
+      allow create: if isSelf(uid) && isActiveUser()
+        && request.resource.data.keys().hasOnly(['code']) && pairedCode(request.resource.data.code);
+    }
+    match /couponCodes/{code} {
+      function issuer(owner) {
+        return owner == 'platform' ? isAdmin() : (owner == request.auth.uid
+          && request.auth.token.email_verified == true && approvedPartner(owner));
+      }
+      function validClaim(c) {
+        let p = get(/databases/$(database)/documents/promotions/$(c.promotionId)).data;
+        let receipt = /databases/$(database)/documents/couponReceipts/$(request.auth.uid)/items/$(c.promotionId);
+        return c.keys().hasOnly(['student', 'promotionId', 'offer', 'usedAt', 'claimedAt'])
+          && c.student == request.auth.uid && c.usedAt == null && c.claimedAt == request.time
+          && code.matches('[A-Z0-9]{12}') && !exists(receipt) && getAfter(receipt).data.code == code
+          && c.offer == p && p.kind == 'coupon' && p.status == 'live' && p.endsAt > request.time.toMillis()
+          && (p.owner == 'platform' || approvedPartner(p.owner));
+      }
+      allow create: if isActiveUser() && !isAdmin()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && validClaim(request.resource.data);
+      allow get: if enabledAccount() && (resource.data.student == request.auth.uid || issuer(resource.data.offer.owner));
+      allow list: if isActiveUser() && resource.data.student == request.auth.uid;
+      // Stopping distribution preserves previously issued coupons until their original expiry.
+      allow update: if enabledAccount() && issuer(resource.data.offer.owner)
+        && !exists(/databases/$(database)/documents/accountSuspensions/$(resource.data.student))
+        && resource.data.usedAt == null && resource.data.offer.endsAt > request.time.toMillis()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedAt', 'cardChecked'])
+        && request.resource.data.cardChecked == true
+        && request.resource.data.usedAt == request.time;
     }
 
     match /adminUsers/{uid} {

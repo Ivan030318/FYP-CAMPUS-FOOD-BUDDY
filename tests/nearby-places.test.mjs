@@ -9,7 +9,7 @@ const tile = viewportTiles(origin)[0];
 
 function sampleTile() {
   const writer = new PbfWriter();
-  const values = ['restaurant', 'Campus Cafe', 'school', 'Campus hall', 'food_court', 'Food court', ''];
+  const values = ['restaurant', 'Campus Cafe', 'school', 'Campus hall', 'food_court', 'Food court', '', 'thai;seafood', 'yes', 'only'];
   const longitude = (origin.longitude + 180) / 360 * 16384;
   const latitude = (1 - Math.asinh(Math.tan(origin.latitude * Math.PI / 180)) / Math.PI) / 2 * 16384;
   const x = Math.round((longitude - tile.x) * 4096);
@@ -18,9 +18,12 @@ function sampleTile() {
     layer.writeStringField(1, 'pois');
     layer.writeStringField(3, 'amenity');
     layer.writeStringField(3, 'name');
+    layer.writeStringField(3, 'cuisine');
+    layer.writeStringField(3, 'diet:halal');
+    layer.writeStringField(3, 'diet:vegetarian');
     layer.writeVarintField(15, 2);
     for (const value of values) layer.writeMessage(4, (text, output) => output.writeStringField(1, text), value);
-    for (const tags of [[0, 0, 1, 1], [0, 2, 1, 3], [0, 4, 1, 5], [0, 0, 1, 6]]) {
+    for (const tags of [[0, 0, 1, 1, 2, 7, 3, 8, 4, 9], [0, 2, 1, 3], [0, 4, 1, 5], [0, 0, 1, 6]]) {
       layer.writeMessage(2, (properties, feature) => {
         feature.writePackedVarint(2, properties);
         feature.writeVarintField(3, 1);
@@ -46,6 +49,10 @@ test('ranks places closest to the tap and keeps results within the picker radius
 test('reads named food venues but not other POIs or unnamed businesses', () => {
   const places = readRestaurantTile(sampleTile(), tile);
   assert.deepEqual(places.map(x => x.name), ['Campus Cafe', 'Food court']);
+  assert.equal(places[0].cuisine, 'thai;seafood');
+  assert.equal(places[0].halal, 'yes');
+  assert.equal(places[0].vegetarian, 'only');
+  assert.equal(places[1].halal, undefined);
   assert(places.every(x => Math.abs(x.longitude - origin.longitude) < 0.00001 && Math.abs(x.latitude - origin.latitude) < 0.00001));
 });
 
@@ -70,4 +77,16 @@ test('loads OSM data once for simultaneous nearby and spot lookups and caches th
   assert.deepEqual(tapped, nearby);
   assert.deepEqual(await createRestaurantSearch(store, false).nearby(origin, signal), nearby);
   assert.equal(fetch.mock.callCount(), 1);
+});
+
+test('joint search covers adjacent tiles, retains the radius and ignores cancelled results', async t => {
+  const requests = t.mock.method(globalThis, 'fetch', async () => new Response(sampleTile()));
+  const storage = { async getItem() { return null; }, async setItem() {} };
+  const search = createRestaurantSearch(storage, false);
+  const controller = new AbortController();
+  const places = await search.forMeal(origin, controller.signal);
+  assert.ok(requests.mock.callCount() > 1 && requests.mock.callCount() <= 9);
+  assert.ok(places.length && places.every(p => p.distance <= 2000));
+  controller.abort();
+  assert.deepEqual(await search.forMeal(origin, controller.signal), []);
 });

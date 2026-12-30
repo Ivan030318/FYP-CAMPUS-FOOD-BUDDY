@@ -1,4 +1,6 @@
-import { initializeApp, getApps, getApp } from 'firebase/app';
+import { initializeApp } from 'firebase/app';
+import { Platform } from 'react-native';
+import { portalFromPath } from '../services/accessPortal';
 import { initializeAuth, type Auth, type Persistence } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -28,7 +30,13 @@ if (!firebaseConfig.apiKey) {
   );
 }
 
-export const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+// Firebase web auth persists by app name. A back-office tab must not replace
+// the student's session in the same browser.
+export const webPortal = Platform.OS === 'web' && typeof window !== 'undefined'
+  ? portalFromPath(window.location.pathname) : null;
+export const app = webPortal && webPortal !== 'student'
+  ? initializeApp(firebaseConfig, 'cfb-' + webPortal)
+  : initializeApp(firebaseConfig);
 
 let authInstance: Auth;
 try {
