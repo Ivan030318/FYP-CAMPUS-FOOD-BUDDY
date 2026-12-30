@@ -1,4 +1,4 @@
-import { collection, doc, getDoc, deleteDoc, getDocFromServer, serverTimestamp, setDoc, getDocs, or, query, where, type Firestore } from 'firebase/firestore';
+import { collection, doc, getDoc, deleteDoc, getDocFromServer, onSnapshot, serverTimestamp, setDoc, getDocs, or, query, where, type Firestore } from 'firebase/firestore';
 import type { PublicUserProfile } from '../types';
 import type { DiscoveryArea, TimedArea } from './matchService';
 
@@ -14,11 +14,39 @@ export async function readDiscoveryArea(db: Firestore, uid: string): Promise<Tim
   return parseDiscoveryArea(row.data());
 }
 
-export function parseDiscoveryArea(data: Record<string, any> | undefined): TimedArea | undefined {
-  if (!data?.updatedAt?.toMillis) return;
+function parseDiscoveryArea(data: Record<string, any> | undefined): TimedArea | undefined {
+  if (typeof data?.updatedAt?.toMillis !== 'function') return;
   const updatedAt = data.updatedAt.toMillis();
   return 'campus' in data ? { campus: data.campus, updatedAt }
     : { latCell: data.latCell, lonCell: data.lonCell, updatedAt };
+}
+
+// Blocks change a different document. Renew an active buddy listener so even
+// an unchanged area must pass a fresh server read while the picker stays open.
+export function watchDiscoveryArea(db: Firestore, uid: string, receive: (value?: TimedArea) => void,
+  recheckMs?: number) {
+  const ref = doc(db, 'discoveryAreas', uid);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let stop: (() => void) | undefined;
+  let closed = false;
+  function clear() {
+    clearTimeout(timer);
+    if (!closed) receive(undefined);
+  }
+  function subscribe() {
+    if (closed) return;
+    stop?.();
+    stop = onSnapshot(ref, { includeMetadataChanges: true }, snap => {
+      if (closed) return;
+      if (snap.metadata.fromCache || snap.metadata.hasPendingWrites) return clear();
+      const area = parseDiscoveryArea(snap.data());
+      clearTimeout(timer);
+      receive(area);
+      if (area && recheckMs && !closed) timer = setTimeout(subscribe, recheckMs);
+    }, clear);
+  }
+  subscribe();
+  return () => { closed = true; clearTimeout(timer); stop?.(); };
 }
 
 export async function readBuddyAreas(db: Firestore, ids: string[]) {

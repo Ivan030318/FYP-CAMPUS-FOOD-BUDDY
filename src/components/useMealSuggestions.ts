@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { firestore } from '../config/firebase';
-import { parseDiscoveryArea } from '../services/discoverDirectory';
+import { watchDiscoveryArea } from '../services/discoverDirectory';
 import { areaCenter, areaLifetime, isCurrentArea, type TimedArea } from '../services/matchService';
 import { mealPreferences, rankForTwo } from '../services/mealSuggestions';
 import { distanceInMeters, SEARCH_RADIUS, type NearbyPlace } from '../services/nearbyPlaces';
@@ -22,23 +22,22 @@ function useFoods(uid?: string) {
 }
 
 // Discard cached, revoked or expired areas even if the picker stays open.
-function useSharedArea(uid?: string) {
+function useSharedArea(uid?: string, recheckMs?: number) {
   const [area, setArea] = useState<TimedArea>();
   useEffect(() => {
     setArea(undefined);
     if (!uid) return;
     let expiry: ReturnType<typeof setTimeout> | undefined;
-    const stop = onSnapshot(doc(firestore, 'discoveryAreas', uid), { includeMetadataChanges: true }, snap => {
+    const stop = watchDiscoveryArea(firestore, uid, value => {
       clearTimeout(expiry);
-      const value = snap.metadata.fromCache ? undefined : parseDiscoveryArea(snap.data());
       if (!isCurrentArea(value)) return setArea(undefined);
       setArea(value);
       if (!('campus' in value)) {
         expiry = setTimeout(() => setArea(undefined), Math.max(0, value.updatedAt + areaLifetime - Date.now()));
       }
-    }, () => setArea(undefined));
+    }, recheckMs);
     return () => { stop(); clearTimeout(expiry); };
-  }, [uid]);
+  }, [uid, recheckMs]);
   return isCurrentArea(area) ? area : undefined;
 }
 
@@ -46,7 +45,7 @@ export function useMealSuggestions(pair: MealPair | undefined, places: NearbyPla
   const mine = useFoods(pair?.uid);
   const theirs = useFoods(pair?.otherUid);
   const shared = useSharedArea(pair?.uid);
-  const buddy = useSharedArea(shared ? pair?.otherUid : undefined);
+  const buddy = useSharedArea(shared ? pair?.otherUid : undefined, 30_000);
   return useMemo(() => {
     if (!pair || !places.length) return null;
     const center = shared && buddy ? areaCenter(buddy) : null;

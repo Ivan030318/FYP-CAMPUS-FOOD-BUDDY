@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { initializeApp, deleteApp } from 'firebase/app';
 import { collection, connectFirestoreEmulator, getDocs, getFirestore, doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
-import { getDiscoverDirectory, readBuddyAreas, readDiscoveryArea, saveDiscoveryArea } from '../src/services/discoverDirectory.ts';
+import { getDiscoverDirectory, readBuddyAreas, readDiscoveryArea, saveDiscoveryArea, watchDiscoveryArea } from '../src/services/discoverDirectory.ts';
+import { setTimeout as delay } from 'node:timers/promises';
 import { buildMatchList, specificFoods } from '../src/services/matchService.ts';
 
 const profiles = [
@@ -70,7 +71,18 @@ try {
     assert.equal(candidates.filter(p => p.user_id === 'all').length, 1);
     assert(candidates.some(p => p.user_id === 'meal'));
   }
-  await setDoc(doc(clients[1], 'blocks', 'all_self'), { blocker_id: 'all', blocked_id: 'self', created_at: Date.now() });
+  let visible;
+  const stop = watchDiscoveryArea(clients[0], 'all', area => { visible = area; }, 300);
+  try {
+    for (let i = 0; i < 100 && !visible; i++) await delay(50);
+    assert.equal(visible?.campus, 'cyberjaya');
+    await setDoc(doc(clients[1], 'blocks', 'all_self'), { blocker_id: 'all', blocked_id: 'self', created_at: Date.now() });
+    // The area itself was not edited. It must still disappear from an open picker.
+    await delay(1500);
+    assert.equal(visible, undefined);
+  } finally {
+    stop();
+  }
   await denied(() => getDoc(otherRef));
   await denied(() => readDiscoveryArea(clients[1], 'self'));
   assert.equal((await readBuddyAreas(clients[0], ['all', 'meal'])).size, 1);
