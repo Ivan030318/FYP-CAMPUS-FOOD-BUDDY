@@ -32,7 +32,6 @@ export function OfferCard({ offer, children }: { offer: Draft; children?: React.
     <View style={ui.horizontal}>
       <Ionicons name={ad ? 'megaphone-outline' : 'ticket-outline'} size={17} color={ad ? colors.warning : colors.secondary} />
       <Text style={[ui.kicker, ad && { color: colors.warning }]}>{ad ? 'ADVERTISEMENT' : 'STUDENT COUPON'}</Text>
-      <Text style={ui.caption}>{offer.area}</Text>
     </View>
     <Text style={ui.headline}>{offer.title}</Text>
     <Text style={ui.terms}>{offer.terms}</Text>

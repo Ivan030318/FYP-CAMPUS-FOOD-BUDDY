@@ -3,15 +3,13 @@ import {
   updateDoc, where, writeBatch, type Firestore, type Query, type Timestamp,
 } from 'firebase/firestore';
 
-export const areas = ['All campuses', 'Cyberjaya', 'Melaka'] as const;
-export type Area = typeof areas[number];
 export type Partner = {
   id: string; name: string; address: string; email: string;
   status: 'pending' | 'approved' | 'declined'; createdAt: Timestamp;
 };
 export type Promotion = {
   id: string; owner: string; name: string; address: string; title: string; terms: string;
-  area: Area; kind: 'coupon' | 'ad'; endsAt: number; createdAt: Timestamp;
+  kind: 'coupon' | 'ad'; endsAt: number; createdAt: Timestamp;
   status: 'pending' | 'live' | 'declined' | 'closed';
 };
 export type Draft = Omit<Promotion, 'id' | 'createdAt' | 'status'>;

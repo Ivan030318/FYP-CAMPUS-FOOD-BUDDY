@@ -39,7 +39,7 @@ export function MerchantHome() {
         <Button title="I verified my email" loading={loading} onPress={() => void verify(false)} style={ui.action} />
         <Button title="Resend email" variant="quiet" disabled={loading} onPress={() => void verify(true)} />
       </> : partner.status === 'pending' ? <Button title="Check approval" variant="outline" onPress={() => void retryProfile()} />
-        : <Text style={ui.note}>Contact campus administration about your application.</Text>}
+        : <Text style={ui.note}>Contact an administrator about your application.</Text>}
       {message ? <Text style={ui.note}>{message}</Text> : null}
     </View>
     <Button title="Log out" variant="quiet" onPress={() => void logout()} />

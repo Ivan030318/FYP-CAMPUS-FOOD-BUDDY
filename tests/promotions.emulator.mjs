@@ -42,7 +42,7 @@ try {
   await denied(() => getDoc(doc(student, 'partners', 'restaurant')));
   await denied(() => ensureUserProfile(shop, 'restaurant', info.email, info.name));
   const draft = { owner: 'restaurant', name: info.name, address: info.address, title: 'RM 5 off',
-    area: 'Cyberjaya', terms: 'Minimum spend RM 15', kind: 'coupon', endsAt: Date.now() + 86400000 };
+    terms: 'Minimum spend RM 15', kind: 'coupon', endsAt: Date.now() + 86400000 };
   await denied(() => submitPromotion(shop, draft, false));
   await reviewPartner(admin, 'restaurant', 'approved');
   await reviewPartner(admin, 'rival', 'approved');
@@ -51,12 +51,14 @@ try {
   await denied(() => submitPromotion(shop, draft, true));
   await denied(() => submitPromotion(shop, { ...draft, name: 'Another shop' }, false));
   await denied(() => submitPromotion(rival, draft, false));
+  await denied(() => submitPromotion(shop, { ...draft, area: 'Restricted' }, false));
   const id = await submitPromotion(shop, draft, false);
   const read = async (db, id) => ({ ...(await getDoc(doc(db, 'promotions', id))).data(), id });
   await denied(() => read(student, id));
   await denied(() => reviewPromotion(shop, id, 'live'));
   await reviewPromotion(admin, id, 'live');
   const coupon = await read(student, id);
+  assert.ok(!('area' in coupon));
   const promo = { ...draft, kind: 'ad' };
   const ad = await submitPromotion(shop, promo, false);
   await reviewPromotion(admin, ad, 'declined');
@@ -99,7 +101,15 @@ try {
   assert.equal(concurrent.filter(r => r.status === 'fulfilled').length, 1);
   assert.ok((await lookupCoupon(student, code)).usedAt);
   await denied(() => updateDoc(doc(shop, 'couponCodes', code), { usedAt: serverTimestamp(), cardChecked: true }));
+  // An earlier release stored a campus field. Claims must preserve the full original snapshot.
+  const legacy = await fetch('http://127.0.0.1:' + port + '/v1/projects/' + projectId +
+    '/databases/(default)/documents/promotions/' + officialCoupon + '?updateMask.fieldPaths=area', {
+    method: 'PATCH', headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fields: { area: { stringValue: 'Cyberjaya' } } }),
+  });
+  assert.ok(legacy.ok);
   const platformCode = await claimCoupon(student, 'learner', await read(student, officialCoupon));
+  assert.equal((await lookupCoupon(student, platformCode)).offer.area, 'Cyberjaya');
   await denied(() => lookupCoupon(shop, platformCode));
   await redeemCoupon(admin, platformCode, true);
   assert.ok(Number.isNaN(endOfDay('2027-02-29')));

@@ -413,10 +413,10 @@ service cloud.firestore {
             && p.address == get(/databases/$(database)/documents/partners/$(p.owner)).data.address);
       }
       function validPromotion(p) {
-        return p.keys().hasOnly(['owner', 'name', 'address', 'title', 'terms', 'kind', 'area', 'endsAt', 'status', 'createdAt'])
+        return p.keys().hasOnly(['owner', 'name', 'address', 'title', 'terms', 'kind', 'endsAt', 'status', 'createdAt'])
           && validText(p.name, 50) && validText(p.address, 140)
           && validText(p.title, 65) && validText(p.terms, 300)
-          && p.area in ['All campuses', 'Cyberjaya', 'Melaka'] && p.kind in ['coupon', 'ad']
+          && p.kind in ['coupon', 'ad']
           && p.createdAt == request.time && p.endsAt is int && p.endsAt > request.time.toMillis()
           && p.endsAt <= request.time.toMillis() + 31622400000
           && ((isAdmin() && p.status == 'live')

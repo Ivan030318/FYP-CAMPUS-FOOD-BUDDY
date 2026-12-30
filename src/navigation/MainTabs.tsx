@@ -19,6 +19,7 @@ import BlockedUsersScreen from '../screens/profile/BlockedUsersScreen';
 import SettingsScreen from '../screens/profile/SettingsScreen';
 import UpdatesScreen from '../screens/updates/UpdatesScreen';
 import { colors } from '../theme/colors';
+import { ink, paper } from '../theme/people';
 import type { MatchCandidate } from '../services/matchService';
 import { useAuth } from '../context/AuthContext';
 import { subscribeToMyRequests } from '../services/requestService';
@@ -132,7 +133,10 @@ function ProfileStack() {
         component={DiningHistoryScreen}
         options={{ title: 'Dining History' }}
       />
-      <ProfileStackNav.Screen name="Offers" component={StudentOffers} options={{ title: 'Offers & coupons' }} />
+      <ProfileStackNav.Screen name="Offers" component={StudentOffers} options={{
+        title: 'Offers & coupons', headerBackButtonDisplayMode: 'minimal', headerTitleAlign: 'center',
+        headerStyle: { backgroundColor: paper }, headerTintColor: ink,
+      }} />
       <ProfileStackNav.Screen name="BlockedUsers" component={BlockedUsersScreen} options={{ title: 'Blocked Users' }} />
     </ProfileStackNav.Navigator>
   );
