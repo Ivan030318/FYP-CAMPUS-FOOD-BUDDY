@@ -74,8 +74,8 @@ test('existing requests in either direction keep the pair out of Discover until 
 });
 
 test('location contributes only if both profiles specify it', () => {
-  const current = { ...student, dining_location: ' MMU Food Court ' };
-  assert.equal(scoreMatch(current, { ...buddy, dining_location: 'mmu food court' }, 0).score, 100);
+  const current = { ...student, dining_location: ' Main Food Court ' };
+  assert.equal(scoreMatch(current, { ...buddy, dining_location: 'main food court' }, 0).score, 100);
   assert.equal(scoreMatch(current, { ...buddy, dining_location: 'Another place' }, 0).score, 90);
   assert.equal(scoreMatch(current, { ...buddy, dining_location: ' ' }, 0).score, 100);
 });
@@ -97,6 +97,14 @@ test('expanded meal choices participate in matching without changing existing va
     { ...student, available_meal_times: ['Late Lunch'] },
     { ...buddy, available_meal_times: ['Lunch'] }, 0,
   ).sharedMealTimes, []);
+});
+
+test('previously saved locations display distance only, just like fresh GPS matches', () => {
+  const here = { ...approximateArea(2.926, 101.642), updatedAt: Date.now() };
+  for (const area of [campus, here]) {
+    const [match] = buildMatchList(student, [buddy], new Map([['one', here], ['two', area]]), 1);
+    assert.equal(match.areaLabel, 'Under 1 km away');
+  }
 });
 
 test('missing, expired, invalid and distant areas never qualify, even after rediscovery', () => {

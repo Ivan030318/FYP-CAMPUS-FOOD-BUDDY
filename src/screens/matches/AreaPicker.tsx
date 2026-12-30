@@ -2,26 +2,25 @@ import React, { useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { getPosition } from '../../services/currentPosition';
-import { approximateArea, areaLifetime, campuses, isCurrentArea, radii,
-  type Campus, type DiscoveryArea, type Radius, type TimedArea } from '../../services/matchService';
+import { approximateArea, areaLifetime, isCurrentArea, radii,
+  type DiscoveryArea, type Radius, type TimedArea } from '../../services/matchService';
 import { colors } from '../../theme/colors';
-import { people, ink, rule } from '../../theme/people';
+import { people, ink, rule, serif } from '../../theme/people';
 
 export type AreaProps = {
   area?: TimedArea;
   onChangeArea: (next: DiscoveryArea | null) => Promise<void>;
 };
 
-export function AreaPicker({ area, onChangeArea, radius, onRadius }: AreaProps & {
-  radius: Radius; onRadius: (next: Radius) => void;
+export function AreaPicker({ area, onChangeArea, radius, onRadius, prompt = false }: AreaProps & {
+  prompt?: boolean; radius: Radius; onRadius: (next: Radius) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const saving = useRef(false);
-  const selected = area && 'campus' in area ? area.campus : undefined;
-  const located = isCurrentArea(area) && !selected;
+  const located = isCurrentArea(area);
 
-  async function choose(choice: Campus | 'gps' | null) {
+  async function choose(choice: 'gps' | null) {
     if (saving.current) return;
     saving.current = true;
     setBusy(true);
@@ -33,10 +32,10 @@ export function AreaPicker({ area, onChangeArea, radius, onRadius }: AreaProps &
         locating = false;
         await onChangeArea(approximateArea(latitude, longitude));
       } else {
-        await onChangeArea(choice ? { campus: choice } : null);
+        await onChangeArea(null);
       }
     } catch {
-      setError(locating ? 'Location unavailable. Choose a campus or check location access.'
+      setError(locating ? 'Check location access and try again.'
         : 'Couldn’t save your area. Check your connection and try again.');
     } finally {
       setBusy(false);
@@ -44,45 +43,71 @@ export function AreaPicker({ area, onChangeArea, radius, onRadius }: AreaProps &
     }
   }
 
+  const failure = error ? <Text accessibilityLiveRegion="polite" style={styles.error}>{error}</Text> : null;
+  const privacy = 'Other members can see your approximate area for 24 hours. Your exact location stays on this device.';
+  if (prompt) {
+    return <View style={styles.prompt}>
+      <View accessible={false} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={styles.orbit}>
+        <View style={styles.ring}>
+          <Ionicons name="location" size={32} color={colors.primary} />
+        </View>
+        <View style={styles.point} />
+        <View style={[styles.point, styles.faint]} />
+      </View>
+      <Text accessibilityRole="header" style={styles.headline}>Find nearby buddies</Text>
+      <Text style={[styles.hint, styles.explanation]}>{privacy}</Text>
+      <Pressable accessibilityRole="button" disabled={busy} accessibilityState={{ busy }}
+        onPress={() => void choose('gps')} style={({ pressed }) => [styles.start, pressed && people.pressed]}>
+        {busy ? <ActivityIndicator size="small" color={colors.card} /> :
+          <Ionicons name="navigate" size={17} color={colors.card} />}
+        <Text style={styles.action}>{busy ? 'Locating...' : 'Use my location'}</Text>
+      </Pressable>
+      {failure}
+    </View>;
+  }
+
   return <View>
-    <View style={styles.heading}>
-      <Text style={styles.title}>Where do you want to eat?</Text>
-      {busy ? <ActivityIndicator color={colors.primary} /> : null}
-    </View>
-    <Text style={styles.hint}>Share a campus until you remove it, or your approximate area for 24 hours. Other members can see this area. Your exact position stays on your device.</Text>
-    <Pressable accessibilityRole="button" disabled={busy} onPress={() => void choose('gps')}
+    <Text style={styles.title}>Location</Text>
+    <Text style={styles.hint}>{!located ? privacy : 'campus' in area
+      ? 'Your saved area is shared until you remove it. Updating replaces it for 24 hours.'
+      : 'Approximate area shared until ' + new Date(area.updatedAt + areaLifetime).toLocaleString(undefined,
+        { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</Text>
+    <Pressable accessibilityRole="button" disabled={busy} accessibilityState={{ busy }} onPress={() => void choose('gps')}
       style={({ pressed }) => [styles.row, pressed && people.pressed]}>
-      <Ionicons name="navigate-outline" size={19} color={colors.primary} />
-      <Text style={styles.label}>{located ? 'Update my location' : 'Use current location'}</Text>
+      {busy ? <ActivityIndicator color={colors.primary} /> : <Ionicons name="navigate-outline" size={19} color={colors.primary} />}
+      <Text style={styles.label}>{located ? 'Update my location' : 'Use my location'}</Text>
     </Pressable>
-    {located ? <Text style={styles.hint}>Area expires {new Date(area.updatedAt + areaLifetime).toLocaleString(undefined,
-      { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</Text> : null}
-    {(Object.keys(campuses) as Campus[]).map(key => <Pressable key={key} accessibilityRole="radio"
-      accessibilityState={{ checked: selected === key }} disabled={busy} onPress={() => void choose(key)}
+    {located ? <Pressable accessibilityRole="button" disabled={busy} onPress={() => void choose(null)}
       style={({ pressed }) => [styles.row, pressed && people.pressed]}>
-      <Text style={styles.label}>{campuses[key].name}</Text>
-      <Ionicons name={selected === key ? 'checkmark-circle' : 'ellipse-outline'} size={22}
-        color={selected === key ? colors.primary : colors.textMuted} />
-    </Pressable>)}
-    {area ? <Pressable accessibilityRole="button" disabled={busy} onPress={() => void choose(null)}
-      style={({ pressed }) => [styles.row, pressed && people.pressed]}>
-      <Text style={styles.hint}>Remove area and pause matching</Text>
+      <Ionicons name="pause-circle-outline" size={19} color={colors.textMuted} />
+      <Text style={styles.label}>Remove area and pause matching</Text>
     </Pressable> : null}
-    {error ? <Text accessibilityLiveRegion="polite" style={[styles.hint, { color: colors.danger }]}>{error}</Text> : null}
-    <View style={styles.heading}><Text style={styles.title}>Distance</Text></View>
-    <View style={styles.radii}>
-      {radii.map(km => <Pressable accessibilityRole="radio" key={km} accessibilityState={{ checked: radius === km }}
+    {failure}
+    <Text style={styles.title}>Distance</Text>
+    <View accessibilityRole="radiogroup" accessibilityLabel="Distance" style={styles.radii}>
+      {radii.map(km => <Pressable accessibilityRole="radio" key={km} aria-checked={radius === km}
         onPress={() => onRadius(km)} style={({ pressed }) => [styles.radius, km === radius && styles.active, pressed && people.pressed]}>
         <Text style={[styles.km, radius === km && styles.selected]}>{km} km</Text>
       </Pressable>)}
     </View>
-    <Text style={styles.hint}>Distances are estimated from area or campus centres.</Text>
   </View>;
 }
 
 const styles = StyleSheet.create({
-  heading: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 16, marginBottom: 10 },
-  title: { color: ink, fontSize: 17, fontWeight: '600', flexShrink: 1 },
+  prompt: { alignSelf: 'center', width: '100%', alignItems: 'center', paddingVertical: 20 },
+  orbit: { width: 112, height: 112, borderRadius: 56, borderWidth: 1, borderColor: '#DEE2F4',
+    alignItems: 'center', justifyContent: 'center', marginBottom: 24 },
+  ring: { width: 72, height: 72, borderRadius: 36, backgroundColor: colors.primarySoft,
+    alignItems: 'center', justifyContent: 'center' },
+  point: { position: 'absolute', width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary, top: 12, right: 12 },
+  faint: { top: 90, right: 91, backgroundColor: '#9BA9EF' },
+  headline: { fontFamily: serif, fontSize: 28, color: ink, letterSpacing: -0.6, textAlign: 'center' },
+  explanation: { maxWidth: 292, textAlign: 'center', marginTop: 10, lineHeight: 21 },
+  start: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, backgroundColor: ink,
+    borderRadius: 26, minHeight: 48, paddingVertical: 12, paddingHorizontal: 23, marginTop: 26 },
+  action: { color: colors.card, fontWeight: '600', fontSize: 15, flexShrink: 1 },
+  error: { color: colors.danger, marginTop: 12, fontSize: 14, lineHeight: 20, textAlign: 'center' },
+  title: { marginTop: 16, marginBottom: 10, color: ink, fontSize: 17, fontWeight: '600', flexShrink: 1 },
   hint: { color: colors.textMuted, fontSize: 14, lineHeight: 20, marginBottom: 5 },
   row: { flexDirection: 'row', minHeight: 50, alignItems: 'center', gap: 10, borderBottomWidth: 1, borderColor: rule },
   label: { color: ink, fontSize: 16, flex: 1 },

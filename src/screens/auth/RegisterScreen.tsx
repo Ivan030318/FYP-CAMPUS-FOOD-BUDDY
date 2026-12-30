@@ -79,7 +79,7 @@ export default function RegisterScreen({ navigation, route }: Props) {
             value={address} onChangeText={setAddress} maxLength={140} /> : null}
           <TextField
             label={restaurant ? 'Business email' : 'University Email'}
-            placeholder={restaurant ? 'owner@restaurant.com' : 'you@student.mmu.edu.my'}
+            placeholder={restaurant ? 'owner@restaurant.com' : 'you@example.com'}
             autoCapitalize="none"
             keyboardType="email-address"
             value={email}

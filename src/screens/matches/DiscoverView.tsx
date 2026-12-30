@@ -8,7 +8,7 @@ import { NearbyRestaurants } from '../../components/NearbyRestaurants';
 import { colors } from '../../theme/colors';
 import { people, ink, rule, serif } from '../../theme/people';
 import { AreaPicker, type AreaProps } from './AreaPicker';
-import { campuses, isCurrentArea, radii, type Radius, specificFoods, type MatchCandidate } from '../../services/matchService';
+import { isCurrentArea, radii, type Radius, specificFoods, type MatchCandidate } from '../../services/matchService';
 import { formatMealTime, type PublicUserProfile } from '../../types';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BuddyRequestError, sendBuddyRequest } from '../../services/requestService';
@@ -102,7 +102,7 @@ export function DiscoverView({ area, onChangeArea, profile, incomplete, matches,
   });
   const activeFilters = active.filter(id => available.some(filter => filter.id === id));
   const canBrowse = !incomplete && !error && isCurrentArea(area);
-  const areaName = area && 'campus' in area ? campuses[area.campus]?.name : 'Near me';
+  const areaName = area && 'campus' in area ? 'Saved area' : 'Near me';
   const eligible = canBrowse ? matches.filter(match => match.distanceKm <= radius && available.every(filter => !activeFilters.includes(filter.id) || filter.includes(match))) : [];
   const skipped = passed?.key === storageKey ? passed.ids : [];
   const isLoading = loading || (!!storageKey && passed?.key !== storageKey);
@@ -212,7 +212,7 @@ export function DiscoverView({ area, onChangeArea, profile, incomplete, matches,
             <Ionicons name="map-outline" size={21} color={ink} />
           </Pressable>
         )} /> : null}
-        {profile && !error && !needsArea ? <Pressable accessibilityRole="button" accessibilityLabel="Filter buddies" disabled={sending}
+        {profile && !error ? <Pressable accessibilityRole="button" accessibilityLabel="Filter buddies" disabled={sending}
           onPress={() => setFiltersOpen(true)} style={({ pressed }) => [people.icon, styles.lastShortcut, pressed && people.pressed]}>
           <Ionicons name="options-outline" size={23} color={activeFilters.length ? colors.primary : ink} />
           {activeFilters.length ? <View style={styles.dot} /> : null}
@@ -229,9 +229,9 @@ export function DiscoverView({ area, onChangeArea, profile, incomplete, matches,
       <ScrollView ref={scroll} directionalLockEnabled showsVerticalScrollIndicator={false}
         style={browsing && styles.deckScroll}
         contentContainerStyle={[styles.content, browsing && styles.deckContent,
-          !browsing && !filtering && !historyOpen && !needsArea && styles.centered]}
+          !browsing && !filtering && !historyOpen && styles.centered]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} enabled={!sending && !filtering} />}>
-        {needsArea || filtering ? <AreaPicker area={area} onChangeArea={onChangeArea} radius={radius} onRadius={changeRadius} /> : null}
+        {needsArea || filtering ? <AreaPicker prompt={needsArea} area={area} onChangeArea={onChangeArea} radius={radius} onRadius={changeRadius} /> : null}
         {filtering ? <>
           <Text style={styles.sectionTitle}>Match on</Text>
           {available.map(filter => {
@@ -398,7 +398,7 @@ function EmptyDeck({ radius, onArea, error, incomplete, refreshing, onRetry, onE
   } : onClear ? {
     icon: 'options-outline', title: 'No matches yet', hint: 'Try fewer filters to see more buddies.', action: 'Clear filters', onPress: onClear,
   } : {
-    icon: 'location-outline', title: `No matches within ${radius} km`, hint: 'Try another area or pull down to refresh.', action: 'Change area', onPress: onArea,
+    icon: 'location-outline', title: `No matches within ${radius} km`, hint: 'Adjust the distance or pull down to refresh.', action: 'Edit filters', onPress: onArea,
   };
 
   return <View style={styles.empty}>

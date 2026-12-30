@@ -85,7 +85,7 @@ export default function LoginScreen({ navigation, portal, backToStudents }: Prop
     <AuthFrame mode="login" portal={portal}>
           <TextField
             label={admin ? (adminAliasEnabled ? 'Admin email or username' : 'Admin email') : restaurant ? 'Business email' : 'Student email'}
-            placeholder={admin ? 'Administrator email' : restaurant ? 'owner@restaurant.com' : 'you@student.mmu.edu.my'}
+            placeholder={admin ? 'Administrator email' : restaurant ? 'owner@restaurant.com' : 'you@example.com'}
             autoCapitalize="none"
             autoComplete="username"
             autoCorrect={false}
