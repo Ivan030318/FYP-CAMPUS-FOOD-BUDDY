@@ -11,8 +11,11 @@ export async function saveDiscoveryArea(db: Firestore, uid: string, area: Discov
 export async function readDiscoveryArea(db: Firestore, uid: string): Promise<TimedArea | undefined> {
   // Don't revive a deleted or blocked area from a device cache.
   const row = await getDocFromServer(doc(db, 'discoveryAreas', uid));
-  const data = row.data();
-  if (!data) return;
+  return parseDiscoveryArea(row.data());
+}
+
+export function parseDiscoveryArea(data: Record<string, any> | undefined): TimedArea | undefined {
+  if (!data?.updatedAt?.toMillis) return;
   const updatedAt = data.updatedAt.toMillis();
   return 'campus' in data ? { campus: data.campus, updatedAt }
     : { latCell: data.latCell, lonCell: data.lonCell, updatedAt };

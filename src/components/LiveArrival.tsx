@@ -302,7 +302,7 @@ export function LiveArrival({ onDiscover, chatId, uid, otherUid, otherName }: { 
       {completed ? <RateMeal key={completed.id} meal={completed} uid={uid} buddyName={otherName} /> : null}
       {awaitingFinish ? <Text style={styles.note}>{WAIT_FOR_MEAL}</Text> : null}
       {planReady && canPropose && !saving && !finishing ? <NearbyRestaurants key={`${plan?.venueId ?? 'new'}:${plan?.status ?? ''}`}
-        autoLocate renderTrigger={open => <Button title={completed ? 'Plan another meal' : hasDetails ? 'Suggest different restaurants' : 'Suggest restaurants'}
+        pair={{ uid, otherUid }} autoLocate renderTrigger={open => <Button title={completed ? 'Plan another meal' : hasDetails ? 'Suggest different restaurants' : 'Suggest restaurants'}
           variant="outline" style={styles.suggest} onPress={open} />}
         onSelectMany={places => { void changePlan({ type: 'propose', places }); }} /> : null}
       {saving ? <Text accessibilityLiveRegion="polite" style={styles.note}>Saving meal plan…</Text>

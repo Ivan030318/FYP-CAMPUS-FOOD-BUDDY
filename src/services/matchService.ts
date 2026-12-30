@@ -48,13 +48,13 @@ export function isCurrentArea(area: TimedArea | undefined, now = Date.now()): ar
     && area.updatedAt + areaLifetime > now;
 }
 
-function center(area: DiscoveryArea) {
+export function areaCenter(area: DiscoveryArea) {
   return 'campus' in area ? legacyCenters[area.campus] :
     { latitude: area.latCell / 200, longitude: area.lonCell / 200 };
 }
 
 export function distanceKm(from: DiscoveryArea, to: DiscoveryArea) {
-  const a = center(from), b = center(to);
+  const a = areaCenter(from), b = areaCenter(to);
   const rad = Math.PI / 180;
   const h = Math.sin((a.latitude - b.latitude) * rad / 2) ** 2
     + Math.cos(a.latitude * rad) * Math.cos(b.latitude * rad)

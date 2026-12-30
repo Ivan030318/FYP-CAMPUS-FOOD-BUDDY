@@ -9,6 +9,7 @@ import { colors } from '../theme/colors';
 import { MAX_MEAL_OPTIONS, restaurantKey, type Restaurant } from '../services/mealPlan';
 import { createRestaurantSearch, distanceInMeters, makePinnedPlace, restaurantsNearSpot, SEARCH_RADIUS, type MapViewport, type NearbyPlace, type Point } from '../services/nearbyPlaces';
 import { Button } from './Button';
+import { useMealSuggestions, type MealPair } from './useMealSuggestions';
 import { NearbyMap } from './NearbyMap';
 import type { MapState } from './nearbyMapDocument';
 
@@ -19,12 +20,13 @@ type SelectionHandler =
   | { onSelect?: never; onSelectMany: (places: Restaurant[]) => void };
 
 type Props = SelectionHandler & {
+  pair?: MealPair;
   buttonTitle?: string;
   renderTrigger?: (open: () => void) => React.ReactNode;
   autoLocate?: boolean;
 };
 
-export function NearbyRestaurants({ onSelect, onSelectMany, buttonTitle = 'Find nearby restaurants', renderTrigger, autoLocate = false }: Props) {
+export function NearbyRestaurants({ pair, onSelect, onSelectMany, buttonTitle = 'Find nearby restaurants', renderTrigger, autoLocate = false }: Props) {
   const [visible, setVisible] = useState(false);
   const outerInsets = useSafeAreaInsets();
   const open = () => setVisible(true);
@@ -32,7 +34,7 @@ export function NearbyRestaurants({ onSelect, onSelectMany, buttonTitle = 'Find 
     {renderTrigger ? renderTrigger(open) : <Button title={buttonTitle} variant="outline" onPress={open} style={styles.openButton} />}
     <Modal visible={visible} presentationStyle="fullScreen" animationType="slide" onRequestClose={() => setVisible(false)}>
       {visible ? <SafeAreaProvider style={styles.screen}>
-        <RestaurantPicker topInset={outerInsets.top} bottomInset={outerInsets.bottom} autoLocate={autoLocate} close={() => setVisible(false)}
+        <RestaurantPicker pair={pair} topInset={outerInsets.top} bottomInset={outerInsets.bottom} autoLocate={autoLocate} close={() => setVisible(false)}
           onSelect={(place) => { setVisible(false); onSelect?.(place.name, place); }}
           onSelectMany={onSelectMany ? (places) => { setVisible(false); onSelectMany(places); } : undefined} />
       </SafeAreaProvider> : null}
@@ -40,8 +42,8 @@ export function NearbyRestaurants({ onSelect, onSelectMany, buttonTitle = 'Find 
   </>;
 }
 
-function RestaurantPicker({ topInset, bottomInset, autoLocate, close, onSelect, onSelectMany }: {
-  topInset: number; bottomInset: number; autoLocate: boolean; close: () => void;
+function RestaurantPicker({ pair, topInset, bottomInset, autoLocate, close, onSelect, onSelectMany }: {
+  pair?: MealPair; topInset: number; bottomInset: number; autoLocate: boolean; close: () => void;
   onSelect: (place: NearbyPlace) => void; onSelectMany?: (places: Restaurant[]) => void;
 }) {
   const insets = useSafeAreaInsets();
@@ -70,6 +72,12 @@ function RestaurantPicker({ topInset, bottomInset, autoLocate, close, onSelect, 
   const locationPending = useRef(false);
   const keyword = query.trim().toLowerCase();
   const results = useMemo(() => keyword ? places.filter(place => place.name.toLowerCase().includes(keyword)) : places, [places, keyword]);
+  const forMeal = !!pair;
+  const [nearest, setNearest] = useState(false);
+  const [limit, setLimit] = useState(15);
+  const suggestions = useMealSuggestions(position ? pair : undefined, results);
+  const joint = !nearest && suggestions;
+  const rows = joint ? joint.ranked : results.map(place => ({ place, reason: '' }));
   const knownPinPlaces = useMemo(() => position && pin ? restaurantsNearSpot(position, pin, places) : [], [position, pin, places]);
   const hasKnownPinPlaces = knownPinPlaces.length > 0;
   const spotOptions = hasKnownPinPlaces ? knownPinPlaces : pinPlaces;
@@ -96,7 +104,9 @@ function RestaurantPicker({ topInset, bottomInset, autoLocate, close, onSelect, 
     search.current = request;
     setListState('loading');
     try {
-      const matches = await restaurantSearch.nearby(point, request.signal, viewport);
+      const matches = forMeal
+        ? await restaurantSearch.forMeal(point, request.signal)
+        : await restaurantSearch.nearby(point, request.signal, viewport);
       if (!request.signal.aborted) {
         setPlaces(previous => [...new Map([...previous, ...matches].map(place => [place.id, place])).values()]
           .sort((a, b) => a.distance - b.distance));
@@ -105,7 +115,7 @@ function RestaurantPicker({ topInset, bottomInset, autoLocate, close, onSelect, 
     } catch {
       if (!request.signal.aborted) setListState('unavailable');
     }
-  }, []);
+  }, [forMeal]);
 
   const locate = useCallback(async () => {
     if (locationPending.current) return;
@@ -197,7 +207,7 @@ function RestaurantPicker({ topInset, bottomInset, autoLocate, close, onSelect, 
   const mapPanel = position ? <View style={[styles.pane, wide && styles.mapPaneWide]}>
     <View style={styles.mapFrame}>
       <NearbyMap key={mapAttempt} {...position} places={mapPlaces} onSelect={chooseById} onPin={choosePin} onState={setMapState}
-        onViewport={viewport => { lastViewport.current = viewport; void findPlaces(position, viewport); }} />
+        onViewport={viewport => { if (forMeal) return; lastViewport.current = viewport; void findPlaces(position, viewport); }} />
       {mapState === 'loading' ? <View style={styles.mapMessage} pointerEvents="none"><ActivityIndicator color={colors.primary} size="small" /><Text style={styles.mapMessageText}>Loading map…</Text></View> : null}
       {mapState === 'unavailable' ? <View style={styles.mapMessage}>
         <Text style={styles.mapMessageText}>Map couldn’t load.</Text>
@@ -235,11 +245,26 @@ function RestaurantPicker({ topInset, bottomInset, autoLocate, close, onSelect, 
 
   const listPanel = position ? <View style={[styles.pane, wide && styles.listPaneWide]}>
     <View style={styles.listHeading}>
-      <Text accessibilityRole="header" style={styles.sectionTitle}>{keyword ? 'Search results' : 'Nearby restaurants'}</Text>
+      <Text accessibilityRole="header" style={styles.sectionTitle}>{keyword ? 'Search results' : joint ? 'For you both' : 'Nearby restaurants'}</Text>
       {listState === 'ready' && results.length > 0 ? <Text style={styles.resultCount}>{results.length} {results.length === 1 ? 'place' : 'places'}</Text> : null}
     </View>
-    {results.map(place => <RestaurantRow key={place.id} place={place} selected={selectedState(place)} onPress={() => chooseById(place.id)} />)}
-    {!results.length && listState === 'ready' ? <Text style={styles.caption}>{keyword ? 'No matches in the areas you’ve viewed. Move the map to search a different area.' : 'No restaurants in this area yet. Move the map to look nearby.'}</Text> : null}
+    {suggestions ? <View style={styles.sort}>
+      <Text style={styles.sortNote}>{!joint ? 'Closest to you first' : [
+        joint.hasOverlap && 'Within about 2 km of both areas',
+        joint.hasFood && 'Shared food preferences',
+      ].filter(Boolean).join(' · ')}</Text>
+      <Pressable accessibilityRole="button" onPress={() => { setNearest(value => !value); setLimit(15); }}
+        style={({ pressed }) => [styles.inlineButton, pressed && styles.pressed]}>
+        <Text style={styles.link}>{nearest ? 'For you both' : 'Nearest first'}</Text>
+      </Pressable>
+    </View> : null}
+    {joint && joint.hasFood ? <Text style={styles.source}>Food hints come from names and map tags. Check dietary needs with the restaurant.</Text> : null}
+    {(forMeal ? rows.slice(0, limit) : rows).map(({ place, reason }) =>
+      <RestaurantRow key={place.id} place={place} reason={reason} selected={selectedState(place)} onPress={() => chooseById(place.id)} />)}
+    {forMeal && rows.length > limit ? <Pressable accessibilityRole="button" style={styles.inlineButton} onPress={() => setLimit(n => n + 15)}>
+      <Text style={styles.link}>Show more restaurants</Text>
+    </Pressable> : null}
+    {!results.length && listState === 'ready' ? <Text style={styles.caption}>{forMeal ? (keyword ? 'No nearby matches. Try another name.' : 'No restaurants found within 2 km. Tap the map to add a spot.') : keyword ? 'No matches in the areas you’ve viewed. Move the map to search a different area.' : 'No restaurants in this area yet. Move the map to look nearby.'}</Text> : null}
     {listState !== 'ready' ? <View style={styles.listNotice}>
       <Text style={styles.caption}>{listState === 'loading' ? 'Looking here…' : 'Couldn’t load restaurants for this area.'}</Text>
       {listState === 'unavailable' ? <Pressable accessibilityRole="button" style={styles.inlineButton} onPress={() => { void findPlaces(position, lastViewport.current); }}><Text style={styles.link}>Retry search</Text></Pressable> : null}
@@ -267,9 +292,9 @@ function RestaurantPicker({ topInset, bottomInset, autoLocate, close, onSelect, 
         <View style={styles.searchField}>
           <Ionicons name="search-outline" size={18} color={colors.textMuted} />
           <TextInput accessibilityLabel="Search nearby restaurants" placeholder="Search restaurants by name" placeholderTextColor={colors.textMuted}
-            value={query} onChangeText={setQuery} returnKeyType="search" autoCorrect={false} style={styles.searchText} />
+            value={query} onChangeText={text => { setQuery(text); setLimit(15); }} returnKeyType="search" autoCorrect={false} style={styles.searchText} />
           {query ? <Pressable accessibilityRole="button" accessibilityLabel="Clear restaurant search" hitSlop={4}
-            onPress={() => setQuery('')} style={styles.clearSearch}><Ionicons name="close-circle" size={20} color={colors.textMuted} /></Pressable> : null}
+            onPress={() => { setQuery(''); setLimit(15); }} style={styles.clearSearch}><Ionicons name="close-circle" size={20} color={colors.textMuted} /></Pressable> : null}
         </View>
         <View style={[styles.results, wide && styles.split]} onLayout={({ nativeEvent }) => { resultsTop.current = nativeEvent.layout.y; }}>
           {mapPanel}{listPanel}
@@ -294,13 +319,20 @@ function RestaurantPicker({ topInset, bottomInset, autoLocate, close, onSelect, 
   </KeyboardAvoidingView>;
 }
 
-function RestaurantRow({ place, onPress, atSpot = false, selected }: { place: NearbyPlace; onPress: () => void; atSpot?: boolean; selected?: boolean }) {
+function RestaurantRow({ place, reason, onPress, atSpot = false, selected }: { reason?: string; place: NearbyPlace; onPress: () => void; atSpot?: boolean; selected?: boolean }) {
   const distance = place.distance < 1000 ? `${Math.round(place.distance)} m` : `${(place.distance / 1000).toFixed(1)} km`;
   return <Pressable accessibilityRole={selected === undefined ? 'button' : 'checkbox'} accessibilityState={selected === undefined ? undefined : { checked: selected }}
-    accessibilityLabel={`Select ${place.name}${atSpot ? ' at this spot' : ''}`} onPress={onPress}
+    accessibilityLabel={`Select ${place.name}${atSpot ? ' at this spot' : ''}${reason ? ', ' + reason : ''}`} onPress={onPress}
     style={({ pressed }) => [styles.place, pressed && styles.pressed]}>
-    <View style={styles.placeIcon}><Ionicons name="restaurant-outline" size={17} color={colors.primary} /></View>
-    <View style={styles.placeText}><Text style={styles.name}>{place.name}</Text><Text style={styles.distance}>{distance} {atSpot ? 'from the spot' : 'away'}</Text></View>
+    <View style={[styles.placeIcon, !!reason && styles.suggested]}>
+      <Ionicons name={reason ? 'sparkles-outline' : 'restaurant-outline'} size={17} color={reason ? colors.secondary : colors.primary} />
+    </View>
+    <View style={styles.placeText}>
+      <Text style={styles.name}>{place.name}</Text>
+      <Text style={styles.distance}>{distance} {atSpot ? 'from the spot' : 'away'}
+        {reason ? <Text style={styles.reason}> · {reason}</Text> : null}
+      </Text>
+    </View>
     <Ionicons name={selected === undefined ? 'chevron-forward' : selected ? 'checkmark-circle' : 'ellipse-outline'} size={20}
       color={selected ? colors.primary : colors.textMuted} />
   </Pressable>;
@@ -333,6 +365,11 @@ const styles = StyleSheet.create({
   inlineButton: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', paddingHorizontal: 5 },
   link: { color: colors.primary, fontWeight: '700', fontSize: 13 },
   attribution: { color: colors.textMuted, fontSize: 11, marginTop: 14 },
+  sort: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  sortNote: { flex: 1, color: colors.textMuted, fontSize: 13, lineHeight: 18 },
+  source: { fontSize: 12, color: colors.textMuted, lineHeight: 17, marginBottom: 8 },
+  suggested: { backgroundColor: colors.secondarySoft },
+  reason: { color: colors.secondary, fontWeight: '600' },
   listHeading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 8 },
   resultCount: { fontSize: 13, color: colors.textMuted },
   listNotice: { borderTopWidth: 1, borderColor: colors.border, paddingTop: 6 },
